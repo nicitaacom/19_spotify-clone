@@ -1028,7 +1028,7 @@ const AddASongModal = () => {
   return (
     <Modal
       title="Add a song"
-      description="Upload any audio file — it is stored as MP3"
+      description="M4A preferred · MP3 or M4A stored · Maximum 10 hours · Stored file up to 50 MB"
       isOpen={uploadModal.isOpen}
       onChange={onChange}
       onExitComplete={() => {
@@ -1106,7 +1106,7 @@ const AddASongModal = () => {
                 songInputRef.current = input
               }}
             />
-            <p className="text-xs leading-5 text-neutral-400">MP3, WAV, M4A, FLAC, or OGG. Stored as MP3.</p>
+            <p className="text-xs leading-5 text-neutral-400">MP3 and M4A files that fit are kept; other supported audio is converted to MP3.</p>
           </div>
 
           <div className="min-w-0 space-y-1.5">
@@ -1168,7 +1168,10 @@ const AddASongModal = () => {
 
         <aside className="min-w-0">
           <section className="flex min-h-0 min-w-0 flex-col rounded-lg border border-white/10 p-3 sm:p-4 md:h-full">
-            <div className="pb-2 text-sm text-neutral-300">Add to Playlist</div>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 pb-2 text-sm text-neutral-300">
+              <span>Add to Playlist</span>
+              {selectedPlaylist && <span className="max-w-full truncate rounded-full border border-neon/30 bg-neon/10 px-2 py-0.5 text-xs text-neon" title={selectedPlaylist.title}>Selected: {selectedPlaylist.title}</span>}
+            </div>
             <div className="flex min-w-0 flex-col gap-1.5 md:min-h-0 md:flex-1">
               <button
                 type="button"

@@ -4,11 +4,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event'
 import type { Song } from '@/types'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {} }) }))
+const mocks = vi.hoisted(() => ({ pathname: '/', currentPlaylist: null as { id: string; slug: string; title: string } | null, add: vi.fn(), memberships: [{ id: 'p1', title: 'Playlist', slug: 'playlist' }] }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {} }), usePathname: () => mocks.pathname }))
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/hooks/useOwnerStore', () => ({ default: () => ({ isOwner: true }) }))
-vi.mock('@/actions/songPlaylists', () => ({ getSongPlaylists: async () => [{ id: 'p1', title: 'Playlist', slug: 'playlist' }] }))
+vi.mock('@/actions/songPlaylists', () => ({ getSongPlaylists: async () => mocks.memberships }))
+vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'user1' } }) }))
+vi.mock('@/libs/addSongToPlaylist', () => ({ addSongToPlaylist: mocks.add }))
+vi.mock('@/libs/supabaseClient', () => ({ default: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.currentPlaylist, error: null }) }) }) }) }) } }))
 vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[]) => tags }))
 vi.mock('@/components/Modal', () => ({ default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? <div>{children}</div> : null }))
 
@@ -16,7 +20,20 @@ import EditSongModal from '@/components/EditSongModal'
 import useEditSongModal from '@/hooks/useEditSongModal'
 import useAddToPlaylistModal from '@/hooks/useAddToPlaylistModal'
 
-afterEach(() => { cleanup(); useEditSongModal.getState().onClose(); useAddToPlaylistModal.getState().onClose(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); useEditSongModal.getState().onClose(); useAddToPlaylistModal.getState().onClose(); vi.unstubAllGlobals(); mocks.pathname = '/'; mocks.currentPlaylist = null; mocks.memberships = [{ id: 'p1', title: 'Playlist', slug: 'playlist' }]; mocks.add.mockReset() })
+
+test('offers to add the song to the current playlist and refreshes memberships', async () => {
+  mocks.pathname = '/playlists/current'
+  mocks.currentPlaylist = { id: 'p2', title: 'Current playlist', slug: 'current' }
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ song: { tags: [] } }), { status: 200 })))
+  mocks.add.mockImplementation(async () => { mocks.memberships = [...mocks.memberships, mocks.currentPlaylist!] })
+  useEditSongModal.getState().onOpen({ id: '1', title: 'Song', author: 'Artist', tags: [], image_path: '', user_id: 'user1', song_path: '' } as Song, vi.fn())
+  render(<EditSongModal />)
+  await userEvent.click(await screen.findByRole('button', { name: '+ Add to this playlist (Current playlist)' }))
+  await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('p2', '1'))
+  await screen.findByRole('link', { name: 'Current playlist' })
+  expect(screen.queryByRole('button', { name: '+ Add to this playlist (Current playlist)' })).toBeNull()
+})
 
 test('Ctrl+Enter saves the edit, including an uncommitted tag, and is disabled while another modal is open', async () => {
   const patch = vi.fn(async (_url: string, options?: RequestInit) => options?.method === 'PATCH'

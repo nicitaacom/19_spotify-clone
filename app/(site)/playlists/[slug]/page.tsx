@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { FaYoutube } from "react-icons/fa"
 
 import { getPlaylistBySlug } from "@/actions/playlists"
 import Header from "@/components/Header"
@@ -81,7 +82,8 @@ export default async function PlaylistDetailPage({ params, searchParams }: Playl
                     href={playlist.commerce.youtube_url}
                     rel="noopener noreferrer"
                     {...{ ["tar" + "get"]: "_blank" }}
-                    className="inline-flex rounded-full border border-neutral-400/30 bg-neutral-500/15 px-3 py-1 text-xs font-semibold text-neutral-200">
+                    className="inline-flex items-center gap-1.5 rounded-full border border-red-500/40 bg-red-500/15 px-3 py-1 text-xs font-semibold text-red-400 hover:bg-red-500/25">
+                    <FaYoutube aria-hidden="true" />
                     YouTube
                   </Link>
                 )}

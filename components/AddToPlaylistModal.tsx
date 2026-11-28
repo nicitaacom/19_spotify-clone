@@ -9,6 +9,7 @@ import useCreatePlaylistModal from "@/hooks/useCreatePlaylistModal"
 import { PlaylistOption } from "@/types"
 import { useUser } from "@/hooks/useUser"
 import { errorText } from "@/libs/errorText"
+import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import supabaseClient from "@/libs/supabaseClient"
 
 import Button from "./Button"
@@ -88,47 +89,16 @@ const AddToPlaylistModal = () => {
     setLoadingPlaylistId(playlistId)
 
     try {
-      const { data: existingPositions, error: positionError } = await supabaseClient
-        .from("19_playlist_songs")
-        .select("position")
-        .eq("playlist_id", playlistId)
-        .order("position", { ascending: false })
-        .limit(1)
-
-      if (positionError) {
-        throw positionError
-      }
-
-      const nextPosition = (existingPositions?.[0]?.position ?? -1) + 1
-
-      const { error: insertError } = await supabaseClient.from("19_playlist_songs").insert({
-        playlist_id: playlistId,
-        song_id: Number(addToPlaylistModal.song.id),
-        position: nextPosition,
-      })
-
-      if (insertError) {
-        if ((insertError as { code?: string }).code === "23505") {
-          toast.error("This song is already in that playlist. Pick another playlist.")
-          return
-        }
-
-        throw insertError
-      }
-
-      const { error: touchError } = await supabaseClient
-        .from("19_playlists")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", playlistId)
-
-      if (touchError) {
-        throw touchError
-      }
+      await addSongToPlaylist(playlistId, addToPlaylistModal.song.id)
 
       toast.success("Added to playlist!")
       addToPlaylistModal.onClose()
       router.refresh()
     } catch (error) {
+      if ((error as { code?: string })?.code === "23505") {
+        toast.error("This song is already in that playlist. Pick another playlist.")
+        return
+      }
       toast.error(errorText(error))
     } finally {
       setLoadingPlaylistId(undefined)

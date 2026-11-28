@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { FieldValues, SubmitHandler, useForm } from "react-hook-form"
 import toast from "react-hot-toast"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { FiCornerDownLeft } from "react-icons/fi"
 
 import { getSongPlaylists } from "@/actions/songPlaylists"
@@ -12,9 +12,12 @@ import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useOwnerStore from "@/hooks/useOwnerStore"
 import { useHotkey } from "@/hooks/useHotkey"
+import { useUser } from "@/hooks/useUser"
+import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import { errorText, httpErrorMessage, readJsonBody } from "@/libs/errorText"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
 import { normalizeSongTags, songTagsWithDraft } from "@/libs/songTags"
+import supabaseClient from "@/libs/supabaseClient"
 import type { Song } from "@/types"
 
 import Modal from "./Modal"
@@ -23,6 +26,22 @@ import Button from "./Button"
 import { SongTagsInput } from "./SongTagsInput"
 
 const SAVE_SONG_HOTKEY_MODIFIERS: Array<"ctrl"> = ["ctrl"]
+
+function useCurrentPlaylist(isOpen: boolean, isOwner: boolean, userId: string | undefined, routeSlug: string | undefined) {
+  const [result, setResult] = useState<{ key: string; playlist: { id: string; slug: string; title: string } | null } | null>(null)
+  const key = `${userId ?? ""}:${routeSlug ?? ""}`
+  useEffect(() => {
+    let ignore = false
+    if (!isOpen || !isOwner || !userId || !routeSlug) return
+    void supabaseClient.from("19_playlists").select("id, slug, title")
+      .eq("user_id", userId).eq("slug", decodeURIComponent(routeSlug)).maybeSingle()
+      .then(({ data, error }) => {
+        if (!ignore) setResult({ key, playlist: !error && data ? { ...data, id: String(data.id) } : null })
+      })
+    return () => { ignore = true }
+  }, [isOpen, isOwner, userId, routeSlug, key])
+  return isOpen && isOwner && result?.key === key ? result.playlist : null
+}
 
 function useSongDetails(
   isOpen: boolean,
@@ -64,6 +83,11 @@ const EditSongModal = () => {
   const { isOpen, song, playlistId, onUpdate, onClose } = useEditSongModal()
 
   const router = useRouter()
+  const pathname = usePathname()
+  const { user } = useUser()
+  const userId = user?.id
+  const routeSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
+  const [addingCurrentPlaylist, setAddingCurrentPlaylist] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const formRef = useRef<HTMLFormElement>(null)
   const submitGuard = useRef(false)
@@ -71,6 +95,7 @@ const EditSongModal = () => {
   const [songPlaylistRows, setSongPlaylistRows] = useState<{ songId: string; items: { id: string; slug: string; title: string }[] } | null>(null)
   const [tagDraft, setTagDraft] = useState<{ songId: string; tags: string[] } | null>(null)
   const { isOwner } = useOwnerStore()
+  const currentPlaylist = useCurrentPlaylist(isOpen, isOwner, userId, routeSlug)
   const addToPlaylistModal = useAddToPlaylistModal()
   const canEditTags = isOwner
   const addToPlaylistOpen = addToPlaylistModal.isOpen
@@ -84,6 +109,24 @@ const EditSongModal = () => {
   const playlistsReady = Boolean(song && songPlaylistRows?.songId === song.id)
   const needsPlaylist = isOwner && playlistsReady && knownPlaylists.length === 0
   const isSaveDisabled = isLoading || (isOwner && (!playlistsReady || needsPlaylist))
+
+  const addToCurrentPlaylist = async () => {
+    if (!song || !currentPlaylist || addingCurrentPlaylist) return
+    setAddingCurrentPlaylist(true)
+    try {
+      await addSongToPlaylist(currentPlaylist.id, song.id)
+      toast.success("Added to playlist!")
+      setPlaylistNonce(value => value + 1)
+      router.refresh()
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") {
+        toast.error("This song is already in that playlist. Choose another playlist.")
+        setPlaylistNonce(value => value + 1)
+      } else toast.error(errorText(error))
+    } finally {
+      setAddingCurrentPlaylist(false)
+    }
+  }
 
   useHotkey({
     hotkey: "Enter",
@@ -209,6 +252,11 @@ const EditSongModal = () => {
                 </span>
               ))}
             </p>
+            {currentPlaylist && playlistsReady && !knownPlaylists.some(playlist => playlist.id === currentPlaylist.id) && (
+              <button type="button" disabled={addingCurrentPlaylist} className="block text-neon hover:underline disabled:opacity-50" onClick={addToCurrentPlaylist}>
+                {addingCurrentPlaylist ? "Adding..." : `+ Add to this playlist (${currentPlaylist.title})`}
+              </button>
+            )}
             <button
               type="button"
               className="text-neon hover:underline"

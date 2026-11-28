@@ -1,4 +1,5 @@
 import { PlaylistVisibility } from "@/types"
+import { FiGlobe } from "react-icons/fi"
 
 interface PlaylistVisibilityBadgeProps {
   visibility: PlaylistVisibility
@@ -12,7 +13,8 @@ const visibilityClasses: Record<PlaylistVisibility, string> = {
 
 const PlaylistVisibilityBadge: React.FC<PlaylistVisibilityBadgeProps> = ({ visibility }) => {
   return (
-    <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold capitalize ${visibilityClasses[visibility]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold capitalize ${visibilityClasses[visibility]}`}>
+      {visibility === "public" && <FiGlobe aria-hidden="true" />}
       {visibility}
     </span>
   )
