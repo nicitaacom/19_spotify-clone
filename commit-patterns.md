@@ -12,9 +12,13 @@ Description: **required** — see the 🚨 TODO block below.
 | `fix`   | bug fix                                                      |
 | `upd`   | update existing behavior/code (not a new feature, not a fix) |
 | `style` | UI/CSS only change, no logic change                          |
-| `docs`  | changes to files in `docs/` or `dev_readme-*.md`             |
+| `docs`  | documentation-only changes, regardless of file location      |
 | `feat`  | new feature                                                  |
 | `chore` | renames, cleanup, types, logs, imports, non-behavior changes |
+
+Use `docs:` for documentation-only changes to files such as `AGENTS.md`, `commit-patterns.md`,
+`README.md`, and `dev_readme-*.md`, whether they are in the repository root or another directory.
+Use `chore:` for non-documentation maintenance, not documentation-only changes.
 
 ### Examples
 

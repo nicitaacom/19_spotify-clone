@@ -1,9 +1,11 @@
-Whenever asked to commit, read `commit-patterns.md` before creating the commit and follow its
-subject and description requirements.
+Use the edit tool (`apply_patch`) to make file changes. Do not use Python scripts to edit files.
 
-Automatically commit completed task changes. If a requested change updates work already committed,
-amend the latest commit or use a rebase to fold the change into an earlier commit. Preserve unrelated
-work.
+Before every commit, including automatic commits, amendments, and rebases, read `commit-patterns.md`
+and follow its subject and description requirements.
+
+Automatically commit completed task changes. Put separate, unrelated changes in separate commits.
+If a requested change updates the same work already committed, amend that commit or use a rebase to
+fold the change into it. Preserve unrelated work and commits.
 
 Only show an auto-commit block when you made a commit. Indent each commit entry by four spaces,
 and put the complete block in a fenced `text` block so Markdown preserves that indentation. Use four
