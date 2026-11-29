@@ -1,6 +1,6 @@
 import React from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { PlaylistDetail, Song } from '@/types'
 
@@ -33,6 +33,7 @@ import SearchCtrlKModal from '@/components/SearchCtrlKModal'
 import DeleteSongButton from '@/components/DeleteSongButton'
 import useDeletedSongs from '@/hooks/useDeletedSongs'
 import usePlayer from '@/hooks/usePlayer'
+import useEditSongModal from '@/hooks/useEditSongModal'
 import PlaylistDetailContent from '@/app/(site)/playlists/components/PlaylistDetailContent'
 
 const song = { id: '17', title: 'Target song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '', tags: [] } as Song
@@ -133,4 +134,23 @@ test('adds a search result to the current playlist and hides the action once add
   expect(fixtures.add).toHaveBeenCalledWith('p1', '17')
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Add Target song to Current playlist' })).toBeNull())
   expect(fixtures.refresh).toHaveBeenCalled()
+})
+
+test('playlist rows show login requirements independently of payment and update after editing', async () => {
+  const paidSong = { ...other, is_paid: true, can_play: true, login_restricted: true }
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
+    { song_id: song.id, song: { ...song, can_play: true }, position: 0 },
+    { song_id: paidSong.id, song: paidSong, position: 1 },
+  ] } as unknown as PlaylistDetail
+  render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
+  const paidRow = screen.getByRole('button', { name: 'Edit Other song' }).closest('.group') as HTMLElement
+  expect(within(paidRow).getByLabelText('UNLOCKED - ADMIN')).toBeTruthy()
+  expect(within(paidRow).getByLabelText('Sign-in required to listen')).toBeTruthy()
+  const freeRow = screen.getByRole('button', { name: 'Edit Target song' }).closest('.group') as HTMLElement
+  expect(within(freeRow).queryByLabelText('Sign-in required to listen')).toBeNull()
+  await userEvent.click(within(freeRow).getByRole('button', { name: 'Edit Target song' }))
+  act(() => useEditSongModal.getState().onUpdate?.({ ...song, can_play: true, requires_login: true, login_restricted: true }))
+  expect(within(freeRow).getByLabelText('Sign-in required to listen')).toBeTruthy()
+  act(() => useEditSongModal.getState().onUpdate?.({ ...song, can_play: true, requires_login: false, login_restricted: false }))
+  expect(within(freeRow).queryByLabelText('Sign-in required to listen')).toBeNull()
 })

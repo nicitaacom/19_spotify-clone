@@ -1,6 +1,8 @@
 import { createServerComponentClient } from "@/libs/supabaseServer"
 import { Song } from "@/types"
 import { withSongAccess } from "@/libs/playlistAccess"
+import { withSongEditContexts } from "@/actions/songEditContexts"
+import { getIsOwner } from "@/libs/getIsOwner"
 
 const getSongs = async (): Promise<Song[]> => {
   const supabase = await createServerComponentClient()
@@ -28,7 +30,8 @@ const getSongs = async (): Promise<Song[]> => {
 
   songsWithLikes.sort((a, b) => b.likes_count - a.likes_count)
 
-  return withSongAccess(songsWithLikes)
+  const accessible = await withSongAccess(songsWithLikes)
+  return await getIsOwner() ? withSongEditContexts(accessible) : accessible
 }
 
 export default getSongs

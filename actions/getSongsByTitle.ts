@@ -1,6 +1,8 @@
 import { createServerComponentClient } from "@/libs/supabaseServer"
 import { Song } from "@/types"
 import { withSongAccess } from "@/libs/playlistAccess"
+import { withSongEditContexts } from "@/actions/songEditContexts"
+import { getIsOwner } from "@/libs/getIsOwner"
 
 import getSongs from "./getSongs"
 
@@ -19,7 +21,8 @@ const getSongsByTitle = async (title: string): Promise<Song[]> => {
     console.log(25, "error - ", error.message)
   }
 
-  return withSongAccess((data as Song[]) || [])
+  const accessible = await withSongAccess((data as Song[]) || [])
+  return await getIsOwner() ? withSongEditContexts(accessible) : accessible
 }
 
 export default getSongsByTitle

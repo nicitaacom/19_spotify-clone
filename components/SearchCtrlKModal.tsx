@@ -169,7 +169,7 @@ const SearchCtrlKModal = () => {
                         showMetadataIcons
                         editIconSize={15}
                         compactOnMobile
-                        onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setSongs(prev => prev.map(item => item.id === updated.id ? updated : item))) : undefined}
+                        onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setSongs(prev => prev.map(item => item.id === updated.id ? updated : item)), undefined, currentPlaylist ? { ...currentPlaylist, canRemove: true } : null) : undefined}
                       />
                     </div>
                     {currentPlaylist && !songPlaylists[String(song.id)]?.some(playlist => playlist.id === currentPlaylist.id) && (

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     } = await client.auth.getUser()
     const userId = user?.is_anonymous ? null : user?.id ?? null
     const viewer = { id: userId, isOwner: isOwnerId(userId) }
-    let access: Map<string, { is_paid?: boolean; requires_login?: boolean; login_required?: boolean; can_play?: boolean; unlock_slug?: string | null }>
+    let access: Map<string, { is_paid?: boolean; requires_login?: boolean; login_restricted?: boolean; login_required?: boolean; can_play?: boolean; unlock_slug?: string | null }>
     if (playlistId) {
       const [{ data: playlist, error: playlistError }, { data: memberships, error: membershipError }] = await Promise.all([
         admin.from("19_playlists").select("user_id,visibility").eq("id", playlistId).maybeSingle(),
@@ -47,6 +47,7 @@ export async function POST(request: Request) {
       const localById = new Map(localAccess.map(song => [song.id, {
         is_paid: song.is_paid,
         requires_login: song.requires_login,
+        login_restricted: song.login_restricted,
         login_required: song.login_required,
         can_play: song.can_play,
         unlock_slug: song.unlock_slug,

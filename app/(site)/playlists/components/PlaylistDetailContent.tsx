@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { FiEdit2, FiLock, FiMenu, FiPlay, FiSearch, FiShuffle, FiTrash2, FiUnlock } from "react-icons/fi"
+import { MdLogin } from "react-icons/md"
 import { PlaylistDetail, PlaylistSongWithSong, Song } from "@/types"
 import useOnPlay from "@/hooks/useOnPlay"
 import usePlayer from "@/hooks/usePlayer"
@@ -58,7 +59,7 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   else if (adminUnlock) label = "UNLOCKED - ADMIN"
   else if (song.is_paid) label = "Unlocked"
   const open = label === "Free" || label === "Unlocked" || adminUnlock
-  const Icon = open ? FiUnlock : FiLock
+  const Icon = label === "Sign in" ? MdLogin : open ? FiUnlock : FiLock
   let tone = "border-white/10 bg-white/5 text-neutral-400"
   if (adminUnlock) tone = "border-sky-400/40 bg-sky-500/15 text-sky-100"
   else if (open) tone = "border-neon/30 bg-neon/10 text-neon"
@@ -128,7 +129,15 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
       <div className="min-w-0 flex-1">
         <MediaItem data={item.song} onClick={onPlay} size={36} songHref={`/playlists/${encodeURIComponent(playlistSlug)}?songId=${encodeURIComponent(item.song.id)}`} titleClassName={adminUnlock ? "text-sky-100" : undefined} />
       </div>
-      <AccessBadge song={item.song} canManage={canManage} />
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        <AccessBadge song={item.song} canManage={canManage} />
+        {(item.song.login_restricted || item.song.requires_login || item.song.login_required) && (
+          <span title="Sign-in required to listen" aria-label="Sign-in required to listen" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-500/10 px-2 text-xs font-medium text-amber-200">
+            <MdLogin size={12} aria-hidden="true" />
+            <span>Login required</span>
+          </span>
+        )}
+      </div>
       <div className={actionColumnClass(canManage)}>
         {canEditSong && (
           <button type="button" onClick={() => onEdit(item.song)} aria-label={`Edit ${item.song.title}`}
@@ -412,7 +421,7 @@ export default function PlaylistDetailContent({
       const next = orderRef.current.map(item => item.song_id === updated.id ? { ...item, song: updated } : item)
       orderRef.current = next
       setOrderedSongs(next)
-    }, playlist.id)
+    }, playlist.id, { id: playlist.id, slug: playlist.slug, title: playlist.title, canRemove: canManage })
   }
   const handleDeletedSong = (deletedId: string) => {
     const next = orderRef.current.filter(item => String(item.song_id) !== deletedId)

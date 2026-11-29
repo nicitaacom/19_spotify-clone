@@ -92,6 +92,8 @@ const AddToPlaylistModal = () => {
       await addSongToPlaylist(playlistId, addToPlaylistModal.song.id)
 
       toast.success("Added to playlist!")
+      const addedPlaylist = playlists.find(playlist => playlist.id === playlistId)
+      if (addedPlaylist) addToPlaylistModal.onAdded?.(addedPlaylist)
       addToPlaylistModal.onClose()
       router.refresh()
     } catch (error) {

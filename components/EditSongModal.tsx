@@ -1,24 +1,20 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { FieldValues, SubmitHandler, useForm, useWatch } from "react-hook-form"
 import toast from "react-hot-toast"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { FiCornerDownLeft, FiX } from "react-icons/fi"
 
-import { getSongPlaylists } from "@/actions/songPlaylists"
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useOwnerStore from "@/hooks/useOwnerStore"
 import { useHotkey } from "@/hooks/useHotkey"
-import { useUser } from "@/hooks/useUser"
 import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
-import { errorText, httpErrorMessage, readJsonBody } from "@/libs/errorText"
+import { errorText, httpErrorMessage } from "@/libs/errorText"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
-import { normalizeSongTags, songTagsWithDraft } from "@/libs/songTags"
-import { useCurrentPlaylist } from "@/hooks/useCurrentPlaylist"
-import { getSimilarSongPlaylists } from "@/actions/songPlaylists"
+import { songTagsWithDraft } from "@/libs/songTags"
 import { getSupabasePublicUrl } from "@/libs/helpers"
 import type { Song } from "@/types"
 
@@ -46,95 +42,28 @@ function useCoverPreview(song: Song | null, files: FileList | null) {
   return file && preview?.file === file ? preview.url : getSupabasePublicUrl("images", song?.image_path)
 }
 
-function useSongDetails(
-  isOpen: boolean,
-  isOwner: boolean,
-  canEditTags: boolean,
-  song: Song | null,
-  playlistNonce: number,
-  setSongPlaylistRows: React.Dispatch<React.SetStateAction<{ songId: string; items: { id: string; slug: string; title: string; canRemove: boolean }[] } | null>>,
-  setPlaylistError: React.Dispatch<React.SetStateAction<string>>,
-  setTagDraft: React.Dispatch<React.SetStateAction<{ songId: string; tags: string[] } | null>>,
-) {
-  useEffect(() => {
-    if (!isOpen || !song || !isOwner) return
-    let ignore = false
-    const songId = song.id
-    setPlaylistError("")
-    void getSongPlaylists(songId).then(items => {
-      if (!ignore) setSongPlaylistRows({ songId, items })
-    }).catch(error => {
-      if (!ignore) { setSongPlaylistRows(null); setPlaylistError(errorText(error)) }
-    })
-    return () => { ignore = true }
-  }, [isOpen, isOwner, song, playlistNonce, setSongPlaylistRows, setPlaylistError])
-
-  useEffect(() => {
-    if (!isOpen || !song || !canEditTags) return
-    let ignore = false
-    const songId = song.id
-    void fetch(`/api/songs/${songId}`)
-      .then(response => (response.ok ? readJsonBody<unknown>(response, `Song ${songId} tags`) : null))
-      .then(body => {
-        if (ignore || !body || typeof body !== "object" || !("song" in body)) return
-        const storedTags = (body as { song?: { tags?: unknown } }).song?.tags
-        const nextTags = Array.isArray(storedTags) ? normalizeSongTags(storedTags) : []
-        setTagDraft(current => (current && current.songId === songId ? current : { songId, tags: nextTags }))
-      })
-      .catch(() => undefined)
-    return () => { ignore = true }
-  }, [isOpen, canEditTags, song, setTagDraft])
-}
-
-function useSimilarSongPlaylists(
-  isOpen: boolean, isOwner: boolean, song: Song | null, playlistNonce: number,
-  setSimilarSongs: React.Dispatch<React.SetStateAction<{ songId: string; items: Awaited<ReturnType<typeof getSimilarSongPlaylists>> } | null>>,
-) {
-  useEffect(() => {
-    if (!isOpen || !isOwner || !song) return
-    let ignore = false
-    void getSimilarSongPlaylists(String(song.id)).then(items => {
-      if (!ignore) setSimilarSongs({ songId: String(song.id), items })
-    }).catch(() => { if (!ignore) setSimilarSongs(null) })
-    return () => { ignore = true }
-  }, [isOpen, isOwner, song, playlistNonce, setSimilarSongs])
-}
-
 const EditSongModal = () => {
-  const { isOpen, song, playlistId, onUpdate, onClose } = useEditSongModal()
+  const { isOpen, song, playlistId, currentPlaylist, onUpdate, onClose } = useEditSongModal()
 
   const router = useRouter()
-  const pathname = usePathname()
-  const { user } = useUser()
-  const userId = user?.id
-  const routeSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
   const [addingCurrentPlaylist, setAddingCurrentPlaylist] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [removingPlaylistId, setRemovingPlaylistId] = useState<string | null>(null)
   const formRef = useRef<HTMLFormElement>(null)
   const submitGuard = useRef(false)
-  const [playlistNonce, setPlaylistNonce] = useState(0)
-  const [playlistError, setPlaylistError] = useState("")
-  const [songPlaylistRows, setSongPlaylistRows] = useState<{ songId: string; items: { id: string; slug: string; title: string; canRemove: boolean }[] } | null>(null)
-  const [similarSongs, setSimilarSongs] = useState<{ songId: string; items: Awaited<ReturnType<typeof getSimilarSongPlaylists>> } | null>(null)
+  const [songPlaylistRows, setSongPlaylistRows] = useState<{ songId: string; complete: boolean; items: { id: string; slug: string; title: string; canRemove: boolean }[] } | null>(null)
   const [tagDraft, setTagDraft] = useState<{ songId: string; tags: string[] } | null>(null)
   const { isOwner } = useOwnerStore()
-  const currentPlaylist = useCurrentPlaylist(isOpen && isOwner, userId, routeSlug)
   const addToPlaylistModal = useAddToPlaylistModal()
-  const canEditTags = isOwner
+  const canEditTags = isOwner && Array.isArray(song?.tags)
   const addToPlaylistOpen = addToPlaylistModal.isOpen
-  const [seenAddToPlaylistOpen, setSeenAddToPlaylistOpen] = useState(addToPlaylistOpen)
-  if (addToPlaylistOpen !== seenAddToPlaylistOpen) {
-    setSeenAddToPlaylistOpen(addToPlaylistOpen)
-    if (!addToPlaylistOpen) setPlaylistNonce(value => value + 1)
-  }
-  const currentSongId = song ? String(song.id) : null
   const tags = tagDraft && tagDraft.songId === song?.id ? tagDraft.tags : song?.tags ?? []
-  const knownPlaylists = songPlaylistRows && songPlaylistRows.songId === song?.id ? songPlaylistRows.items : []
-  const playlistsReady = Boolean(song && songPlaylistRows?.songId === song.id)
+  const localPlaylists = songPlaylistRows && songPlaylistRows.songId === song?.id ? songPlaylistRows : null
+  const knownPlaylists = localPlaylists?.items ?? song?.edit_context?.playlists ?? (playlistId && currentPlaylist ? [currentPlaylist] : [])
+  const playlistsReady = Boolean(song?.edit_context || localPlaylists?.complete)
   const needsPlaylist = isOwner && playlistsReady && knownPlaylists.length === 0
-  const isSaveDisabled = isLoading || removingPlaylistId !== null || (isOwner && (!playlistsReady || needsPlaylist))
-  const activePlaylistId = playlistId && knownPlaylists.some(playlist => playlist.id === playlistId) ? playlistId : undefined
+  const isSaveDisabled = isLoading || removingPlaylistId !== null || needsPlaylist
+  const activePlaylistId = playlistId && (knownPlaylists.some(playlist => playlist.id === playlistId) || (!playlistsReady && !localPlaylists)) ? playlistId : undefined
 
   const addToCurrentPlaylist = async () => {
     if (!song || !currentPlaylist || addingCurrentPlaylist) return
@@ -142,12 +71,12 @@ const EditSongModal = () => {
     try {
       await addSongToPlaylist(currentPlaylist.id, song.id)
       toast.success("Added to playlist!")
-      setPlaylistNonce(value => value + 1)
+      setSongPlaylistRows({ songId: song.id, complete: playlistsReady, items: [...knownPlaylists, currentPlaylist] })
       router.refresh()
     } catch (error) {
       if ((error as { code?: string })?.code === "23505") {
         toast.error("This song is already in that playlist. Choose another playlist.")
-        setPlaylistNonce(value => value + 1)
+        setSongPlaylistRows({ songId: song.id, complete: playlistsReady, items: [...knownPlaylists, currentPlaylist] })
       } else toast.error(errorText(error))
     } finally {
       setAddingCurrentPlaylist(false)
@@ -165,9 +94,8 @@ const EditSongModal = () => {
         action: "Remove song from playlist", status: response.status, statusText: response.statusText,
         url: response.url, bodyText, contentType: response.headers.get("content-type") ?? "",
       }))
-      setSongPlaylistRows(current => current?.songId === song.id ? { ...current, items: current.items.filter(item => item.id !== playlist.id) } : current)
+      setSongPlaylistRows({ songId: song.id, complete: playlistsReady, items: knownPlaylists.filter(item => item.id !== playlist.id) })
       toast.success("Song removed from playlist.")
-      setPlaylistNonce(value => value + 1)
       router.refresh()
     } catch (error) {
       toast.error(errorText(error))
@@ -193,20 +121,14 @@ const EditSongModal = () => {
   const imageFiles = useWatch({ control, name: "image" }) as FileList | null
   const coverPreview = useCoverPreview(song, imageFiles)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (song) reset({ title: song.title, author: song.author, image: null, isPaid: Boolean(song.is_paid), requiresLogin: Boolean(song.requires_login) })
   }, [song, reset])
-
-  useSongDetails(isOpen, isOwner, canEditTags, song, playlistNonce, setSongPlaylistRows, setPlaylistError, setTagDraft)
-
-  useSimilarSongPlaylists(isOpen, isOwner, song, playlistNonce, setSimilarSongs)
 
   const resetEditState = () => {
     reset()
     setTagDraft(null)
     setSongPlaylistRows(null)
-    setSimilarSongs(null)
-    setPlaylistError("")
   }
 
   const onChange = (open: boolean) => {
@@ -223,7 +145,7 @@ const EditSongModal = () => {
     const author = values.author.trim()
     if (!title) { toast.error("Title is required."); return }
     if (!author) { toast.error("Author is required."); return }
-    if (isOwner && knownPlaylists.length === 0) {
+    if (needsPlaylist) {
       toast.error("Add this song to a playlist first.")
       return
     }
@@ -232,6 +154,7 @@ const EditSongModal = () => {
     setIsLoading(true)
     let imagePath = song.image_path
     let submittedTags = tags
+    let loginRestricted = song.login_restricted
     try {
       const form = event?.target instanceof HTMLFormElement ? event.target : null
       if (canEditTags) {
@@ -260,15 +183,16 @@ const EditSongModal = () => {
           contentType: response.headers.get("content-type") ?? "",
         }))
       }
-      const body = JSON.parse(bodyText) as { image_path?: string }
+      const body = JSON.parse(bodyText) as { image_path?: string; login_restricted?: boolean }
       imagePath = body.image_path ?? imagePath
+      loginRestricted = body.login_restricted ?? (activePlaylistId && values.requiresLogin ? true : song.login_restricted)
     } catch (error) {
       toast.error(errorText(error))
       return
     } finally { submitGuard.current = false; setIsLoading(false) }
 
     toast.success("Song updated.")
-    onUpdate?.({ ...song, title, author, image_path: imagePath, ...(canEditTags ? { tags: submittedTags } : {}), is_paid: activePlaylistId ? Boolean(values.isPaid) : song.is_paid, requires_login: activePlaylistId ? Boolean(values.requiresLogin) : song.requires_login })
+    onUpdate?.({ ...song, title, author, image_path: imagePath, ...(canEditTags ? { tags: submittedTags } : {}), ...(song.edit_context ? { edit_context: { ...song.edit_context, playlists: knownPlaylists } } : {}), is_paid: activePlaylistId ? Boolean(values.isPaid) : song.is_paid, requires_login: activePlaylistId ? Boolean(values.requiresLogin) : song.requires_login, login_restricted: loginRestricted })
     router.refresh()
     onChange(false)
   }
@@ -313,6 +237,7 @@ const EditSongModal = () => {
                 <Input id="author" className="py-2" disabled={isLoading} {...register("author", { required: true })} placeholder="Song author" />
               </label>
               {canEditTags && <SongTagsInput key={song?.id} id="edit-song-tags" value={tags} onChange={handleTagsChange} disabled={isLoading} compact />}
+              {isOwner && song && !canEditTags && <p className="text-xs text-neutral-400">Tags are unavailable. Refresh the page to load them.</p>}
               <label className="block min-w-0 space-y-1 text-sm text-neutral-300">
                 <span>Replace cover image (optional)</span>
                 <Input id="image" className="py-2" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" disabled={isLoading} {...register("image")} />
@@ -341,7 +266,7 @@ const EditSongModal = () => {
               <h3 className="font-semibold text-white">Playlists</h3>
               <span className="text-xs text-neutral-400">Song #{song.id}</span>
             </div>
-            {!playlistsReady ? <p>{playlistError ? "Unavailable" : "Loading..."}</p> : knownPlaylists.length === 0 ? <p>No playlists yet.</p> : (
+            {!playlistsReady && knownPlaylists.length === 0 ? <p>Playlist information unavailable.</p> : knownPlaylists.length === 0 ? <p>No playlists yet.</p> : (
               <ul className="space-y-1.5">
                 {knownPlaylists.map(playlist => (
                   <li key={playlist.id} className="flex min-w-0 items-center gap-2 border-b border-white/10 bg-elevated/40 pl-3">
@@ -358,11 +283,11 @@ const EditSongModal = () => {
                 ))}
               </ul>
             )}
-            {playlistError && <p role="alert" className="text-xs text-red-300">{playlistError}</p>}
-            {similarSongs?.songId === currentSongId && similarSongs.items.length > 0 && (
+            {!playlistsReady && knownPlaylists.length > 0 && <p role="alert" className="text-xs text-neutral-400">Other playlists are unavailable. Refresh the page to load them.</p>}
+            {song.edit_context && song.edit_context.similarSongs.length > 0 && (
               <div>
                 <p>Other songs with the same title and artist:</p>
-                {similarSongs.items.map(item => (
+                {song.edit_context.similarSongs.map(item => (
                   <p key={item.id}>
                     Song #{item.id}: {item.playlists.length === 0 ? "No visible playlists" : item.playlists.map((playlist, index) => (
                       <span key={playlist.id}>{index > 0 && ", "}<Link href={`/playlists/${encodeURIComponent(playlist.slug)}`} prefetch={false} className="text-neon hover:underline">{playlist.title}</Link></span>
@@ -372,7 +297,7 @@ const EditSongModal = () => {
                 <p className="text-xs text-neutral-400">These are separate song records; matching titles do not confirm matching audio.</p>
               </div>
             )}
-            {currentPlaylist && playlistsReady && !knownPlaylists.some(playlist => playlist.id === currentPlaylist.id) && (
+            {currentPlaylist && !knownPlaylists.some(playlist => playlist.id === currentPlaylist.id) && (
               <button type="button" disabled={addingCurrentPlaylist} className="block text-neon hover:underline disabled:opacity-50" onClick={addToCurrentPlaylist}>
                 {addingCurrentPlaylist ? "Adding..." : `+ Add to this playlist (${currentPlaylist.title})`}
               </button>
@@ -380,7 +305,9 @@ const EditSongModal = () => {
             <button
               type="button"
               className="text-neon hover:underline"
-              onClick={() => addToPlaylistModal.onOpen(song)}>
+              onClick={() => addToPlaylistModal.onOpen(song, playlist => {
+                setSongPlaylistRows({ songId: song.id, complete: playlistsReady, items: [...knownPlaylists.filter(item => item.id !== playlist.id), { ...playlist, canRemove: true }] })
+              })}>
               + Add to playlist
             </button>
             {needsPlaylist && (

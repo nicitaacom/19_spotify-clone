@@ -37,7 +37,7 @@ export async function purchasedPlaylists(userId: string | null) {
 }
 
 export async function getSongAccess(songIds: string[], viewer: { id: string | null; isOwner: boolean }) {
-  if (!songIds.length) return new Map<string, Pick<Song, "is_paid" | "requires_login" | "login_required" | "can_play" | "unlock_slug">>()
+  if (!songIds.length) return new Map<string, Pick<Song, "is_paid" | "requires_login" | "login_restricted" | "login_required" | "can_play" | "unlock_slug">>()
   const ids = Array.from(new Set(songIds)).map(Number)
   const [settings, memberships, purchases, songOwners] = await Promise.all([
     admin.from("19_song_access").select("*").in("song_id", ids),
@@ -86,6 +86,7 @@ export async function getSongAccess(songIds: string[], viewer: { id: string | nu
         {
           is_paid: paidMemberIds.length > 0,
           requires_login: requiresLogin,
+          login_restricted: requiresLogin,
           login_required: viewer.id === null && requiresLogin,
           can_play:
             viewer.isOwner ||
@@ -170,6 +171,7 @@ export async function applyPlaylistSongAccess(
       ...song,
       is_paid: paid,
       requires_login: Boolean(setting?.requires_login),
+      login_restricted: requiresLogin,
       login_required: requiresLogin && viewer.id === null,
       can_play: viewer.isOwner || canManage || ownsSong || ((!requiresLogin || viewer.id !== null) && (!paid || purchased)),
       unlock_slug: paid && !purchased ? null : song.unlock_slug,

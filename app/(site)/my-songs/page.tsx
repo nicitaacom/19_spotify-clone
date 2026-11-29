@@ -13,7 +13,10 @@ export default async function MySongs() {
   if (!isOwner) redirect("/")
 
   const songs = await getSongsByUserId()
-  const playlistsBySong = await getUserSongPlaylists(songs.map(song => String(song.id)))
+  const hasEditorData = songs.every(song => Boolean(song.edit_context))
+  const playlistsBySong = hasEditorData
+    ? Object.fromEntries(songs.map(song => [String(song.id), song.edit_context?.playlists ?? []]))
+    : await getUserSongPlaylists(songs.map(song => String(song.id)))
 
   return (
     <div className="h-full w-full overflow-x-hidden rounded-lg bg-surface text-white">

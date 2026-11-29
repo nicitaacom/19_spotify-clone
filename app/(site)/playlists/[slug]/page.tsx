@@ -10,6 +10,7 @@ import LockedArtwork from "@/components/LockedArtwork"
 import { getSupabasePublicUrl } from "@/libs/helpers"
 import { createServerComponentClient } from "@/libs/supabaseServer"
 import { formatPlaylistPrice } from "@/libs/commerceRules"
+import { withSongEditContexts } from "@/actions/songEditContexts"
 
 import PlaylistCoverPicker from "../components/PlaylistCoverPicker"
 import PlaylistDetailContent from "../components/PlaylistDetailContent"
@@ -49,6 +50,10 @@ export default async function PlaylistDetailPage({ params, searchParams }: Playl
   } = await supabase.auth.getUser()
 
   const canManage = user?.id === playlist.user_id || Boolean(playlist.commerce?.can_manage)
+  if (canManage) {
+    const songs = await withSongEditContexts(playlist.songs.map(item => item.song))
+    playlist = { ...playlist, songs: playlist.songs.map((item, index) => ({ ...item, song: songs[index] })) }
+  }
   const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
   const authorName = playlist.author.full_name || playlist.author.username
   const description = playlist.description?.trim() || DEFAULT_PLAYLIST_DESCRIPTION

@@ -156,7 +156,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       throw updateError
     }
     if (imagePath && song.image_path) await admin.storage.from("images").remove([song.image_path])
-    return NextResponse.json({ success: true, image_path: imagePath ?? song.image_path })
+    const { data: restrictedRows, error: restrictionError } = await admin.from("19_song_access")
+      .select("song_id").eq("song_id", Number(id)).eq("requires_login", true).limit(1)
+    if (restrictionError) console.error("Could not refresh song login requirement:", restrictionError.message)
+    return NextResponse.json({
+      success: true,
+      image_path: imagePath ?? song.image_path,
+      ...(!restrictionError ? { login_restricted: Boolean(restrictedRows?.length) } : {}),
+    })
   } catch (error) {
     return commerceError(error)
   }

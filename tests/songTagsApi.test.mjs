@@ -54,3 +54,32 @@ test("administrator edits normalize and clear tags; invalid tags never write", a
   assert.equal((await edit.PATCH(request(["<script>"]),params)).status,400)
   assert.equal(writes.length,2)
 })
+
+test("song edit returns whether login is required in any playlist", async () => {
+  let restricted = true
+  const songQuery = {
+    select: () => songQuery, eq: () => songQuery,
+    maybeSingle: async () => ({ data: { user_id: "administrator", image_path: null }, error: null }),
+    update: () => ({ eq: async () => ({ error: null }) }),
+  }
+  const membershipQuery = {
+    select: () => membershipQuery, eq: () => membershipQuery, limit: () => membershipQuery,
+    maybeSingle: async () => ({ data: { song_id: 7 }, error: null }),
+  }
+  const accessQuery = {
+    select: () => accessQuery, eq: () => accessQuery,
+    limit: async () => ({ data: restricted ? [{ song_id: 7 }] : [], error: null }),
+  }
+  const edit = await load("../app/api/songs/[id]/route.ts", {
+    "next/server": { NextResponse }, "@/libs/songTags": tags,
+    "@/libs/getOwnerIds": { isOwnerId: () => true }, "@/libs/helpers": { getSafeStoragePath: () => "unused" },
+    "@/libs/commerceAdmin": { commerceAdmin: { from: table => table === "19_songs" ? songQuery : table === "19_playlist_songs" ? membershipQuery : accessQuery } },
+    "@/libs/commerceHttp": { requireCommerceUser: async () => ({ id: "administrator" }), commerceError: () => NextResponse.json({ error: "Invalid" }, { status: 400 }) },
+    "@/libs/supabaseServer": { createRouteHandlerClient: () => {} }, "@/libs/playlistAccess": { getSongAccess: () => {} },
+  })
+  const request = () => new Request("https://music.jokik.fi/api/songs/7", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Song", author: "Artist" }) })
+  const params = { params: Promise.resolve({ id: "7" }) }
+  assert.equal((await (await edit.PATCH(request(), params)).json()).login_restricted, true)
+  restricted = false
+  assert.equal((await (await edit.PATCH(request(), params)).json()).login_restricted, false)
+})

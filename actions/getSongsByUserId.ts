@@ -1,7 +1,10 @@
 import { createServerComponentClient } from "@/libs/supabaseServer"
+import { cache } from "react"
 import { Song } from "@/types"
+import { withSongEditContexts } from "@/actions/songEditContexts"
+import { isOwnerId } from "@/libs/getOwnerIds"
 
-const getSongsByUserId = async (): Promise<Song[]> => {
+const getSongsByUserId = cache(async (): Promise<Song[]> => {
   const supabase = await createServerComponentClient()
 
   const { data: { session }, error: sessionError } = await supabase.auth.getSession()
@@ -22,7 +25,8 @@ const getSongsByUserId = async (): Promise<Song[]> => {
     console.log(25, "select songs eq user_id error in getSongsByUserId - ", error.message)
   }
 
-  return (data as Song[]) || []
-}
+  const songs = (data as Song[]) || []
+  return isOwnerId(userId) ? withSongEditContexts(songs) : songs
+})
 
 export default getSongsByUserId

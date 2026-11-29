@@ -1,5 +1,17 @@
 import Stripe from "stripe"
 
+export interface SongEditPlaylist {
+  id: string
+  slug: string
+  title: string
+  canRemove: boolean
+}
+
+export interface SongEditContext {
+  playlists: SongEditPlaylist[]
+  similarSongs: { id: string; playlists: Pick<SongEditPlaylist, "id" | "slug" | "title">[] }[]
+}
+
 export interface Song {
   id: string
   created_at?: string
@@ -10,11 +22,13 @@ export interface Song {
   image_path: string
   is_paid?: boolean
   requires_login?: boolean
+  login_restricted?: boolean
   login_required?: boolean
   can_play?: boolean
   unlock_slug?: string | null
   access_unavailable?: boolean
   tags?: string[]
+  edit_context?: SongEditContext
 }
 
 export interface PlaylistCommerce {

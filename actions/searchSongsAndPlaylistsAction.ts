@@ -5,6 +5,8 @@ import { Playlist, PlaylistOption, Song } from "@/types"
 import { withSongAccess } from "@/libs/playlistAccess"
 import { songTagSearchValues } from "@/libs/songTags"
 import { getUserSongPlaylists } from "@/actions/playlists"
+import { withSongEditContexts } from "@/actions/songEditContexts"
+import { isOwnerId } from "@/libs/getOwnerIds"
 
 type SongPlaylistRef = Pick<PlaylistOption, "id" | "slug" | "title">
 
@@ -81,8 +83,10 @@ const searchSongsAndPlaylistsAction = async (
     getUserSongPlaylists(songs.map(song => String(song.id))),
   ])
 
+  const { data: { user } } = await supabase.auth.getUser()
+  const songsForEditor = isOwnerId(user?.id) ? await withSongEditContexts(songsWithAccess) : songsWithAccess
   return {
-    songs: songsWithAccess,
+    songs: songsForEditor,
     playlists: (playlists as Playlist[]) ?? [],
     songPlaylists,
   }

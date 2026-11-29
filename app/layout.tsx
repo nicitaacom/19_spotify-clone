@@ -40,8 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     )
   }
 
-  const userSongs = await getSongsByUserId()
-  const isOwner = await getIsOwner()
+  const [userSongs, isOwner] = await Promise.all([getSongsByUserId(), getIsOwner()])
 
   // Dark Reader sets data-darkreader-* on html/body before hydration.
   return (
