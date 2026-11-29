@@ -30,6 +30,20 @@ test('inserts typed and pasted tags after the selected tag', async () => {
   expect(songTagsWithDraft(['first', 'last'], 'middle', 1)).toEqual(['first', 'middle', 'last'])
 })
 
+test('clicking between tags focuses the input and pastes a single tag there', async () => {
+  const user = userEvent.setup()
+  render(<Editor initial={['184-188 first', '188-192 last']} />)
+  const insert = screen.getByRole('button', { name: 'Insert tag after 184-188 first' })
+  expect(insert.compareDocumentPosition(screen.getByText('188-192 last')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  await user.click(insert)
+  const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
+  expect(document.activeElement).toBe(input)
+  expect(input.dataset.insertIndex).toBe('1')
+  await user.paste('186-188 middle')
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['184-188 first', '186-188 middle', '188-192 last'])
+  expect(input.value).toBe('')
+})
+
 test('keeps invalid pasted text available for correction', () => {
   render(<Editor initial={['first']} />)
   const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
