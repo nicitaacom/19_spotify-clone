@@ -1,4 +1,6 @@
-export const MAX_SONG_UPLOAD_BYTES = 50 * 1024 * 1024
+import { MAX_SONG_UPLOAD_BYTES, SONG_CONTENT_TYPES } from "./songUploadLimits.mjs"
+
+export { MAX_SONG_UPLOAD_BYTES } from "./songUploadLimits.mjs"
 // Stay under the storage cap. A file that is only slightly over is cut to this size, not to half.
 const UPLOAD_FIT_BYTES = 49 * 1024 * 1024
 const PREFERRED_KBPS = 128
@@ -40,7 +42,7 @@ export async function prepareSongUpload(
 
   onProgress?.(0)
   if ((extension === "mp3" || extension === "m4a") && file.size <= MAX_SONG_UPLOAD_BYTES) {
-    const type = extension === "mp3" ? "audio/mpeg" : "audio/mp4"
+    const type = SONG_CONTENT_TYPES[extension]
     onProgress?.(100)
     return file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified })
   }

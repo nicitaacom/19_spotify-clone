@@ -51,7 +51,7 @@ test('playlist trash removes only the membership and keeps the song in the libra
     { song_id: song.id, song, position: 0 }, { song_id: other.id, song: other, position: 1 },
   ] } as unknown as PlaylistDetail
   usePlayer.getState().startPlayback(song.id, [song, other], playlist.id)
-  render(<><aside><Library songs={[song, other]} /></aside><main><PlaylistDetailContent canManage viewerId="owner" playlist={playlist} /></main><SearchCtrlKModal /></>)
+  render(<><aside><Library songs={[song, other]} /></aside><main><PlaylistDetailContent canManage viewerId="owner" playlist={playlist} /></main><SearchCtrlKModal isOwner /></>)
   fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
   await screen.findByText('Songs')
   expect(screen.getAllByText('Target song')).toHaveLength(3)
@@ -130,7 +130,7 @@ test('a successful deletion removes a song from the sidebar and ignores an older
   let finishSearch!: (value: unknown) => void
   fixtures.search.mockReturnValue(new Promise(resolve => { finishSearch = resolve }))
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
-  render(<><aside><Library songs={[song, other]} /></aside><SearchCtrlKModal /><DeleteSongButton song={song} /></>)
+  render(<><aside><Library songs={[song, other]} /></aside><SearchCtrlKModal isOwner /><DeleteSongButton song={song} /></>)
   fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
   await waitFor(() => expect(fixtures.search).toHaveBeenCalled())
   expect(within(screen.getByRole('complementary')).getByText('Target song')).toBeTruthy()
@@ -158,7 +158,7 @@ test('search asks for native confirmation and deletes only after OK', async () =
   const confirm = vi.fn().mockReturnValue(false)
   vi.stubGlobal('fetch', request)
   vi.stubGlobal('confirm', confirm)
-  render(<SearchCtrlKModal />)
+  render(<SearchCtrlKModal isOwner />)
   fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
   await userEvent.click(await screen.findByRole('button', { name: 'Delete Target song' }))
   expect(confirm).toHaveBeenCalledWith('Permanently delete "Target song"? It will be removed from all playlists.')
@@ -177,7 +177,7 @@ test('search keeps the song if deletion fails after confirmation', async () => {
   fixtures.search.mockResolvedValue({ songs: [song], playlists: [], songPlaylists: {} })
   vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
   vi.stubGlobal('fetch', vi.fn(async () => new Response('failed', { status: 500 })))
-  render(<SearchCtrlKModal />)
+  render(<SearchCtrlKModal isOwner />)
   fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
   await userEvent.click(await screen.findByRole('button', { name: 'Delete Target song' }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Target song' }).hasAttribute('disabled')).toBe(false))
@@ -190,7 +190,7 @@ test('adds a search result to the current playlist and hides the action once add
   fixtures.currentPlaylist = { id: 'p1', title: 'Current playlist', slug: 'current' }
   fixtures.search.mockResolvedValue({ songs: [song], playlists: [], songPlaylists: {} })
   fixtures.add.mockResolvedValue(undefined)
-  render(<SearchCtrlKModal />)
+  render(<SearchCtrlKModal isOwner />)
   fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
   const button = await screen.findByRole('button', { name: 'Add Target song to Current playlist' })
   await userEvent.click(button)

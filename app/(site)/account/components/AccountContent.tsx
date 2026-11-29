@@ -1,7 +1,8 @@
 "use client"
 
+import Link from "next/link"
 import { useState, type ReactNode } from "react"
-import { FiCreditCard, FiDownload, FiMonitor, FiMusic, FiUpload } from "react-icons/fi"
+import { FiCreditCard, FiDownload, FiInbox, FiMonitor, FiMusic, FiUpload } from "react-icons/fi"
 import type { IconType } from "react-icons"
 import toast from "react-hot-toast"
 
@@ -139,7 +140,10 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       </SettingsSection>
       {canAdminister && (
         <SettingsSection title="Library" description="Add songs to the library." icon={FiUpload}>
-          <Button className={actionClassName} onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button className={actionClassName} onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
+            <Link href="/song-suggestions" className={`${actionClassName} border md:hidden`}><FiInbox aria-hidden="true" /> Song Suggestions</Link>
+          </div>
         </SettingsSection>
       )}
       {canAdminister && (

@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import ts from "typescript"
 import * as vocabulary from "../config/music-tags.mjs"
+import * as limits from "../libs/songUploadLimits.mjs"
 
 async function load(path, dependencies = {}) {
   const compiled = ts.transpileModule(await readFile(new URL(path, import.meta.url), "utf8"), {
@@ -27,6 +28,8 @@ test("non-administrators cannot create songs or change tags, before storage/cata
   const create = await load("../app/api/songs/route.ts", {...common, uniqid:()=>"unused",
     "@/libs/errorText": { errorText: error => String(error) },
     "@/libs/songCreateGuard": {}, "@/libs/imageFiles": {}, "@/libs/songUploadRow": {},
+    "@/libs/songUploadLimits.mjs": limits, "@/libs/songRequests": {}, "@/libs/songRequestPublish": {},
+    "@/libs/songRequestHttp": {}, "@/libs/songRequestMedia": {},
     "@/libs/supabaseAdmin":{supabaseAdmin:deniedDatabase}, "../backup/requireUser":{requireUser:async()=>({userId:"listener",email:"listener@example.invalid"})} })
   assert.equal((await create.POST(new Request("https://music.jokik.fi/api/songs",{method:"POST"}))).status,403)
   const edit = await load("../app/api/songs/[id]/route.ts", {...common, "@/libs/commerceAdmin":{commerceAdmin:deniedDatabase},

@@ -41,12 +41,17 @@ test('matches the physical K key with a non-English layout and prevents browser 
 const advanceDebounce = () => act(async () => { vi.advanceTimersByTime(500) })
 const emptyResults = { songs: [] as Song[], playlists: [], songPlaylists: {} }
 
-function openSearch() {
+function openSearch(isOwner = false) {
   vi.useFakeTimers()
   useSearchModal.getState().onOpen()
-  render(<SearchCtrlKModal />)
+  render(<SearchCtrlKModal isOwner={isOwner} />)
   return screen.getByPlaceholderText('Search songs, tags and playlists...')
 }
+
+test('hides the mobile suggestion link when an admin opens search', () => {
+  openSearch(true)
+  expect(screen.queryByRole('link', { name: 'Suggest a song' })).toBeNull()
+})
 
 test('shows loading throughout the debounce and request before rendering matching songs', async () => {
   const input = openSearch()

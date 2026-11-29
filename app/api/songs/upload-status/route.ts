@@ -5,6 +5,8 @@ import { errorText } from "@/libs/errorText"
 import { selectDBLatestSongUpload } from "@/libs/songUploadRow"
 import { isUploadId } from "@/libs/songCreateGuard"
 import { isOwnerId } from "@/libs/getOwnerIds"
+import { songRequestJson } from "@/libs/songRequestHttp"
+import { getSongRequest } from "@/libs/songRequests"
 
 import { requireUser } from "../../backup/requireUser"
 
@@ -18,6 +20,12 @@ export async function GET(request: Request) {
     if (!isOwnerId(auth.userId)) return NextResponse.json({ error: "Only the site admin can upload songs." }, { status: 403 })
 
     const params = new URL(request.url).searchParams
+    const songRequestId = params.get("songRequestId")
+    if (songRequestId !== null) {
+      if (!isUploadId(songRequestId)) return songRequestJson({ error: "Invalid song request." }, 400)
+      const suggestion = await getSongRequest(songRequestId)
+      return songRequestJson({ id: suggestion?.published_song_id ?? null })
+    }
     const title = params.get("title")?.trim() ?? ""
     const author = params.get("author")?.trim() ?? ""
     const size = Number(params.get("size"))

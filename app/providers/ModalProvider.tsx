@@ -29,7 +29,7 @@ export default function ModalProvider({ isOwner }: { isOwner: boolean }) {
 
   return (
     <>
-      <SearchCtrlKModal />
+      <SearchCtrlKModal isOwner={isOwner} />
       <AuthModal />
       {canAdminister && <CreatePlaylistModal />}
       <AddToPlaylistModal />

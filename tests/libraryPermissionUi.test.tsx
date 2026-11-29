@@ -4,6 +4,7 @@ import { LayoutPreferenceProvider } from "@/app/providers/LayoutPreferenceProvid
 import AccountContent from "@/app/(site)/account/components/AccountContent"
 import MySongs from "@/app/(site)/my-songs/page"
 import PlaylistsPage from "@/app/(site)/playlists/page"
+import SuggestASongPage from "@/app/(site)/suggest-a-song/page"
 import Sidebar from "@/components/Sidebar"
 import AddToPlaylistModal from "@/components/AddToPlaylistModal"
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
@@ -51,7 +52,12 @@ testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async 
   expect(Boolean(screen.queryByRole("button", { name: "Upload song" }))).toBe(fixture.admin)
   expect(Boolean(screen.queryByRole("button", { name: "Backup & Restore" }))).toBe(fixture.admin)
   expect(Boolean(screen.queryByRole("link", { name: "My Songs" }))).toBe(fixture.admin)
+  expect(Boolean(screen.queryByRole("link", { name: "Suggest a song" }))).toBe(role === "listener")
+  const suggestionLinks = screen.queryAllByRole("link", { name: "Song Suggestions" })
+  expect(suggestionLinks).toHaveLength(fixture.admin ? 2 : 0)
+  for (const link of suggestionLinks) expect(link.getAttribute("href")).toBe("/song-suggestions")
   if (fixture.admin) {
+    await expect(SuggestASongPage()).rejects.toThrow("Redirect /my-songs")
     render(await MySongs())
     expect(screen.getByRole("heading", { name: "My Songs" })).toBeTruthy()
     expect(fixture.readSongs).toHaveBeenCalledOnce()

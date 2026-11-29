@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { GET as readSongRequestReview } from "@/app/api/admin/song-requests/[id]/route"
 import { GET as exportRows, POST as importRows } from "@/app/api/backup/rows/route"
 import { GET as exportFiles, POST as importFiles } from "@/app/api/backup/files/route"
 import { GET as exportSongs } from "@/app/api/backup/songs/route"
 import { POST as createPlaylist } from "@/app/api/playlists/manage/route"
 import { POST as uploadSong } from "@/app/api/songs/route"
+import { GET as readSongRequestForm, POST as startSongRequest } from "@/app/api/song-requests/route"
+import { DELETE as discardSongRequest, POST as submitSongRequest } from "@/app/api/song-requests/[id]/route"
 
 const fixture = vi.hoisted(() => ({
   user: null as { id: string; is_anonymous?: boolean } | null,
@@ -43,7 +46,7 @@ const testDeniedRoles = test.each([
   { user: { id: "listener" }, status: 403 },
   { user: { id: "admin", is_anonymous: true }, status: 401 },
 ])
-testDeniedRoles("rejects private backup, creation, restore and song upload with $status before service calls", async ({ user, status }) => {
+testDeniedRoles("rejects private backup, creation, restore, song upload and song review with $status before service calls", async ({ user, status }) => {
   fixture.user = user
   const requests = await Promise.all([
     createPlaylist(post("/api/playlists/manage", playlist)),
@@ -52,12 +55,23 @@ testDeniedRoles("rejects private backup, creation, restore and song upload with 
     exportFiles(),
     importRows(post("/api/backup/rows", { table: "19_liked_songs", rows: [{ song_id: 1 }] })),
     importFiles(post("/api/backup/files", { files: [{ bucket: "songs", path: "one.mp3" }] })),
+    readSongRequestReview(new Request(`https://music.example.test/api/admin/song-requests/${foreignId}`), { params: Promise.resolve({ id: foreignId }) }),
   ])
   for (const response of requests) expect(response.status).toBe(status)
   expect(fixture.rpc).not.toHaveBeenCalled()
   expect(fixture.from).not.toHaveBeenCalled()
   expect(fixture.signedUpload).not.toHaveBeenCalled()
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
+})
+
+test("admins upload directly and the song suggestion endpoints reject admin accounts", async () => {
+  fixture.user = { id: "admin" }
+  const draft = { params: Promise.resolve({ id: foreignId }) }
+  const request = post("/api/song-requests", {})
+  const responses = await Promise.all([readSongRequestForm(), startSongRequest(request), submitSongRequest(request, draft), discardSongRequest(request, draft)])
+  for (const response of responses) expect(response.status).toBe(403)
+  expect(fixture.rpc).not.toHaveBeenCalled()
+  expect(fixture.from).not.toHaveBeenCalled()
 })
 
 test("admin playlist creation uses the verified account and retries the slug on collision", async () => {

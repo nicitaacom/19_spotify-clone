@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import { useMemo } from "react"
 import { HiHome } from "react-icons/hi"
 import { BiSearch } from "react-icons/bi"
+import { FiInbox, FiPlusCircle } from "react-icons/fi"
 import { TbPlaylist, TbWaveSine } from "react-icons/tb"
 import { MdCompress, MdMusicNote, MdSurroundSound } from "react-icons/md"
 import { twMerge } from "tailwind-merge"
@@ -11,10 +12,12 @@ import { twMerge } from "tailwind-merge"
 import Box from "./Box"
 import SidebarItem from "./SidebarItem"
 import Library from "./Library"
+import { suggestSongLink } from "./SuggestSongLink"
 import { Song } from "@/types"
 import usePlayer from "@/hooks/usePlayer"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
 import { useSyncOwnerStore } from "@/hooks/useSyncOwnerStore"
+import { useUser } from "@/hooks/useUser"
 
 interface SidebarProps {
   children: React.ReactNode
@@ -25,6 +28,8 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
   const pathname = usePathname()
   const hasActiveSong = usePlayer(state => Boolean(state.activeId))
+  const { user } = useUser()
+  const canSuggest = !isOwner && Boolean(user && !user.is_anonymous)
   // inside another site's iframe (outreach-tool's music panel, 24rem wide) the frame itself is the card:
   // no gap above / below / beside the content, no rounded corner - see TODO 2026-11-02_at_16-45
   const isIframe = useIsIframeAuth()
@@ -45,6 +50,11 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
         active: pathname.startsWith("/search"),
         href: "/search",
       },
+      ...(canSuggest ? [{
+        icon: FiPlusCircle,
+        ...suggestSongLink,
+        active: pathname === suggestSongLink.href,
+      }] : []),
       {
         icon: TbPlaylist,
         label: "Playlists",
@@ -58,6 +68,12 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
               label: "My Songs",
               active: pathname.startsWith("/my-songs"),
               href: "/my-songs",
+            },
+            {
+              icon: FiInbox,
+              label: "Song Suggestions",
+              active: pathname === "/song-suggestions",
+              href: "/song-suggestions",
             },
           ]
         : []),
@@ -80,7 +96,7 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
         href: "/compress-file",
       },
     ],
-    [pathname, isOwner],
+    [pathname, isOwner, canSuggest],
   )
 
   return (

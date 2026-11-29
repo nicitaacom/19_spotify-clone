@@ -15,11 +15,15 @@ import {
 import { imageFileError } from "@/libs/imageFiles"
 import { parseSongTags } from "@/libs/songTags"
 import { selectDBLatestSongUpload } from "@/libs/songUploadRow"
+import { MAX_SONG_UPLOAD_BYTES, SONG_CONTENT_TYPES } from "@/libs/songUploadLimits.mjs"
+import { songRequestJson } from "@/libs/songRequestHttp"
+import { cleanupSongRequestMedia } from "@/libs/songRequestMedia"
+import { getSongRequest } from "@/libs/songRequests"
+import { publishSongRequestUpload } from "@/libs/songRequestPublish"
 
 import { requireUser } from "../backup/requireUser"
 
 export const maxDuration = 60 // max on Hobby plan Vercel 60s
-const SONG_CONTENT_TYPES: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4" }
 
 // Same user, title, author and byte size = the same file, however long ago it was stored. A 3-minute window used to
 // let a re-send after a lost answer store the song a 2nd time.
@@ -91,6 +95,10 @@ export async function POST(request: Request) {
     const replaceValue = formData.get("replaceSongId")
     const replaceSongId = replaceValue === null ? null : Number(replaceValue)
     const uploadId = formData.get("uploadId")
+    const songRequestId = formData.get("songRequestId")
+    if (songRequestId !== null && (!isUploadId(songRequestId) || !isUploadId(uploadId))) {
+      return songRequestJson({ error: "Open the approved suggestion again before uploading." }, 400)
+    }
     if (
       (replaceValue !== null &&
         (typeof replaceValue !== "string" || !Number.isSafeInteger(replaceSongId) || Number(replaceSongId) <= 0)) ||
@@ -120,7 +128,7 @@ export async function POST(request: Request) {
     if (!expectedContentType || contentType !== expectedContentType) {
       return NextResponse.json({ error: "Choose an MP3 or M4A file." }, { status: 400 })
     }
-    if (songFile.size === 0 || songFile.size > 50 * 1024 * 1024) {
+    if (songFile.size === 0 || songFile.size > MAX_SONG_UPLOAD_BYTES) {
       return NextResponse.json({ error: "Audio exceeds the 50 MB upload limit." }, { status: 400 })
     }
     if (typeof playlistId !== "string" || !playlistId || playlistId.length > 36) {
@@ -139,6 +147,20 @@ export async function POST(request: Request) {
       if (error) return NextResponse.json({ error: errorText(error) }, { status: 500 })
       if (!playlist || playlist.user_id !== auth.userId) {
         return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
+      }
+    }
+
+    if (isUploadId(songRequestId)) {
+      const suggestion = await getSongRequest(songRequestId)
+      if (suggestion?.status !== "approved") {
+        return songRequestJson({ error: "Approve this song request before adding it to the catalog." }, 409)
+      }
+      if (suggestion.published_at) {
+        if (!suggestion.published_song_id) {
+          return songRequestJson({ error: "The song added from this request was removed from the catalog." }, 409)
+        }
+        await cleanupSongRequestMedia(songRequestId)
+        return songRequestJson({ success: true, id: suggestion.published_song_id })
       }
     }
 
@@ -228,6 +250,25 @@ export async function POST(request: Request) {
         supabaseAdmin.storage.from("images").remove([imagePath]),
       ])
       return songConflict(repeatedSong.id, songTitle)
+    }
+
+    if (isUploadId(songRequestId)) {
+      return await publishSongRequestUpload({
+        p_id: songRequestId,
+        p_admin_id: auth.userId,
+        p_playlist_id: playlistId,
+        p_upload_id: uniqueID,
+        p_title: songTitle,
+        p_author: songAuthor,
+        p_song_path: songPath,
+        p_image_path: imagePath,
+        p_size_bytes: songFile.size,
+        p_tags: tags,
+        p_is_paid: isPaid,
+        p_requires_login: requiresLogin,
+        p_replace_song_id: replaceSongId,
+        p_previous_song_path: replacement?.song_path ?? null,
+      }, replacement?.image_path)
     }
 
     if (replacement) {

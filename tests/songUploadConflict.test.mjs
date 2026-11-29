@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import test from "node:test"
 import ts from "typescript"
 import * as guard from "../libs/songCreateGuard.ts"
+import * as limits from "../libs/songUploadLimits.mjs"
 
 async function load(modulePath, dependencies) {
   const source = await readFile(new URL(modulePath, import.meta.url), "utf8")
@@ -125,6 +126,11 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     "@/libs/imageFiles": { imageFileError: () => "" },
     "@/libs/songTags": { parseSongTags: () => ["ambient"], normalizeSongTags: tags => tags, inferPlaylistGenreTags: () => simulateGenreTrigger ? ["chill", "hip-hop"] : [] },
     "@/libs/songUploadRow": row,
+    "@/libs/songUploadLimits.mjs": limits,
+    "@/libs/songRequests": {},
+    "@/libs/songRequestHttp": {},
+    "@/libs/songRequestMedia": {},
+    "@/libs/songRequestPublish": {},
     "../backup/requireUser": { requireUser: async () => ({ userId: "admin", email: "admin@example.invalid" }) },
     "../../backup/requireUser": { requireUser: async () => ({ userId: "admin", email: "admin@example.invalid" }) },
   }

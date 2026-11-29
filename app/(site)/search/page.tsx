@@ -1,6 +1,8 @@
 import getSongsByTitle from "@/actions/getSongsByTitle"
 import Header from "@/components/Header"
 import SearchInput from "@/components/SearchInput"
+import SuggestSongLink from "@/components/SuggestSongLink"
+import { getIsOwner } from "@/libs/getIsOwner"
 import SearchContent from "./components/SearchContent"
 
 interface SearchProps {
@@ -11,7 +13,7 @@ interface SearchProps {
 
 export default async function Search({ searchParams }: SearchProps) {
   const resolvedSearchParams = await searchParams
-  const songs = await getSongsByTitle(resolvedSearchParams.title ?? "")
+  const [songs, isOwner] = await Promise.all([getSongsByTitle(resolvedSearchParams.title ?? ""), getIsOwner()])
 
   return (
     <div className="bg-surface rounded-lg w-full h-full overflow-x-hidden">
@@ -19,6 +21,7 @@ export default async function Search({ searchParams }: SearchProps) {
         <div className="mb-2 flex flex-col gap-y-6">
           <h1 className="text-white text-3xl font-semibold">Search</h1>
           <SearchInput />
+          <SuggestSongLink isOwner={isOwner} />
         </div>
       </Header>
       <SearchContent songs={songs} />

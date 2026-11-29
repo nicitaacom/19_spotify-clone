@@ -560,6 +560,21 @@ const AddASongModal = () => {
     input.files = transfer.files
   }
 
+  const prefillSongRequest = () => {
+    const request = uploadModal.songRequest
+    const audioInput = songInputRef.current
+    const coverInput = imageInputRef.current
+    if (!request || !audioInput || !coverInput) return
+
+    setValue("title", request.title, { shouldDirty: true, shouldValidate: true })
+    setValue("author", request.author, { shouldDirty: true, shouldValidate: true })
+    assignInputFile(audioInput, request.audio)
+    assignInputFile(coverInput, request.cover)
+    songInput.onChange(fileChangeEvent(audioInput))
+    imageInput.onChange(fileChangeEvent(coverInput))
+    setCoverPreviewFile(request.cover)
+  }
+
   const clearSongPicker = () => {
     const input = songInputRef.current
     if (input) input.value = ""
@@ -931,6 +946,8 @@ const AddASongModal = () => {
       const formData = new FormData()
       const uploadId = crypto.randomUUID()
       formData.append("uploadId", uploadId)
+      const songRequestId = uploadModal.songRequest?.id
+      if (songRequestId) formData.append("songRequestId", songRequestId)
       if (replaceSongId !== undefined) formData.append("replaceSongId", String(replaceSongId))
       formData.append("song", songFile)
       formData.append("image", imageFile)
@@ -953,8 +970,10 @@ const AddASongModal = () => {
         playlistId: selectedPlaylist?.id ?? "",
         uploadId,
       })
+      if (songRequestId) storedQuery.set("songRequestId", songRequestId)
       const uploaded = await uploadViaApi(formData, songFile.name, [songFile, imageFile], storedQuery)
       if (replaceSongId !== undefined) invalidateSongPlayUrl(String(uploaded.id))
+      if (songRequestId) uploadModal.clearSongRequest()
 
       router.refresh()
       reset()
@@ -1037,6 +1056,7 @@ const AddASongModal = () => {
       description="M4A preferred · MP3 or M4A stored · Maximum 10 hours · Stored file up to 50 MB"
       isOpen={uploadModal.isOpen}
       onChange={onChange}
+      onOpenAutoFocus={prefillSongRequest}
       onExitComplete={() => {
         if (!uploadModal.isOpen) resetSongForm()
       }}

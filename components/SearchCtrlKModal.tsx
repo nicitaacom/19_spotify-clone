@@ -10,7 +10,6 @@ import { FiLoader, FiSearch } from "react-icons/fi"
 import useSearchModal from "@/hooks/useSearchModal"
 import useDebounce from "@/hooks/useDebounce"
 import useOnPlay from "@/hooks/useOnPlay"
-import useOwnerStore from "@/hooks/useOwnerStore"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useDeletedSongs from "@/hooks/useDeletedSongs"
 import { useCurrentPlaylist } from "@/hooks/useCurrentPlaylist"
@@ -25,6 +24,7 @@ import Input from "./Input"
 import Modal from "./Modal"
 import MediaItem from "./MediaItem"
 import DeleteSongButton from "./DeleteSongButton"
+import SuggestSongLink from "./SuggestSongLink"
 
 type SearchResponse = Awaited<ReturnType<typeof searchSongsAndPlaylistsAction>>
 const emptyResults: Exclude<SearchResponse, string> = { songs: [], playlists: [], songPlaylists: {} }
@@ -73,7 +73,7 @@ function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string
   return { results, setResults, outcome, isSearching }
 }
 
-const SearchCtrlKModal = () => {
+const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
   const { isOpen, onClose } = useSearchModal()
 
   const [searchValue, setSearchValue] = useState("")
@@ -85,7 +85,6 @@ const SearchCtrlKModal = () => {
   const deletedIds = useDeletedSongs(state => state.ids)
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
   const onPlay = useOnPlay(visibleSongs)
-  const { isOwner } = useOwnerStore()
   const pathname = usePathname()
   const router = useRouter()
   const { user } = useUser()
@@ -147,6 +146,7 @@ const SearchCtrlKModal = () => {
           />
         </div>
 
+        <SuggestSongLink isOwner={isOwner} onClick={onClose} />
         {isSearching && (
           <p className="flex shrink-0 items-center gap-2 text-sm text-neutral-400" role="status">
             <FiLoader size={15} aria-hidden="true" className="text-neon motion-safe:animate-spin" />
