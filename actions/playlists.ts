@@ -219,7 +219,7 @@ const buildPlaylistSummary = (
   }
 }
 
-export const getPublicPlaylists = async (): Promise<PlaylistSummary[]> => {
+export const getPublicPlaylistsWithSongs = async () => {
   const supabase = await createServerComponentClient()
   const { data, error } = await supabase
     .from("19_playlists")
@@ -232,7 +232,7 @@ export const getPublicPlaylists = async (): Promise<PlaylistSummary[]> => {
       console.log(120, "getPublicPlaylists error - ", error.message)
     }
 
-    return []
+    return { playlists: [] as PlaylistSummary[], playlistSongsById: new Map<string, PlaylistSongCover[]>() }
   }
 
   const playlistIds = data.map(playlist => String(playlist.id))
@@ -244,7 +244,12 @@ export const getPublicPlaylists = async (): Promise<PlaylistSummary[]> => {
 
   const summaries = data.map(playlist => buildPlaylistSummary(playlist, authorsById, playlistSongsById))
   const commerce = await getPlaylistCommerce(summaries)
-  return summaries.map(p => ({ ...p, commerce: commerce.get(p.id) }))
+  return { playlists: summaries.map(p => ({ ...p, commerce: commerce.get(p.id) })), playlistSongsById }
+}
+
+export const getPublicPlaylists = async (): Promise<PlaylistSummary[]> => {
+  const { playlists } = await getPublicPlaylistsWithSongs()
+  return playlists
 }
 
 export const getUserPlaylists = async (): Promise<PlaylistSummary[]> => {

@@ -1,14 +1,13 @@
 import { PlaylistSummary } from "@/types"
 import { createServerComponentClient } from "@/libs/supabaseServer"
 
-import { getPublicPlaylists, getPlaylistSongsByPlaylistIds } from "./playlists"
+import { getPublicPlaylistsWithSongs } from "./playlists"
 
 const getRankedPlaylistsAction = async (): Promise<PlaylistSummary[]> => {
-  const playlists = await getPublicPlaylists()
+  const { playlists, playlistSongsById } = await getPublicPlaylistsWithSongs()
 
   if (playlists.length === 0) return []
 
-  const playlistSongsById = await getPlaylistSongsByPlaylistIds(playlists.map(playlist => playlist.id))
   const allSongIds = Array.from(new Set(Array.from(playlistSongsById.values()).flat().map(item => item.song_id)))
 
   if (allSongIds.length === 0) {
