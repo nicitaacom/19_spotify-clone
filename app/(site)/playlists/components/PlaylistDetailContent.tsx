@@ -505,14 +505,14 @@ export default function PlaylistDetailContent({
               : String(orderedSongs[0]?.song.id ?? "")
           }
         />
-      </div>
-      <div className={showPurchase ? "mb-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]" : "mb-6"}>
         {showPurchase && !purchaseModalOpen && (
-          <div className="xl:col-start-2 xl:row-start-1">
+          <div className="w-full min-w-0 sm:ml-auto sm:w-[280px] sm:max-w-full">
             <PlaylistPurchasePanel playlist={playlist} onOpenCheckout={() => setPurchaseModalOpen(true)} />
           </div>
         )}
-        <section className="min-w-0 xl:col-start-1 xl:row-start-1" aria-label="Playlist songs">
+      </div>
+      <div className="mb-6">
+        <section className="min-w-0" aria-label="Playlist songs">
           <div className="relative mb-4 w-full sm:w-56">
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <Input

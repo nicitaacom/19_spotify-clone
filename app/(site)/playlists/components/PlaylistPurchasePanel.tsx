@@ -154,7 +154,7 @@ export default function PlaylistPurchasePanel({
     <aside
       id={showAnchor ? "playlist-access" : undefined}
       tabIndex={-1}
-      className="scroll-mt-4 space-y-3 rounded-lg border border-neon/20 bg-elevated/60 p-4 focus:outline-neon lg:sticky lg:top-4">
+      className="scroll-mt-4 space-y-3 rounded-lg border border-neon/20 bg-elevated/60 p-4 focus:outline-neon">
       <div className="flex items-center gap-2">
         <span className="text-neon">{owned ? <FiCheck size={16} /> : <FiLock size={16} />}</span>
         <h2 className="text-sm font-semibold text-white">
