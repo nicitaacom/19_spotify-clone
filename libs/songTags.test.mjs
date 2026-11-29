@@ -14,6 +14,11 @@ test("malformed or oversized tags are rejected before song upload or update", ()
   assert.deepEqual(parseSongTags(JSON.stringify(Array.from({ length: 64 }, (_, i) => `tag${i}`))),
     Array.from({ length: 64 }, (_, i) => `tag${i}`))
 })
+test("invalid tags identify the value and how to fix it", () => {
+  assert.throws(() => parseSongTags(JSON.stringify(["valid", "word@home"])), { message: 'Tag "word@home" contains "@" at character 5. Remove it or use a letter, number, space, hyphen or underscore.' })
+  assert.throws(() => parseSongTags(JSON.stringify(["_start"])), { message: 'Tag "_start" starts with "_". Start the tag with a letter or number.' })
+  assert.throws(() => parseSongTags(JSON.stringify(["a".repeat(33)])), { message: `Tag "${"a".repeat(33)}" is 33 characters long. Shorten it to 32 characters or fewer.` })
+})
 test("playlist tags fill the labels shared by its songs", () => {
   const result = recentPlaylistTags([
     { addedAt: "2026-10-03T00:00:00.000Z", tags: ["motivation", "film", "epic", "one-off"] },

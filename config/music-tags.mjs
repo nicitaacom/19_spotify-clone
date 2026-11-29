@@ -30,7 +30,12 @@ export function normalizeTagList(value, maximum = 32) {
     if (typeof entry !== "string") throw new Error("Each tag must be text.")
     const tag = canonicalTag(entry)
     if (!tag) continue
-    if (tag.length > 32 || !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(tag)) throw new Error("Tags can use letters, numbers, spaces, hyphens and underscores, up to 32 characters.")
+    const label = JSON.stringify(tag.length > 80 ? `${tag.slice(0, 80)}…` : tag)
+    if (tag.length > 32) throw new Error(`Tag ${label} is ${tag.length} characters long. Shorten it to 32 characters or fewer.`)
+    const characters = Array.from(tag)
+    const invalidIndex = characters.findIndex((character, index) => !(index === 0 ? /^[\p{L}\p{N}]$/u : /^[\p{L}\p{N} _-]$/u).test(character))
+    if (invalidIndex === 0) throw new Error(`Tag ${label} starts with ${JSON.stringify(characters[0])}. Start the tag with a letter or number.`)
+    if (invalidIndex > 0) throw new Error(`Tag ${label} contains ${JSON.stringify(characters[invalidIndex])} at character ${invalidIndex + 1}. Remove it or use a letter, number, space, hyphen or underscore.`)
     if (!tags.includes(tag)) tags.push(tag)
     if (tags.length > maximum) throw new Error(`Use up to ${maximum} tags.`)
   }

@@ -36,7 +36,7 @@ test('keeps invalid pasted text available for correction', () => {
   fireEvent.paste(input, { clipboardData: { getData: () => 'good\nbad<script>' } })
   expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['first'])
   expect(input.value).toBe('good,bad<script>')
-  expect(screen.getByRole('alert')).toBeTruthy()
+  expect(screen.getByRole('alert').textContent).toContain('Tag "bad<script>" contains "<" at character 4')
 })
 
 test('allows 64 pasted tags and rejects a 65th tag', () => {
