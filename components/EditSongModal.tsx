@@ -158,7 +158,8 @@ const EditSongModal = () => {
     try {
       const form = event?.target instanceof HTMLFormElement ? event.target : null
       if (canEditTags) {
-        submittedTags = await fetchBilingualSongTags(songTagsWithDraft(tags, form?.querySelector<HTMLInputElement>("[data-song-tags-input]")?.value ?? ""))
+        const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
+        submittedTags = await fetchBilingualSongTags(songTagsWithDraft(tags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? tags.length)))
         setTagDraft({ songId: song.id, tags: submittedTags })
       }
       const formData = new FormData()

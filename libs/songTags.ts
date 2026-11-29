@@ -16,8 +16,9 @@ export function parseSongTags(value: unknown): string[] {
   }
   return normalizeSongTags(value)
 }
-export function songTagsWithDraft(tags: string[], draft: string): string[] {
-  return normalizeSongTags([...tags, ...draft.split(",").filter(tag => tag.trim())])
+export function songTagsWithDraft(tags: string[], draft: string, index = tags.length): string[] {
+  const position = Number.isInteger(index) ? Math.max(0, Math.min(index, tags.length)) : tags.length
+  return normalizeSongTags([...tags.slice(0, position), ...draft.split(/[,\r\n]+/).filter(tag => tag.trim()), ...tags.slice(position)])
 }
 
 const PLAYLIST_SUGGESTION_LIMIT = 8

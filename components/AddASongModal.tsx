@@ -821,7 +821,8 @@ const AddASongModal = () => {
     submitGuard.current = true
     try {
       const form = formRef.current
-      const typedTags = songTagsWithDraft(visibleTags, form?.querySelector<HTMLInputElement>("[data-song-tags-input]")?.value ?? "")
+      const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
+      const typedTags = songTagsWithDraft(visibleTags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? visibleTags.length))
       setIsLoading(true)
       setUploadError("")
       setUploadProgress(0)

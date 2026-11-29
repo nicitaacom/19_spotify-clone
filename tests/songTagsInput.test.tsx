@@ -1,0 +1,40 @@
+import React, { useState } from 'react'
+import { afterEach, expect, test } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SongTagsInput } from '@/components/SongTagsInput'
+import { songTagsWithDraft } from '@/libs/songTags'
+
+afterEach(cleanup)
+
+function Editor({ initial = [] }: { initial?: string[] }) {
+  const [tags, setTags] = useState(initial)
+  return <><SongTagsInput value={tags} onChange={setTags} showGeneralSuggestions={false} /><output>{JSON.stringify(tags)}</output></>
+}
+
+test('pastes blank-line-separated tags in order', () => {
+  render(<Editor />)
+  fireEvent.paste(screen.getByLabelText('Tags (image that comes with music)'), { clipboardData: { getData: () => '0-8 black screen\n\n8-14 somebody on a roof\n\n14-17 boy girl hands together\n\n17-24 cs go pit glock poor aim\n\n24-26 hate chat messages\n\n26-28 black screen transition' } })
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['0-8 black screen', '8-14 somebody on a roof', '14-17 boy girl hands together', '17-24 cs go pit glock poor aim', '24-26 hate chat messages', '26-28 black screen transition'])
+})
+
+test('inserts typed and pasted tags after the selected tag', async () => {
+  const user = userEvent.setup()
+  render(<Editor initial={['first', 'last']} />)
+  await user.click(screen.getByRole('button', { name: 'Insert tag after first' }))
+  const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
+  await user.type(input, 'middle{enter}')
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['first', 'middle', 'last'])
+  fireEvent.paste(input, { clipboardData: { getData: () => 'one\r\ntwo' } })
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['first', 'middle', 'one', 'two', 'last'])
+  expect(songTagsWithDraft(['first', 'last'], 'middle', 1)).toEqual(['first', 'middle', 'last'])
+})
+
+test('keeps invalid pasted text available for correction', () => {
+  render(<Editor initial={['first']} />)
+  const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
+  fireEvent.paste(input, { clipboardData: { getData: () => 'good\nbad<script>' } })
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['first'])
+  expect(input.value).toBe('good,bad<script>')
+  expect(screen.getByRole('alert')).toBeTruthy()
+})
