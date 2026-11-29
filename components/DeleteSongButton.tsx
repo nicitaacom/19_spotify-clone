@@ -19,9 +19,10 @@ interface DeleteSongButtonProps {
   disabled?: boolean
   onDeleted?: (songId: string) => void
   nativeConfirmation?: boolean
+  ariaLabel?: string
 }
 
-const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted, nativeConfirmation = false }) => {
+const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted, nativeConfirmation = false, ariaLabel }) => {
   const router = useRouter()
   const { openModal } = useAreYouSureModals()
   const [isDeleting, setIsDeleting] = useState(false)
@@ -59,7 +60,7 @@ const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, ic
   return (
     <button
       type="button"
-      aria-label={`Delete ${song.title}`}
+      aria-label={ariaLabel ?? `Delete ${song.title}`}
       title="Delete song permanently"
       disabled={disabled || isDeleting}
       className={twMerge("cursor-pointer transition hover:text-red-400", className)}

@@ -1,15 +1,18 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
+import { IconContext } from "react-icons"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
-import { FiEdit2, FiLock, FiMenu, FiPlay, FiSearch, FiShuffle, FiTrash2, FiUnlock } from "react-icons/fi"
+import { FiEdit2, FiLock, FiMenu, FiPlay, FiSearch, FiShuffle, FiUnlock } from "react-icons/fi"
 import { MdLogin } from "react-icons/md"
+import { TbPlaylistX } from "react-icons/tb"
 import { PlaylistDetail, PlaylistSongWithSong, Song } from "@/types"
 import useOnPlay from "@/hooks/useOnPlay"
 import usePlayer from "@/hooks/usePlayer"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useSuggestSongModal from "@/hooks/useSuggestSongModal"
+import useOwnerStore from "@/hooks/useOwnerStore"
 import useDeletedSongs from "@/hooks/useDeletedSongs"
 import MediaItem from "@/components/MediaItem"
 import LikeButton from "@/components/LikeButton"
@@ -20,6 +23,7 @@ import Input from "@/components/Input"
 import Modal from "@/components/Modal"
 import EmbedSnippet from "@/components/EmbedSnippet"
 import SupportLink from "@/components/SupportLink"
+import DeleteSongButton from "@/components/DeleteSongButton"
 import { formatPlaylistPrice } from "@/libs/commerceRules"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import PlaylistEditor from "./PlaylistEditor"
@@ -28,17 +32,19 @@ import PlaylistPurchasePanel from "./PlaylistPurchasePanel"
 type DragPreview = { songId: string; destination: number }
 type ActiveDrag = { songId: string; source: number; pointerId: number; startY: number; moved: boolean; initialOrder: PlaylistSongWithSong[] }
 
-const iconButtonClass = "grid h-10 w-10 place-items-center rounded text-neutral-400 focus-visible:outline-neon sm:h-8 sm:w-8"
+const iconButtonClass = "grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8"
+const trackActionIconSize = 20
+const actionIconContext = { className: "h-[15px] w-5", attr: { preserveAspectRatio: "none" } }
 
 function trackColumns(canManage: boolean) {
   return canManage
-    ? "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-1 px-1 sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_11rem] sm:gap-x-3 sm:px-3"
+    ? "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-1 px-1 sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_13.25rem] sm:gap-x-3 sm:px-3"
     : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-1 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto_6.5rem] sm:gap-x-3 sm:px-3"
 }
 
 const actionColumnClass = (canManage: boolean) =>
   canManage
-    ? "col-span-2 col-start-2 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto sm:w-[11rem] sm:flex-nowrap sm:justify-center sm:gap-1"
+    ? "col-span-2 col-start-2 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto sm:w-[13.25rem] sm:flex-nowrap sm:justify-center sm:gap-1"
     : "col-span-2 col-start-1 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto sm:w-[6.5rem] sm:flex-nowrap sm:justify-center sm:gap-1"
 
 function isAdminUnlocked(song: Song, canManage: boolean) {
@@ -72,12 +78,13 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   )
 }
 
-function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canEditSong, canReorder, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
+function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canDeleteSong, canEditSong, canReorder, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onDeleted, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
   item: PlaylistSongWithSong
   index: number
   playlistTitle: string
   playlistSlug: string
   canManage: boolean
+  canDeleteSong: boolean
   canEditSong: boolean
   canReorder: boolean
   removing: boolean
@@ -87,6 +94,7 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   onEdit: (song: Song) => void
   onSuggest?: (song: Song) => void
   onRemove: (song: Song) => void
+  onDeleted: (songId: string) => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>, songId: string) => void
   onPointerMove: (event: PointerEvent<HTMLButtonElement>) => void
   onPointerUp: (event: PointerEvent<HTMLButtonElement>) => void
@@ -135,30 +143,34 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
         )}
       </div>
       <div className={actionColumnClass(canManage)}>
+        <IconContext.Provider value={actionIconContext}>
         {canEditSong && (
           <button type="button" onClick={() => onEdit(item.song)} aria-label={`Edit ${item.song.title}`}
-            className={`${iconButtonClass} hover:text-white`}>
-            <FiEdit2 size={16} />
+            className={`${iconButtonClass} hover:bg-white/10 hover:text-white`}>
+            <FiEdit2 size={trackActionIconSize} />
           </button>
         )}
         {!canEditSong && onSuggest && (
           <button type="button" onClick={() => onSuggest(item.song)} aria-label={`Suggest edit for ${item.song.title}`}
-            className={`${iconButtonClass} hover:text-white`}>
-            <FiEdit2 size={16} />
+            className={`${iconButtonClass} hover:bg-white/10 hover:text-white`}>
+            <FiEdit2 size={trackActionIconSize} />
           </button>
         )}
         {canManage && (
           <button type="button" disabled={removing} onClick={() => onRemove(item.song)}
             aria-label={`Remove ${item.song.title} from playlist`} title="Remove from playlist"
-            className={`${iconButtonClass} text-red-400 hover:text-red-300 disabled:opacity-40`}>
-            <FiTrash2 size={16} />
+            className={`${iconButtonClass} hover:bg-red-400/10 disabled:opacity-40`}>
+            <TbPlaylistX size={trackActionIconSize} viewBox="2 6 21 14" className="text-danger/60" />
           </button>
         )}
-        <LikeButton songId={item.song.id} size={16} className={iconButtonClass} />
-        <div className="grid h-10 w-10 place-items-center sm:h-8 sm:w-8">
-          <AddToPlaylistButton song={item.song} size={16} className={iconButtonClass} />
-        </div>
-        <DownloadSongButton song={item.song} playlistTitle={playlistTitle} iconSize={16} className={`${iconButtonClass} hover:text-neon disabled:cursor-not-allowed disabled:opacity-40`} />
+        {canManage && canDeleteSong && (
+          <DeleteSongButton song={item.song} disabled={removing} onDeleted={onDeleted} ariaLabel={`Permanently delete ${item.song.title}`}
+            size={trackActionIconSize} className={`${iconButtonClass} text-red-400 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40`} />
+        )}
+        <LikeButton songId={item.song.id} size={trackActionIconSize} className={`${iconButtonClass} hover:bg-red-400/10`} />
+        <AddToPlaylistButton song={item.song} size={trackActionIconSize} iconViewBox="2 5.75 20 13.75" className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon`} />
+        <DownloadSongButton song={item.song} playlistTitle={playlistTitle} iconSize={trackActionIconSize} className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon disabled:cursor-not-allowed disabled:opacity-40`} />
+        </IconContext.Provider>
       </div>
     </div>
   )
@@ -250,6 +262,7 @@ export default function PlaylistDetailContent({
   songId?: string
 }) {
   const router = useRouter()
+  const { isOwner } = useOwnerStore()
   const deletedIds = useDeletedSongs(state => state.ids)
   const editSongModal = useEditSongModal()
   const suggestSongModal = useSuggestSongModal()
@@ -414,6 +427,11 @@ export default function PlaylistDetailContent({
       setOrderedSongs(next)
     }, playlist.id, { id: playlist.id, slug: playlist.slug, title: playlist.title, canRemove: canManage })
   }
+  const handleDeletedSong = (deletedId: string) => {
+    const next = orderRef.current.filter(item => String(item.song_id) !== deletedId)
+    orderRef.current = next
+    setOrderedSongs(next)
+  }
   const removeSong = async (song: Song) => {
     if (savingOrderRef.current || removingSongId) return
     if (!window.confirm(`Remove "${song.title}" from this playlist? The song will remain in the library and other playlists.`)) return
@@ -531,12 +549,12 @@ export default function PlaylistDetailContent({
           <div ref={listRef}>
             {filtered.map(item => (
               <PlaylistTrackRow key={item.song_id} item={item} index={orderedSongs.indexOf(item)} playlistTitle={playlist.title} playlistSlug={playlist.slug}
-                canManage={canManage} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
+                canManage={canManage} canDeleteSong={isOwner} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
                 canReorder={canManage && !savingOrder && !query.trim()}
                 removing={savingOrder || removingSongId !== null}
                 isDragging={dragPreview?.songId === item.song_id}
                 dropEdge={dropMarker?.songId === item.song_id ? dropMarker.edge : null}
-                onPlay={onPlay} onEdit={editSong} onSuggest={viewerId ? song => suggestSongModal.onOpen(song) : undefined} onRemove={removeSong}
+                onPlay={onPlay} onEdit={editSong} onSuggest={viewerId ? song => suggestSongModal.onOpen(song) : undefined} onRemove={removeSong} onDeleted={handleDeletedSong}
                 onPointerDown={startDrag} onPointerMove={updateDrag} onPointerUp={stopDrag} onPointerCancel={cancelDrag}
                 onMove={moveSong} />
             ))}

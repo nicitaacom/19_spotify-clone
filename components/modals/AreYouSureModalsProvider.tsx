@@ -34,6 +34,7 @@ export function AreYouSureModalsProvider() {
         <AreYouSureModal
           isOpen={isOpen.areYouSureDeleteSong}
           label="Delete song?"
+          requiredConfirmation="DELETE PERMANENTLY"
           message={
             <>
               This permanently deletes{" "}

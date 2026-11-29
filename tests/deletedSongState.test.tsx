@@ -88,6 +88,30 @@ test('cancelling or failing playlist removal keeps the song in the playlist', as
   expect(useDeletedSongs.getState().ids.has('17')).toBe(false)
 })
 
+test('playlist permanent delete uses the song confirmation and permanent deletion endpoint', async () => {
+  fixtures.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+  const request = vi.fn(async () => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', request)
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
+    { song_id: song.id, song, position: 0 },
+  ] } as unknown as PlaylistDetail
+  render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
+  expect(screen.getByRole('button', { name: 'Remove Target song from playlist' })).toBeTruthy()
+  const removeIcon = screen.getByRole('button', { name: 'Remove Target song from playlist' }).querySelector('svg')
+  expect(removeIcon?.getAttribute('viewBox')).toBe('2 6 21 14')
+  expect(removeIcon?.getAttribute('preserveAspectRatio')).toBe('none')
+  expect(removeIcon?.classList.contains('h-[15px]')).toBe(true)
+  expect(removeIcon?.classList.contains('w-5')).toBe(true)
+  const deleteButton = screen.getByRole('button', { name: 'Permanently delete Target song' })
+  await userEvent.click(deleteButton)
+  expect(fixtures.confirm).toHaveBeenCalledWith('areYouSureDeleteSong', { title: 'Target song' })
+  expect(request).not.toHaveBeenCalled()
+  await userEvent.click(deleteButton)
+  await waitFor(() => expect(request).toHaveBeenCalledWith('/api/songs/17/delete', { method: 'DELETE' }))
+  await waitFor(() => expect(screen.queryByText('Target song')).toBeNull())
+  expect(useDeletedSongs.getState().ids.has('17')).toBe(true)
+})
+
 test('a successful deletion removes a song from the sidebar and ignores an older in-flight search', async () => {
   fixtures.confirm.mockResolvedValue(true)
   let finishSearch!: (value: unknown) => void

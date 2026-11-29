@@ -14,6 +14,7 @@ const config: Config = {
           strong: "#6ef0a0",
         },
         "dark-base": "#080808",
+        danger: "#f87171",
         surface: "#111111",
         elevated: "#1a1a1a",
       },
