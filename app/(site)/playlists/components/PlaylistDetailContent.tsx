@@ -10,7 +10,6 @@ import useOnPlay from "@/hooks/useOnPlay"
 import usePlayer from "@/hooks/usePlayer"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useSuggestSongModal from "@/hooks/useSuggestSongModal"
-import useOwnerStore from "@/hooks/useOwnerStore"
 import useDeletedSongs from "@/hooks/useDeletedSongs"
 import MediaItem from "@/components/MediaItem"
 import LikeButton from "@/components/LikeButton"
@@ -21,7 +20,6 @@ import Input from "@/components/Input"
 import Modal from "@/components/Modal"
 import EmbedSnippet from "@/components/EmbedSnippet"
 import SupportLink from "@/components/SupportLink"
-import DeleteSongButton from "@/components/DeleteSongButton"
 import { formatPlaylistPrice } from "@/libs/commerceRules"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import PlaylistEditor from "./PlaylistEditor"
@@ -74,13 +72,12 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   )
 }
 
-function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canDeleteSong, canEditSong, canReorder, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onDeleted, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
+function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canEditSong, canReorder, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
   item: PlaylistSongWithSong
   index: number
   playlistTitle: string
   playlistSlug: string
   canManage: boolean
-  canDeleteSong: boolean
   canEditSong: boolean
   canReorder: boolean
   removing: boolean
@@ -90,7 +87,6 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   onEdit: (song: Song) => void
   onSuggest?: (song: Song) => void
   onRemove: (song: Song) => void
-  onDeleted: (songId: string) => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>, songId: string) => void
   onPointerMove: (event: PointerEvent<HTMLButtonElement>) => void
   onPointerUp: (event: PointerEvent<HTMLButtonElement>) => void
@@ -151,14 +147,10 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
             <FiEdit2 size={16} />
           </button>
         )}
-        {canManage && canDeleteSong && (
-          <DeleteSongButton song={item.song} disabled={removing} onDeleted={onDeleted}
-            size={16} className={`${iconButtonClass} hover:text-red-400 disabled:opacity-40`} />
-        )}
-        {canManage && !canDeleteSong && (
+        {canManage && (
           <button type="button" disabled={removing} onClick={() => onRemove(item.song)}
             aria-label={`Remove ${item.song.title} from playlist`} title="Remove from playlist"
-            className={`${iconButtonClass} hover:text-red-400 disabled:opacity-40`}>
+            className={`${iconButtonClass} text-red-400 hover:text-red-300 disabled:opacity-40`}>
             <FiTrash2 size={16} />
           </button>
         )}
@@ -258,7 +250,6 @@ export default function PlaylistDetailContent({
   songId?: string
 }) {
   const router = useRouter()
-  const { isOwner } = useOwnerStore()
   const deletedIds = useDeletedSongs(state => state.ids)
   const editSongModal = useEditSongModal()
   const suggestSongModal = useSuggestSongModal()
@@ -423,14 +414,9 @@ export default function PlaylistDetailContent({
       setOrderedSongs(next)
     }, playlist.id, { id: playlist.id, slug: playlist.slug, title: playlist.title, canRemove: canManage })
   }
-  const handleDeletedSong = (deletedId: string) => {
-    const next = orderRef.current.filter(item => String(item.song_id) !== deletedId)
-    orderRef.current = next
-    setOrderedSongs(next)
-  }
   const removeSong = async (song: Song) => {
     if (savingOrderRef.current || removingSongId) return
-    if (!window.confirm(`Remove "${song.title}" from this playlist? The uploaded song will remain in My Songs.`)) return
+    if (!window.confirm(`Remove "${song.title}" from this playlist? The song will remain in the library and other playlists.`)) return
     setRemovingSongId(song.id)
     try {
       const response = await fetch(`/api/playlists/${playlist.id}/songs/${song.id}`, { method: "DELETE" })
@@ -545,12 +531,12 @@ export default function PlaylistDetailContent({
           <div ref={listRef}>
             {filtered.map(item => (
               <PlaylistTrackRow key={item.song_id} item={item} index={orderedSongs.indexOf(item)} playlistTitle={playlist.title} playlistSlug={playlist.slug}
-                canManage={canManage} canDeleteSong={isOwner} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
+                canManage={canManage} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
                 canReorder={canManage && !savingOrder && !query.trim()}
                 removing={savingOrder || removingSongId !== null}
                 isDragging={dragPreview?.songId === item.song_id}
                 dropEdge={dropMarker?.songId === item.song_id ? dropMarker.edge : null}
-                onPlay={onPlay} onEdit={editSong} onSuggest={viewerId ? song => suggestSongModal.onOpen(song) : undefined} onRemove={removeSong} onDeleted={handleDeletedSong}
+                onPlay={onPlay} onEdit={editSong} onSuggest={viewerId ? song => suggestSongModal.onOpen(song) : undefined} onRemove={removeSong}
                 onPointerDown={startDrag} onPointerMove={updateDrag} onPointerUp={stopDrag} onPointerCancel={cancelDrag}
                 onMove={moveSong} />
             ))}

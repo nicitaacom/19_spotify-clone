@@ -41,8 +41,9 @@ const other = { id: '18', title: 'Other song', author: 'Artist', user_id: 'owner
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); fixtures.currentPlaylist = null; useDeletedSongs.setState({ ids: new Set() }); usePlayer.getState().reset() })
 
-test('playlist trash permanently deletes the song and updates playlist, search, sidebar, and player', async () => {
-  fixtures.confirm.mockResolvedValue(true)
+test('playlist trash removes only the membership and keeps the song in the library and search', async () => {
+  const confirm = vi.fn().mockReturnValue(true)
+  vi.stubGlobal('confirm', confirm)
   fixtures.search.mockResolvedValue({ songs: [song, other], playlists: [], songPlaylists: {} })
   const request = vi.fn(async () => new Response('{}', { status: 200 }))
   vi.stubGlobal('fetch', request)
@@ -54,12 +55,37 @@ test('playlist trash permanently deletes the song and updates playlist, search, 
   fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
   await screen.findByText('Songs')
   expect(screen.getAllByText('Target song')).toHaveLength(3)
-  await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Delete Target song' }))
-  await waitFor(() => expect(screen.queryByText('Target song')).toBeNull())
-  expect(request).toHaveBeenCalledWith('/api/songs/17/delete', { method: 'DELETE' })
-  expect(usePlayer.getState().activeId).toBeUndefined()
+  await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Remove Target song from playlist' }))
+  await waitFor(() => expect(within(screen.getByRole('main')).queryByText('Target song')).toBeNull())
+  expect(confirm).toHaveBeenCalledWith('Remove "Target song" from this playlist? The song will remain in the library and other playlists.')
+  expect(request).toHaveBeenCalledWith('/api/playlists/p1/songs/17', { method: 'DELETE' })
+  expect(request).not.toHaveBeenCalledWith('/api/songs/17/delete', expect.anything())
+  expect(within(screen.getByRole('complementary')).getByText('Target song')).toBeTruthy()
+  expect(screen.getAllByText('Target song')).toHaveLength(2)
+  expect(useDeletedSongs.getState().ids.has('17')).toBe(false)
+  expect(usePlayer.getState().activeId).toBe('17')
   expect(usePlayer.getState().ids).toEqual(['18'])
   expect(screen.getAllByText('Other song')).toHaveLength(3)
+})
+
+test('cancelling or failing playlist removal keeps the song in the playlist', async () => {
+  const confirm = vi.fn().mockReturnValue(false)
+  vi.stubGlobal('confirm', confirm)
+  const request = vi.fn(async () => new Response('failed', { status: 500 }))
+  vi.stubGlobal('fetch', request)
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
+    { song_id: song.id, song, position: 0 },
+  ] } as unknown as PlaylistDetail
+  render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
+  const remove = screen.getByRole('button', { name: 'Remove Target song from playlist' })
+  await userEvent.click(remove)
+  expect(request).not.toHaveBeenCalled()
+  expect(screen.getByText('Target song')).toBeTruthy()
+  confirm.mockReturnValue(true)
+  await userEvent.click(remove)
+  await waitFor(() => expect(request).toHaveBeenCalledWith('/api/playlists/p1/songs/17', { method: 'DELETE' }))
+  expect(screen.getByText('Target song')).toBeTruthy()
+  expect(useDeletedSongs.getState().ids.has('17')).toBe(false)
 })
 
 test('a successful deletion removes a song from the sidebar and ignores an older in-flight search', async () => {
