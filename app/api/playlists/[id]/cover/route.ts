@@ -5,8 +5,9 @@ import { commerceAdmin as admin } from "@/libs/commerceAdmin"
 import { isId, requireCommerceUser } from "@/libs/commerceHttp"
 import { errorText } from "@/libs/errorText"
 import { isOwnerId } from "@/libs/getOwnerIds"
-import { getSafeStoragePath } from "@/libs/helpers"
+import { getSafeStoragePath, slugifyFilePart } from "@/libs/helpers"
 import { imageFileError } from "@/libs/imageFiles"
+import { isStorageObjectPath } from "@/libs/storageObjectPath"
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireCommerceUser()
@@ -47,12 +48,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (uploadError) return NextResponse.json({ error: `Cover storage upload failed. ${errorText(uploadError)}` }, { status: 400 })
 
     const previousCover = playlist.cover_image_path
-    const { error: updateError } = await admin.from("19_playlists").update({ cover_image_path: imagePath }).eq("id", id)
-    if (updateError) {
+    const update = admin.from("19_playlists").update({ cover_image_path: imagePath }).eq("id", id)
+    const { data: updated, error: updateError } = await (previousCover === null
+      ? update.is("cover_image_path", null)
+      : update.eq("cover_image_path", previousCover)).select("id").maybeSingle()
+    if (updateError || !updated) {
       await admin.storage.from("images").remove([imagePath])
-      return NextResponse.json({ error: errorText(updateError) }, { status: 400 })
+      if (updateError) return NextResponse.json({ error: errorText(updateError) }, { status: 400 })
+      return NextResponse.json({ error: "The playlist cover changed. Refresh before replacing it." }, { status: 409 })
     }
-    if (previousCover && previousCover !== imagePath) await admin.storage.from("images").remove([previousCover])
+    // Older clients could write arbitrary cover paths. Delete only an unreferenced cover from this uploader's folder.
+    if (isStorageObjectPath(previousCover) && previousCover.startsWith(`${slugifyFilePart(user.email)}/cover-`)) {
+      const { data: owners, error } = await admin.rpc("library_storage_owners", { p_bucket: "images", p_path: previousCover })
+      if (!error && owners?.length === 0) await admin.storage.from("images").remove([previousCover])
+    }
     return NextResponse.json({ cover_image_path: imagePath })
   } catch (error) {
     return NextResponse.json({ error: errorText(error) }, { status: 500 })

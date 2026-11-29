@@ -1,5 +1,6 @@
 import Header from "@/components/Header"
 import { getPublicPlaylists, getUserPlaylists } from "@/actions/playlists"
+import { getIsOwner } from "@/libs/getIsOwner"
 
 import PlaylistsBrowser from "./components/PlaylistsBrowser"
 import PlaylistsPageActions from "./components/PlaylistsPageActions"
@@ -7,7 +8,7 @@ import PlaylistsPageActions from "./components/PlaylistsPageActions"
 export const revalidate = 0
 
 export default async function PlaylistsPage() {
-  const [publicPlaylists, userPlaylists] = await Promise.all([getPublicPlaylists(), getUserPlaylists()])
+  const [publicPlaylists, userPlaylists, isOwner] = await Promise.all([getPublicPlaylists(), getUserPlaylists(), getIsOwner()])
 
   return (
     <div className="bg-surface rounded-lg w-full h-full overflow-x-hidden">
@@ -20,9 +21,7 @@ export default async function PlaylistsPage() {
                 Browse public playlists. When your own list is a different size, switch between Public playlists and My playlists.
               </p>
             </div>
-            <div className="w-full max-w-[220px]">
-              <PlaylistsPageActions />
-            </div>
+            {isOwner && <PlaylistsPageActions />}
           </div>
         </div>
       </Header>

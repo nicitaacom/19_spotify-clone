@@ -7,8 +7,8 @@ import { isOwnerId } from "@/libs/getOwnerIds"
 const getSongsByUserId = cache(async (): Promise<Song[]> => {
   const supabase = await createServerComponentClient()
 
-  const { data: { session }, error: sessionError } = await supabase.auth.getSession()
-  const userId = session?.user?.id
+  const { data: { user }, error: sessionError } = await supabase.auth.getUser()
+  const userId = user?.is_anonymous ? null : user?.id
 
   if (sessionError && sessionError.message !== "Auth session missing!") {
     console.log(14, "session error in getSongsByUserId - ", sessionError.message)

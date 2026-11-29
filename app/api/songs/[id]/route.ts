@@ -6,6 +6,8 @@ import { isOwnerId } from "@/libs/getOwnerIds"
 import { createRouteHandlerClient } from "@/libs/supabaseServer"
 import { getSongAccess } from "@/libs/playlistAccess"
 import { parseSongTags } from "@/libs/songTags"
+import { imageFileError } from "@/libs/imageFiles"
+import { isStorageObjectPath } from "@/libs/storageObjectPath"
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -24,7 +26,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       data: { user },
     } = await client.auth.getUser()
     const userId = user?.is_anonymous ? null : user?.id ?? null
-    const access = (await getSongAccess([id], { id: userId, isOwner: isOwnerId(userId) })).get(id)
+    const access = (await getSongAccess([id], { id: userId })).get(id)
     if (!access?.can_play) {
       return NextResponse.json(
         { error: access?.login_required ? "Sign in to view this song." : "Purchase a playlist containing this song to view it." },
@@ -64,6 +66,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (!/^\d+$/.test(id)) throw new Error("Invalid song.")
     const isForm = request.headers.get("content-type")?.includes("multipart/form-data")
     const input = isForm ? await request.formData() : await request.json()
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Expected song details.")
     const title = isForm ? input.get("title") : input.title
     const author = isForm ? input.get("author") : input.author
     const image = isForm ? input.get("image") : null
@@ -76,8 +79,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (typeof title !== "string" || !title.trim() || typeof author !== "string" || !author.trim()) {
       throw new Error("Title and artist are required.")
     }
-    if (image && (!(image instanceof File) || !image.type.startsWith("image/") || image.size > 10 * 1024 * 1024)) {
-      throw new Error("Choose an image smaller than 10 MB.")
+    if (image && !(image instanceof File)) throw new Error("Choose an image file.")
+    if (image instanceof File) {
+      const imageError = imageFileError(image)
+      if (imageError) throw new Error(imageError)
     }
     if (playlistId && (typeof playlistId !== "string" || !/^[0-9a-f-]{36}$/i.test(playlistId) || !["true", "false", true, false].includes(paidValue))) {
       throw new Error("Invalid playlist access setting.")
@@ -155,7 +160,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (imagePath) await admin.storage.from("images").remove([imagePath])
       throw updateError
     }
-    if (imagePath && song.image_path) await admin.storage.from("images").remove([song.image_path])
+    if (imagePath && isStorageObjectPath(song.image_path)) await admin.storage.from("images").remove([song.image_path])
     const { data: restrictedRows, error: restrictionError } = await admin.from("19_song_access")
       .select("song_id").eq("song_id", Number(id)).eq("requires_login", true).limit(1)
     if (restrictionError) console.error("Could not refresh song login requirement:", restrictionError.message)

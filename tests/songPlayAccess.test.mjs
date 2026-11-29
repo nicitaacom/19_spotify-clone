@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
 import ts from "typescript"
+import { isStorageObjectPath } from "../libs/storageObjectPath.ts"
 
 const source = await readFile(new URL("../app/api/songs/[id]/play/route.ts", import.meta.url), "utf8")
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
@@ -22,6 +23,7 @@ async function play(user, canPlay) {
     "@/libs/getOwnerIds": { isOwnerId: () => false },
     "@/libs/playlistAccess": { getSongAccess: async (_ids, v) => { viewer = v; return new Map([["1", { can_play: canPlay && Boolean(v.id), login_required: !v.id }]]) } },
     "@/libs/commerceHttp": { commerceError: error => { throw error } },
+    "@/libs/storageObjectPath": { isStorageObjectPath },
   }
   const loadedModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)

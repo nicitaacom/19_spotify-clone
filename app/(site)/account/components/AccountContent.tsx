@@ -7,6 +7,7 @@ import toast from "react-hot-toast"
 
 import { useLayoutPreference } from "@/app/providers/LayoutPreferenceProvider"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
+import { PlayableSongExport } from "@/app/features/backup/PlayableSongExport"
 import Button from "@/components/Button"
 import useExclusivePlaybackPreference from "@/hooks/useExclusivePlaybackPreference"
 import useUploadModal from "@/hooks/useUploadModal"
@@ -114,6 +115,7 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
   const dbBackupModal = useDbBackupModal()
   const uploadModal = useUploadModal()
   const [openingPortal, setOpeningPortal] = useState(false)
+  const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
 
   const openCustomerPortal = async () => {
     setOpeningPortal(true)
@@ -132,13 +134,16 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       {user && <p className="break-words text-sm text-neutral-400">Signed in as <span className="font-medium text-white">{user.email ?? "your account"}</span></p>}
       <LayoutSettings />
       {user && <PlaybackSettings userId={user.id} />}
-      {user && isOwner && (
+      <SettingsSection title="Downloads" description="Save the songs you can play right now as one compressed archive." icon={FiDownload}>
+        <PlayableSongExport className={actionClassName} />
+      </SettingsSection>
+      {canAdminister && (
         <SettingsSection title="Library" description="Add songs to the library." icon={FiUpload}>
           <Button className={actionClassName} onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
         </SettingsSection>
       )}
-      {user && (
-        <SettingsSection title="Data backup" description="Export or restore your songs, playlists, and likes as archives." icon={FiDownload}>
+      {canAdminister && (
+        <SettingsSection title="Data backup" description="Export or restore your library records and source files." icon={FiDownload}>
           <Button className={actionClassName} onClick={dbBackupModal.onOpen}><FiDownload aria-hidden="true" /> Backup &amp; Restore</Button>
         </SettingsSection>
       )}

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/libs/supabaseAdmin"
 import { errorText } from "@/libs/errorText"
 import { selectDBLatestSongUpload } from "@/libs/songUploadRow"
 import { isUploadId } from "@/libs/songCreateGuard"
+import { isOwnerId } from "@/libs/getOwnerIds"
 
 import { requireUser } from "../../backup/requireUser"
 
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
   try {
     const auth = await requireUser()
     if (auth instanceof NextResponse) return auth
+    if (!isOwnerId(auth.userId)) return NextResponse.json({ error: "Only the site admin can upload songs." }, { status: 403 })
 
     const params = new URL(request.url).searchParams
     const title = params.get("title")?.trim() ?? ""

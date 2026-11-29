@@ -52,6 +52,7 @@ test("a song in no playlist is rejected before the song row changes", async () =
     },
     "@/libs/supabaseServer": { createRouteHandlerClient: () => {} },
     "@/libs/playlistAccess": { getSongAccess: () => {} },
+    "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {},
   })
   const response = await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7", {
     method: "PATCH",

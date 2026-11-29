@@ -79,11 +79,13 @@ export async function POST(request: Request) {
     }
 
     const formData = await request.formData()
-    const songFile = formData.get("song") as File | null
-    const imageFile = formData.get("image") as File | null
-    const title = formData.get("title") as string | null
-    const author = formData.get("author") as string | null
-    const playlistId = formData.get("playlistId") as string | null
+    const songFile = formData.get("song")
+    const imageFile = formData.get("image")
+    const titleField = formData.get("title")
+    const authorField = formData.get("author")
+    const title = typeof titleField === "string" ? titleField.trim() : ""
+    const author = typeof authorField === "string" ? authorField.trim() : ""
+    const playlistId = formData.get("playlistId")
     const isPaid = formData.get("isPaid") === "true"
     const requiresLogin = formData.get("requiresLogin") === "true"
     const replaceValue = formData.get("replaceSongId")
@@ -103,25 +105,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: errorText(error) }, { status: 400 })
     }
 
-    if (!(songFile instanceof File) || !(imageFile instanceof File) || !title?.trim() || !author?.trim()) {
+    if (!(songFile instanceof File) || !(imageFile instanceof File) || !title || !author) {
       const missing = [
         !(songFile instanceof File) ? "song file" : "",
         !(imageFile instanceof File) ? "image" : "",
-        !title?.trim() ? "title" : "",
-        !author?.trim() ? "author" : "",
+        !title ? "title" : "",
+        !author ? "author" : "",
       ].filter(Boolean)
       return NextResponse.json({ error: `Missing: ${missing.join(", ")}` }, { status: 400 })
     }
     const extension = songFile.name.split(".").pop()?.toLowerCase()
-    const expectedContentType = extension ? SONG_CONTENT_TYPES[extension] : undefined
+    const expectedContentType = extension && Object.hasOwn(SONG_CONTENT_TYPES, extension) ? SONG_CONTENT_TYPES[extension] : undefined
     const contentType = songFile.type.toLowerCase()
     if (!expectedContentType || contentType !== expectedContentType) {
       return NextResponse.json({ error: "Choose an MP3 or M4A file." }, { status: 400 })
     }
-    if (songFile.size > 50 * 1024 * 1024) {
+    if (songFile.size === 0 || songFile.size > 50 * 1024 * 1024) {
       return NextResponse.json({ error: "Audio exceeds the 50 MB upload limit." }, { status: 400 })
     }
-    if (!playlistId) {
+    if (typeof playlistId !== "string" || !playlistId || playlistId.length > 36) {
       return NextResponse.json({ error: "Select a playlist before uploading." }, { status: 400 })
     }
     const rejectedImage = imageFileError(imageFile)
@@ -140,8 +142,8 @@ export async function POST(request: Request) {
       }
     }
 
-    const songTitle = title.trim()
-    const songAuthor = author.trim()
+    const songTitle = title
+    const songAuthor = author
     const { data: replacement, error: replacementError } =
       replaceSongId === null
         ? { data: null, error: null }

@@ -14,7 +14,8 @@ function showBackupError(message: string) {
     },
   })
 }
-import { exportTables, exportFiles, importTables, importFiles, downloadBlob, TablesImportResult, FilesImportResult } from "./BackupSDK"
+import { exportTables, exportFiles, importTables, importFiles, TablesImportResult, FilesImportResult } from "./BackupSDK"
+import { downloadBlob } from "./downloadBlob"
 
 type TablesExportPhase = "idle" | "exporting" | "done" | "error"
 type TablesImportPhase = "idle" | "importing" | "done" | "error"

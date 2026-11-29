@@ -1,7 +1,20 @@
 # DB Backup & Restore
 
-Available to every authenticated user. Entry point: **Account Settings** (`/account`) → "Backup &
-Restore" button → `DbBackupModal`.
+Admins open **Backup & Restore** from `/account`. Export or restore tables and files separately.
+Restore the tables first, then the files. The server scopes backups to the verified admin's account
+and signs upload URLs only for paths referenced exclusively by that account's songs or playlist covers.
+
+Table archives include songs, likes, playlists, track memberships, playlist commerce settings, and
+paid and sign-in access flags. Purchase orders stay in the database that recorded them. Older CSV
+archives still restore their rows and files. If an old archive recreates a membership without its
+access flags, review the track in the playlist editor and save its intended access before listeners
+can play it.
+
+**Export playable songs** is available to everyone from the same page. It downloads one `.tar.gz`
+of audio files. Each page of the export uses the playback rules in the library permissions migration.
+Chromium can write the archive directly to disk. Other supported browsers assemble the download in memory.
+
+The implementation and porting notes below record the earlier shared backup design.
 
 **Verified working in production on 2026-07-04:** export tables (CSV), export files (storage),
 import tables (CSV), import files (storage) — all four flows, no errors. **Ported to

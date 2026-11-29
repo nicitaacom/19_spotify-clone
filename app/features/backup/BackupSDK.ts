@@ -1,4 +1,4 @@
-import { BACKUP_TABLES, type BackupFileRef, type BackupTableConfig } from "./backupConfig"
+import { BACKUP_FILE_BATCH_SIZE, BACKUP_ROW_BATCH_SIZE, BACKUP_TABLES, getBackupContentType, isBackupBucket, type BackupFileRef, type BackupTableConfig } from "./backupConfig"
 import {
   addTarEntry,
   finalizeTar,
@@ -91,8 +91,6 @@ export interface TablesImportResult {
   tables: { table: string; rows: number; skipped: number }[]
 }
 
-const ROW_BATCH_SIZE = 500
-
 /** True for a .tar.gz / .gz archive (by extension), false for a loose .csv file. */
 function isArchiveFile(file: File): boolean {
   return file.name.endsWith(".tar.gz") || file.name.endsWith(".gz") || file.name.endsWith(".tgz")
@@ -117,7 +115,7 @@ async function readCsvEntries(file: File): Promise<Record<string, string>> {
   }
 
   const entries = parseTar(Buffer.from(tarBytes))
-  const csvEntries: Record<string, string> = {}
+  const csvEntries: Record<string, string> = Object.create(null)
   for (const [name, buf] of Array.from(entries)) {
     if (name.endsWith(".csv")) csvEntries[name.replace(/\.csv$/i, "")] = buf.toString("utf8")
   }
@@ -128,12 +126,12 @@ async function readCsvEntries(file: File): Promise<Record<string, string>> {
  * CSV stores every cell as text. On export a `text[]` column comes back a JS array and a jsonb /
  * jsonb[] column comes back an object/array, both of which toCsv writes as JSON. Here we reverse
  * that per the table's config so each row matches the column's Postgres type before upsert:
- *   numericColumns → number, arrayColumns (text[]) → string[], jsonColumns (jsonb/jsonb[]) → parsed.
+ *   numericColumns → number, arrayColumns (text[]) → string[].
  * Everything else stays a string (PostgREST coerces timestamp/uuid/enum/bool from text). A null cell
  * stays null. A bad JSON cell throws with the table/column/row so the failure is legible (rule 15).
  */
 function coerceRowsForImport(config: BackupTableConfig, rows: Record<string, string | null>[]): Record<string, unknown>[] {
-  const parseJsonColumns = new Set([...config.arrayColumns, ...config.jsonColumns])
+  const parseJsonColumns = new Set(config.arrayColumns)
   const numericColumns = new Set(config.numericColumns)
 
   return rows.map((row, rowIndex) => {
@@ -165,7 +163,7 @@ export async function importTables(
   onProgress: (done: number, total: number, label: string) => void,
 ): Promise<TablesImportResult> {
   // Gather CSV text per table across all inputs (later files override earlier ones for a table).
-  const csvByTable: Record<string, string> = {}
+  const csvByTable: Record<string, string> = Object.create(null)
   for (const file of files) {
     const entries = await readCsvEntries(file)
     Object.assign(csvByTable, entries)
@@ -194,8 +192,8 @@ export async function importTables(
     let importedRows = 0
     let skippedRows = 0
 
-    for (let start = 0; start < rows.length; start += ROW_BATCH_SIZE) {
-      const batch = rows.slice(start, start + ROW_BATCH_SIZE)
+    for (let start = 0; start < rows.length; start += BACKUP_ROW_BATCH_SIZE) {
+      const batch = rows.slice(start, start + BACKUP_ROW_BATCH_SIZE)
       const res = await fetch("/api/backup/rows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -284,10 +282,6 @@ type UploadTarget =
   | { bucket: string; path: string; signedUrl: string }
   | { bucket: string; path: string; skipped: true; reason: string }
 
-// How many signed upload URLs to request per /api/backup/files POST. The bytes never pass through
-// that call, so this is only a batching knob — kept ≤ MAX_FILES_PER_REQUEST in files/route.ts.
-const URL_BATCH_SIZE = 100
-
 /**
  * Import storage files from a .tar.gz archive — entirely client-side. The browser decompresses and
  * parses the archive locally (no server ever sees the archive bytes, which is what avoids the Vercel
@@ -311,9 +305,6 @@ export async function importFiles(
 
   const entries = parseTar(Buffer.from(tarBytes))
 
-  const contentTypesEntry = entries.get("storage-content-types.json")
-  const contentTypes: Record<string, string> = contentTypesEntry ? JSON.parse(contentTypesEntry.toString("utf8")) : {}
-
   // Collect every storage/<bucket>/<path> entry, keeping its raw bytes in browser memory only.
   const archiveFiles: ArchiveFile[] = []
   for (const [name, buf] of Array.from(entries)) {
@@ -327,7 +318,7 @@ export async function importFiles(
       bucket,
       path,
       bytes: new Uint8Array(buf),
-      contentType: contentTypes[`${bucket}/${path}`] ?? "application/octet-stream",
+      contentType: (isBackupBucket(bucket) && getBackupContentType(bucket, path)) || "application/octet-stream",
     })
   }
 
@@ -346,8 +337,8 @@ export async function importFiles(
     bucketStats[bucket][key]++
   }
 
-  for (let start = 0; start < archiveFiles.length; start += URL_BATCH_SIZE) {
-    const batch = archiveFiles.slice(start, start + URL_BATCH_SIZE)
+  for (let start = 0; start < archiveFiles.length; start += BACKUP_FILE_BATCH_SIZE) {
+    const batch = archiveFiles.slice(start, start + BACKUP_FILE_BATCH_SIZE)
 
     const res = await fetch("/api/backup/files", {
       method: "POST",
@@ -394,15 +385,4 @@ export async function importFiles(
     buckets: Object.entries(bucketStats).map(([bucket, stat]) => ({ bucket, ...stat })),
     failure: failure || undefined,
   }
-}
-
-export function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement("a")
-  a.href = url
-  a.download = fileName
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
 }

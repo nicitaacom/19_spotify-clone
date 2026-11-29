@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server"
 import { createRouteHandlerClient } from "@/libs/supabaseServer"
 import { commerceAdmin as admin } from "@/libs/commerceAdmin"
-import { isOwnerId } from "@/libs/getOwnerIds"
 import { getSongAccess } from "@/libs/playlistAccess"
 import { commerceError } from "@/libs/commerceHttp"
+import { isStorageObjectPath } from "@/libs/storageObjectPath"
 
 const SIGNED_URL_SECONDS = 3600
 
@@ -13,13 +13,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Song not found." }, { status: 404 })
     const { data: song, error } = await admin.from("19_songs").select("song_path").eq("id", Number(id)).maybeSingle()
     if (error) throw error
-    if (!song?.song_path) return NextResponse.json({ error: "Song not found." }, { status: 404 })
+    const path = song?.song_path
+    if (!isStorageObjectPath(path)) return NextResponse.json({ error: "Song not found." }, { status: 404 })
     const client = await createRouteHandlerClient()
     const {
       data: { user },
     } = await client.auth.getUser()
     const userId = user?.is_anonymous ? null : user?.id ?? null
-    const access = (await getSongAccess([id], { id: userId, isOwner: isOwnerId(userId) })).get(id)
+    const access = (await getSongAccess([id], { id: userId })).get(id)
     if (!access?.can_play)
       return NextResponse.json(
         { error: access?.login_required ? "Sign in to listen to this song." : "Purchase a playlist containing this song to listen.", unlock_slug: access?.unlock_slug },
@@ -29,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // The browser reads the file from storage. A long file proxied through the worker hits Cloudflare error 1102.
     const download = new URL(request.url).searchParams.get("stream") === "download"
     const { data, error: signingError } = await admin.storage.from("songs").createSignedUrl(
-      song.song_path,
+      path,
       SIGNED_URL_SECONDS,
       download ? { download: true } : undefined,
     )

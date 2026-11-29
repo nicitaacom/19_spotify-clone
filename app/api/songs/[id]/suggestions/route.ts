@@ -3,7 +3,6 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/libs/supabaseAdmin"
 import { requireCommerceUser } from "@/libs/commerceHttp"
 import { errorText } from "@/libs/errorText"
-import { isOwnerId } from "@/libs/getOwnerIds"
 import { getSongAccess } from "@/libs/playlistAccess"
 import { suggestionChanges } from "@/libs/songSuggestions"
 
@@ -13,7 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { id } = await params
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Song not found." }, { status: 404 })
-    const access = (await getSongAccess([id], { id: user.id, isOwner: isOwnerId(user.id) })).get(id)
+    const access = (await getSongAccess([id], { id: user.id })).get(id)
     if (!access?.can_play) return NextResponse.json({ error: "Purchase a playlist containing this song to suggest an edit." }, { status: 403 })
 
     const { data: song, error: songError } = await supabaseAdmin.from("19_songs").select("id, title, author, tags").eq("id", Number(id)).maybeSingle()

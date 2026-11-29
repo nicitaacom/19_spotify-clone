@@ -42,7 +42,6 @@ export async function POST(request: Request) {
           image_path: "",
         })),
         viewer,
-        canManage,
       )
       const localById = new Map(localAccess.map(song => [song.id, {
         is_paid: song.is_paid,

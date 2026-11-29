@@ -88,7 +88,7 @@ export function DbBackupModal() {
             <section className="flex flex-col gap-y-4 rounded-xl border border-white/10 bg-elevated/30 p-4">
               <div>
                 <h3 className="text-sm font-semibold uppercase tracking-wider text-white">Tables (rows)</h3>
-                <p className="text-xs text-neutral-500">Songs, playlists, and liked songs as CSV.</p>
+                <p className="text-xs text-neutral-400">Songs, playlists, likes, and playlist access settings as CSV.</p>
               </div>
 
               {/* — Export — */}

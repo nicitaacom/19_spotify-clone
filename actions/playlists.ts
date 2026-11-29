@@ -16,6 +16,7 @@ import { isSupabaseGatewayUnauthorized, logSupabaseServiceRoleRejected } from "@
 import {
   applyPlaylistSongAccess,
   getPlaylistCommerce,
+  getSongAccess,
   getViewer,
   isCommerceSchemaMissing,
   purchasedPlaylists,
@@ -118,73 +119,23 @@ export const getPlaylistSongsByPlaylistIds = async (playlistIds: string[]) => {
   const memberships = data as unknown as RawPlaylistMembershipRow[]
   if (!memberships.length) return new Map<string, PlaylistSongCover[]>()
 
-  const songIds = Array.from(new Set(memberships.map(item => Number(item.song_id))))
-  const viewer = await getViewer()
-  let purchases = new Set<string>()
+  const images = new Map<string, string | null>()
   try {
-    purchases = await purchasedPlaylists(viewer.id)
-  } catch (purchaseError) {
-    if (!isCommerceSchemaMissing(purchaseError)) throw purchaseError
-  }
-
-  const [{ data: playlistRows, error: playlistError }, accessResult, { data: songOwners, error: songOwnersError }] = await Promise.all([
-    commerceAdmin.from("19_playlists").select("id,user_id,visibility").in("id", playlistIds),
-    commerceAdmin.from("19_song_access").select("playlist_id,song_id").eq("is_paid", true).in("playlist_id", playlistIds).in("song_id", songIds),
-    commerceAdmin.from("19_songs").select("id,user_id").in("id", songIds),
-  ])
-  const adminDenied = [playlistError, songOwnersError, accessResult.error].some(queryError => queryError?.message === "Unauthorized")
-  if (adminDenied) {
-    const { data: publicSongs, error: publicSongsError } = await supabase
-      .from("19_songs")
-      .select("id, image_path")
-      .in("id", songIds)
-    if (publicSongsError) {
-      console.log(79, "public song covers error - ", publicSongsError.message)
-      return new Map<string, PlaylistSongCover[]>()
+    const access = await getSongAccess(memberships.map(item => String(item.song_id)), await getViewer())
+    const visibleIds = Array.from(access).filter(([, flags]) => flags.can_play === true).map(([id]) => Number(id))
+    for (let start = 0; start < visibleIds.length; start += 200) {
+      const { data: songs, error } = await commerceAdmin.from("19_songs").select("id,image_path").in("id", visibleIds.slice(start, start + 200))
+      if (error) throw error
+      for (const song of songs ?? []) images.set(String(song.id), song.image_path)
     }
-    const publicImages = new Map((publicSongs ?? []).map(song => [String(song.id), song.image_path as string | null]))
-    const publicSongsMap = new Map<string, PlaylistSongCover[]>()
-    for (const item of memberships) {
-      const playlistId = String(item.playlist_id)
-      const songId = String(item.song_id)
-      const existingItems = publicSongsMap.get(playlistId) ?? []
-      existingItems.push({
-        playlist_id: playlistId,
-        song_id: songId,
-        position: item.position,
-        created_at: item.created_at,
-        song: publicImages.has(songId) ? { id: songId, image_path: publicImages.get(songId) ?? null } : null,
-      })
-      publicSongsMap.set(playlistId, existingItems)
+  } catch (error) {
+    if (isSupabaseGatewayUnauthorized(error)) logSupabaseServiceRoleRejected()
+    if (!isCommerceSchemaMissing(error) && !isSupabaseGatewayUnauthorized(error)) {
+      throw new Error("Could not load playlist artwork.", { cause: error })
     }
-    return publicSongsMap
+    // A playlist still has its membership and ranking data while artwork access is unavailable.
+    images.clear()
   }
-  if (playlistError) throw playlistError
-  if (songOwnersError) throw songOwnersError
-  const accessUnavailable = Boolean(accessResult.error && isCommerceSchemaMissing(accessResult.error))
-  if (accessResult.error && !accessUnavailable) throw accessResult.error
-
-  const playlistsById = new Map((playlistRows ?? []).map(row => [String(row.id), row]))
-  const songOwnersById = new Map((songOwners ?? []).map(song => [String(song.id), song.user_id]))
-  const paidRows = accessUnavailable ? [] : accessResult.data ?? []
-  const paidMemberships = new Set(paidRows.map(row => `${row.playlist_id}:${row.song_id}`))
-  const canSeeSong = (playlistId: string, songId: string) => {
-    const paid = paidMemberships.has(`${playlistId}:${songId}`)
-    const playlist = playlistsById.get(playlistId)
-    const ownsPlaylist = viewer.id !== null && playlist?.user_id === viewer.id
-    const songOwner = songOwnersById.get(songId)
-    const ownsSong = viewer.id !== null && songOwner === viewer.id
-    return viewer.isOwner || ownsPlaylist || ownsSong || purchases.has(playlistId) ||
-      (!accessUnavailable && !paid && (playlist?.visibility === "public" || playlist?.visibility === "unlisted"))
-  }
-  const visibleSongIds = Array.from(new Set(memberships
-    .filter(item => canSeeSong(String(item.playlist_id), String(item.song_id)))
-    .map(item => String(item.song_id))))
-  const { data: songRows, error: songsError } = visibleSongIds.length
-    ? await commerceAdmin.from("19_songs").select("id,image_path").in("id", visibleSongIds.map(Number))
-    : { data: [], error: null }
-  if (songsError) throw songsError
-  const images = new Map((songRows ?? []).map(song => [String(song.id), song.image_path as string | null]))
 
   const playlistSongsMap = new Map<string, PlaylistSongCover[]>()
   for (const item of memberships) {
@@ -196,7 +147,7 @@ export const getPlaylistSongsByPlaylistIds = async (playlistIds: string[]) => {
       song_id: songId,
       position: item.position,
       created_at: item.created_at,
-      song: canSeeSong(playlistId, songId) ? { id: songId, image_path: images.get(songId) ?? null } : null,
+      song: images.has(songId) ? { id: songId, image_path: images.get(songId) ?? null } : null,
     })
     playlistSongsMap.set(playlistId, existingItems)
   }
@@ -394,7 +345,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
   let songAccess: Song[]
   let accessUnavailable = false
   try {
-    songAccess = await applyPlaylistSongAccess(normalizedPlaylist.id, songAccessSeeds, viewer, canManage)
+    songAccess = await applyPlaylistSongAccess(normalizedPlaylist.id, songAccessSeeds, viewer)
   } catch (error) {
     if (isSupabaseGatewayUnauthorized(error)) logSupabaseServiceRoleRejected()
     if (!isCommerceSchemaMissing(error) && !isSupabaseGatewayUnauthorized(error)) throw error
@@ -458,7 +409,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
       user_id: visibleSong.user_id ?? "",
       author: visibleSong.author ?? "",
       title: visibleSong.title ?? "",
-      song_path: visibleSong.song_path ?? "",
+      song_path: canPlay ? visibleSong.song_path ?? "" : "",
       image_path: visibleSong.image_path ?? "",
       tags: Array.isArray(visibleSong.tags) ? visibleSong.tags : [],
     }

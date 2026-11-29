@@ -5,6 +5,7 @@ import AuthModal from "../../components/AuthModal"
 import AddToPlaylistModal from "../../components/AddToPlaylistModal"
 import CreatePlaylistModal from "../../components/CreatePlaylistModal"
 import { DbBackupModal } from "@/app/features/backup/DbBackupModal"
+import { useUser } from "@/hooks/useUser"
 import EditSongModal from "../../components/EditSongModal"
 import SuggestSongEditModal from "../../components/SuggestSongEditModal"
 import SearchCtrlKModal from "../../components/SearchCtrlKModal"
@@ -13,7 +14,8 @@ import { AreYouSureModalsProvider } from "../../components/modals/AreYouSureModa
 
 const emptySubscribe = () => () => {}
 
-export default function ModalProvider() {
+export default function ModalProvider({ isOwner }: { isOwner: boolean }) {
+  const { user } = useUser()
   const isMounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -23,17 +25,18 @@ export default function ModalProvider() {
   if (!isMounted) {
     return null
   }
+  const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
 
   return (
     <>
       <SearchCtrlKModal />
       <AuthModal />
-      <CreatePlaylistModal />
+      {canAdminister && <CreatePlaylistModal />}
       <AddToPlaylistModal />
-      <DbBackupModal />
+      {canAdminister && <DbBackupModal />}
       <EditSongModal />
       <SuggestSongEditModal />
-      <AddASongModal />
+      {canAdminister && <AddASongModal />}
       <AreYouSureModalsProvider />
     </>
   )

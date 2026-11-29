@@ -65,14 +65,19 @@ function buildLongNameEntry(name: string): Buffer[] {
 }
 
 export function addTarEntry(chunks: Buffer[], name: string, data: Buffer): void {
-  if (name.length > 100) {
-    buildLongNameEntry(name).forEach(c => chunks.push(c))
-  }
-  chunks.push(buildTarHeader(name, data.length))
+  chunks.push(...tarEntryHeaders(name, data.length))
   chunks.push(data)
-  const pad = (512 - (data.length % 512)) % 512
+  const pad = tarEntryPadding(data.length)
   if (pad > 0) chunks.push(Buffer.alloc(pad, 0))
 }
+
+export function tarEntryHeaders(name: string, size: number): Buffer[] {
+  const headers = Buffer.byteLength(name) > 100 ? buildLongNameEntry(name) : []
+  headers.push(buildTarHeader(name, size))
+  return headers
+}
+
+export const tarEntryPadding = (size: number) => (512 - (size % 512)) % 512
 
 export function finalizeTar(chunks: Buffer[]): Buffer {
   // Two 512-byte zero blocks mark end of archive
@@ -93,11 +98,12 @@ export function parseTar(buf: Buffer): Map<string, Buffer> {
     const rawName = header.subarray(0, 100).toString("utf8").replace(/\0/g, "")
     const typeFlag = String.fromCharCode(header[156])
     const sizeStr = header.subarray(124, 136).toString("utf8").replace(/\0/g, "").trim()
-    const size = parseInt(sizeStr, 8) || 0
+    const size = /^[0-7]+$/.test(sizeStr) ? parseInt(sizeStr, 8) : NaN
 
     offset += 512
     const dataEnd = offset + size
     const paddedSize = Math.ceil(size / 512) * 512
+    if (!Number.isSafeInteger(size) || offset + paddedSize > buf.length) throw new Error("The archive has an invalid or truncated entry.")
 
     if (typeFlag === "L") {
       // GNU long-name extension

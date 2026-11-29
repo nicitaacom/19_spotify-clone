@@ -1,97 +1,96 @@
 import { NextResponse } from "next/server"
-import { backupErrorBody } from "@/libs/errorText"
-import { supabaseAdmin } from "@/libs/supabaseAdmin"
-import { requireUser } from "../requireUser"
-import { BACKUP_TABLES, getTableConfig, assertBackupAccess } from "@/app/features/backup/backupTables"
-import { Database } from "@/app/interfaces/types_db"
-import { isOwnerId } from "@/libs/getOwnerIds"
-
-type TableName = keyof Database["public"]["Tables"]
+import { BACKUP_ROW_BATCH_SIZE, BACKUP_TABLES, type BackupTableConfig } from "@/app/features/backup/backupConfig"
+import { commerceAdmin } from "@/libs/commerceAdmin"
+import { requireCommerceUser } from "@/libs/commerceHttp"
+import { errorText } from "@/libs/errorText"
+import { backupHeaders, backupRequestError, readBackupPages, validateRestoreRows, type RestoreRow } from "../backupData"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-// GET /api/backup/rows
-//
-// Returns every backed-up table's rows visible to the session user, as JSON — always small, never
-// touches Storage bytes. The browser converts each table to CSV and packs them into one .tar.gz
-// (see app/features/backup/BackupSDK.ts's exportTables). Each table's scopeSelect (backupConfig.ts)
-// decides what "visible to this user" means — user_id equality for most tables, an
-// owned-playlists join for 19_playlist_songs.
-//
-// Response: { tables: Record<table, rows[]> }
+async function exportRows(config: BackupTableConfig, userId: string, ownedPlaylistIds: string[]) {
+  const table = config.name
+  if (table === "19_songs" || table === "19_playlists" || table === "19_liked_songs") {
+    const key = table === "19_liked_songs" ? "song_id" : "id"
+    return readBackupPages((from, to) => commerceAdmin.from(table).select("*").eq("user_id", userId).order(key).range(from, to))
+  }
+
+  const rows: unknown[] = []
+  for (let start = 0; start < ownedPlaylistIds.length; start += 40) {
+    const ids = ownedPlaylistIds.slice(start, start + 40)
+    rows.push(...await readBackupPages((from, to) => {
+      const query = commerceAdmin.from(table).select("*").in("playlist_id", ids).order("playlist_id")
+      if (table !== "19_playlist_commerce") query.order("song_id")
+      return query.range(from, to)
+    }))
+  }
+  return rows
+}
+
 export async function GET() {
+  const user = await requireCommerceUser(true)
+  if (user instanceof NextResponse) return user
+
   try {
-  const auth = await requireUser()
-  if (auth instanceof NextResponse) return auth
-  const { userId } = auth
-
-  if (!(await assertBackupAccess(userId, supabaseAdmin))) {
-    return NextResponse.json({ error: "Not allowed to back up this account" }, { status: 403 })
-  }
-
-  const tables: Record<string, unknown[]> = {}
-
-  for (const table of BACKUP_TABLES) {
-    if (table.scopeSelect) {
-      const { data, error } = await table.scopeSelect(supabaseAdmin, userId)
-      if (error) return NextResponse.json(backupErrorBody(error), { status: 500 })
-      tables[table.name] = data ?? []
-    } else {
-      const { data, error } = await supabaseAdmin.from(table.name as TableName).select("*")
-      if (error) return NextResponse.json(backupErrorBody(error), { status: 500 })
-      tables[table.name] = data ?? []
-    }
-  }
-
-  return NextResponse.json({ tables })
-  } catch (error: unknown) {
-    return NextResponse.json(backupErrorBody(error), { status: 500 })
+    const ownedPlaylists = await readBackupPages((from, to) => commerceAdmin.from("19_playlists").select("id").eq("user_id", user.id).order("id").range(from, to))
+    const playlistIds = ownedPlaylists.map(playlist => playlist.id)
+    const tables: Record<string, unknown[]> = {}
+    for (const table of BACKUP_TABLES) tables[table.name] = await exportRows(table, user.id, playlistIds)
+    return NextResponse.json({ tables }, { headers: backupHeaders })
+  } catch (error) {
+    return backupRequestError(error)
   }
 }
 
-type PostBody = { table?: string; rows?: Record<string, unknown>[] }
+async function restoreRows(config: BackupTableConfig, rows: RestoreRow[], userId: string) {
+  if (!rows.length) return 0
+  if (config.name === "19_songs" || config.name === "19_playlists" || config.name === "19_song_access") {
+    const { data, error } = await commerceAdmin.rpc("restore_library_owner_rows", { p_user_id: userId, p_table: config.name, p_rows: rows })
+    if (error) throw error
+    return data ?? 0
+  }
 
-// POST /api/backup/rows  { table, rows }
-//
-// Upserts one table's rows (sent by the browser in ≤500-row batches from importTables). Column
-// coercion (numeric/array/jsonb) already happened client-side during CSV parse. Each table's
-// scopeRows (backupConfig.ts) filters to rows the caller may write — foreign user_id rows are
-// skipped, and 19_playlist_songs rows are further filtered to playlists the user owns.
-// Returns { rows, skipped } or the raw Postgres error.
-export async function POST(req: Request) {
+  let ownedRows = rows
+  if (config.scope === "playlist") {
+    const ids = Array.from(new Set(rows.map(row => String(row.playlist_id))))
+    const ownedIds = new Set<string>()
+    for (let start = 0; start < ids.length; start += 40) {
+      const { data, error } = await commerceAdmin.from("19_playlists").select("id").eq("user_id", userId).in("id", ids.slice(start, start + 40))
+      if (error) throw error
+      for (const playlist of data ?? []) ownedIds.add(playlist.id)
+    }
+    ownedRows = rows.filter(row => ownedIds.has(String(row.playlist_id)))
+  }
+
+  if (!ownedRows.length) return 0
+  // validateRestoreRows has checked each allowed column and the keys for the chosen table.
+  const { error } = await commerceAdmin.from(config.name).upsert(ownedRows as never[], { onConflict: config.onConflict, defaultToNull: false })
+  if (error) throw error
+  return ownedRows.length
+}
+
+export async function POST(request: Request) {
+  const user = await requireCommerceUser(true)
+  if (user instanceof NextResponse) return user
+
+  const body = await request.json().catch(() => null)
+  const config = BACKUP_TABLES.find(table => table.name === body?.table)
+  const rows = body?.rows
+  if (!config || !Array.isArray(rows) || rows.length > BACKUP_ROW_BATCH_SIZE) {
+    return NextResponse.json({ error: `Choose a backup table and send up to ${BACKUP_ROW_BATCH_SIZE} rows.` }, { status: 400, headers: backupHeaders })
+  }
+
+  let validated: RestoreRow[]
   try {
-  const { table, rows } = (await req.json().catch(() => ({}))) as PostBody
-
-  const config = table ? getTableConfig(table) : undefined
-  if (!config) {
-    return NextResponse.json({ error: `table must be one of ${BACKUP_TABLES.map(t => t.name).join(", ")}` }, { status: 400 })
-  }
-  if (!Array.isArray(rows)) {
-    return NextResponse.json({ error: "rows must be an array" }, { status: 400 })
+    validated = validateRestoreRows(config, rows, user.id)
+  } catch (error) {
+    return NextResponse.json({ error: errorText(error) }, { status: 400, headers: backupHeaders })
   }
 
-  const auth = await requireUser()
-  if (auth instanceof NextResponse) return auth
-  const { userId } = auth
-
-  if (!(await assertBackupAccess(userId, supabaseAdmin))) {
-    return NextResponse.json({ error: "Not allowed to back up this account" }, { status: 403 })
-  }
-
-  const ownedRows = config.scopeRows ? await config.scopeRows(supabaseAdmin, userId, rows) : rows
-  if (config.name === "19_songs" && !isOwnerId(userId)) {
-    return NextResponse.json({ error: "Only the site owner can restore song records." }, { status: 403 })
-  }
-  const skipped = rows.length - ownedRows.length
-  if (ownedRows.length === 0) return NextResponse.json({ rows: 0, skipped })
-
-  // ownedRows' shape varies per dynamic table (backupConfig.ts), so no single table's upsert row type fits it
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await supabaseAdmin.from(config.name as TableName).upsert(ownedRows as any, { onConflict: config.onConflict })
-  if (error) return NextResponse.json(backupErrorBody(error), { status: 500 })
-  return NextResponse.json({ rows: ownedRows.length, skipped })
-  } catch (error: unknown) {
-    return NextResponse.json(backupErrorBody(error), { status: 500 })
+  try {
+    const restored = await restoreRows(config, validated, user.id)
+    return NextResponse.json({ rows: restored, skipped: rows.length - restored }, { headers: backupHeaders })
+  } catch (error) {
+    return backupRequestError(error)
   }
 }

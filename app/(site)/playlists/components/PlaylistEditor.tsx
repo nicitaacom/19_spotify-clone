@@ -83,11 +83,12 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
           if (removeError) throw removeError
         }
         if (songs.length) {
-          const { error: orderError } = await supabaseClient.from("19_playlist_songs").upsert(
-            songs.map((item, position) => ({ playlist_id: playlist.id, song_id: Number(item.song_id), position })),
-            { onConflict: "playlist_id,song_id" }
-          )
-          if (orderError) throw orderError
+          const response = await fetch(`/api/playlists/${encodeURIComponent(playlist.id)}/order`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ songIds: songs.map(item => item.song_id) }),
+          })
+          await readJsonBody(response, "Reorder playlist")
         }
       }
       toast.success("Playlist updated.")

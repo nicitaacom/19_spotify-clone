@@ -11,5 +11,5 @@ export const getIsOwner = cache(async (): Promise<boolean> => {
     data: { user },
   } = await supabase.auth.getUser()
 
-  return isOwnerId(user?.id)
+  return !user?.is_anonymous && isOwnerId(user?.id)
 })

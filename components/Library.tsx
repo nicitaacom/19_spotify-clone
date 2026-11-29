@@ -4,7 +4,6 @@ import { AiOutlinePlus } from "react-icons/ai"
 import { FiEdit2 } from "react-icons/fi"
 
 import { useUser } from "@/hooks/useUser"
-import useIsIframeAuth from "@/hooks/useIsIframeAuth"
 import useUploadModal from "@/hooks/useUploadModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useOwnerStore from "@/hooks/useOwnerStore"
@@ -13,7 +12,6 @@ import { Song } from "@/types"
 import AddToPlaylistButton from "./AddToPlaylistButton"
 import MediaItem from "./MediaItem"
 import useOnPlay from "@/hooks/useOnPlay"
-import { handleAuthAction } from "@/app/utils/handleAuthAction"
 
 interface LibraryProps {
   songs: Song[]
@@ -24,20 +22,12 @@ const Library = ({ songs }: LibraryProps) => {
   const uploadModal = useUploadModal()
   const editSongModal = useEditSongModal()
   const { user } = useUser()
-  const isIframe = useIsIframeAuth()
   const { isOwner } = useOwnerStore()
+  const canUpload = isOwner && Boolean(user && !user.is_anonymous)
   const deletedIds = useDeletedSongs(state => state.ids)
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
 
   const onPlay = useOnPlay(visibleSongs)
-
-  const onClick = () => {
-    if (!user) {
-      return handleAuthAction({ isIframe })
-    }
-
-    return uploadModal.onOpen()
-  }
 
   return (
     <div className="flex flex-col ">
@@ -46,12 +36,14 @@ const Library = ({ songs }: LibraryProps) => {
           <TbPlaylist className="text-neutral-400" size={26} />
           <p className="text-neutral-400 font-medium text-md">Your library</p>
         </div>
-        {isOwner && (
-          <AiOutlinePlus
-            className="text-neutral-400 cursor-pointer hover:text-neon transition"
-            onClick={onClick}
-            size={20}
-          />
+        {canUpload && (
+          <button
+            className="grid h-8 w-8 place-items-center rounded-md text-neutral-400 transition hover:bg-neon/10 hover:text-neon focus-visible:outline-neon"
+            type="button"
+            aria-label="Upload song"
+            onClick={uploadModal.onOpen}>
+            <AiOutlinePlus size={20} aria-hidden="true" />
+          </button>
         )}
       </div>
       <div className="mx-3 rounded-md border border-neon/20 bg-neon/5 px-3 py-2 text-xs font-medium text-neon/80">
@@ -63,7 +55,7 @@ const Library = ({ songs }: LibraryProps) => {
             <div className="flex-1 min-w-0">
               <MediaItem onClick={(id: string) => onPlay(id)} data={song} />
             </div>
-            {isOwner ? (
+            {canUpload ? (
               <button
                 type="button"
                 aria-label={`Edit ${song.title}`}

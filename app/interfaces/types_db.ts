@@ -295,6 +295,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      resolve_song_access: {
+        Args: { p_song_ids: number[]; p_user_id: string | null; p_admin_ids: string[]; p_playlist_id: string | null }
+        Returns: { song_id: number; is_paid: boolean; requires_login: boolean; login_restricted: boolean; login_required: boolean; can_play: boolean; unlock_slug: string | null }[]
+      }
+      list_playable_song_files: {
+        Args: { p_user_id: string | null; p_admin_ids: string[]; p_after: number }
+        Returns: { id: number; title: string | null; song_path: string }[]
+      }
+      create_library_playlist: {
+        Args: { p_user_id: string; p_slug: string; p_title: string; p_description: string | null; p_visibility: Database["public"]["Enums"]["playlist_visibility"]; p_price_cents: number; p_youtube_url: string }
+        Returns: string
+      }
+      owned_backup_paths: { Args: { p_user_id: string; p_bucket: string; p_paths: string[] }; Returns: string[] }
+      library_storage_owners: { Args: { p_bucket: string; p_path: string }; Returns: string[] }
+      restore_library_owner_rows: { Args: { p_user_id: string; p_table: string; p_rows: Json }; Returns: number }
       search_music_songs: { Args: { p_query: string }; Returns: Database["public"]["Tables"]["19_songs"]["Row"][] }
       recommend_public_music: { Args: { p_tags: string[]; p_limit?: number }; Returns: { id: number; title: string | null; author: string | null; image_path: string | null; tags: string[]; playlist_slug: string; matched_tags: string[] }[] }
       search_public_music: { Args: { p_query: string; p_limit?: number }; Returns: { id: number; title: string | null; author: string | null; image_path: string | null; tags: string[]; playlist_slug: string; matched_tags: string[] }[] }

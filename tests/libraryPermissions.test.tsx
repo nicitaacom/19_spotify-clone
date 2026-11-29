@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { GET as exportRows, POST as importRows } from "@/app/api/backup/rows/route"
+import { GET as exportFiles, POST as importFiles } from "@/app/api/backup/files/route"
+import { GET as exportSongs } from "@/app/api/backup/songs/route"
+import { POST as createPlaylist } from "@/app/api/playlists/manage/route"
+import { POST as uploadSong } from "@/app/api/songs/route"
+
+const fixture = vi.hoisted(() => ({
+  user: null as { id: string; is_anonymous?: boolean } | null,
+  rpc: vi.fn(),
+  from: vi.fn(),
+  signedDownloads: vi.fn(),
+  signedUpload: vi.fn(),
+}))
+
+vi.mock("@/libs/supabaseServer", () => {
+  const create = async () => ({ auth: { getUser: async () => ({ data: { user: fixture.user } }) } })
+  return { createRouteHandlerClient: create, createServerComponentClient: create }
+})
+vi.mock("@/libs/commerceAdmin", () => ({ commerceAdmin: {
+  rpc: fixture.rpc, from: fixture.from,
+  storage: { from: () => ({ createSignedUrls: fixture.signedDownloads, createSignedUploadUrl: fixture.signedUpload }) },
+} }))
+vi.mock("@/libs/supabaseAdmin", () => ({ supabaseAdmin: { from: fixture.from } }))
+
+const playlist = { title: "New Playlist", visibility: "public", price_cents: 400, youtube_url: "https://www.youtube.com/playlist?list=fixture" }
+const foreignId = "10000000-0000-0000-0000-000000000002"
+
+function post(path: string, body: unknown) {
+  return new Request(`https://music.example.test${path}`, { method: "POST", body: JSON.stringify(body) })
+}
+
+beforeEach(() => {
+  vi.stubEnv("OWNER_IDS_ARR", "admin")
+  fixture.user = null
+  vi.resetAllMocks()
+})
+
+afterEach(() => vi.unstubAllEnvs())
+
+const testDeniedRoles = test.each([
+  { user: null, status: 401 },
+  { user: { id: "listener" }, status: 403 },
+  { user: { id: "admin", is_anonymous: true }, status: 401 },
+])
+testDeniedRoles("rejects private backup, creation, restore and song upload with $status before service calls", async ({ user, status }) => {
+  fixture.user = user
+  const requests = await Promise.all([
+    createPlaylist(post("/api/playlists/manage", playlist)),
+    uploadSong(post("/api/songs", null)),
+    exportRows(),
+    exportFiles(),
+    importRows(post("/api/backup/rows", { table: "19_liked_songs", rows: [{ song_id: 1 }] })),
+    importFiles(post("/api/backup/files", { files: [{ bucket: "songs", path: "one.mp3" }] })),
+  ])
+  for (const response of requests) expect(response.status).toBe(status)
+  expect(fixture.rpc).not.toHaveBeenCalled()
+  expect(fixture.from).not.toHaveBeenCalled()
+  expect(fixture.signedUpload).not.toHaveBeenCalled()
+  expect(fixture.signedDownloads).not.toHaveBeenCalled()
+})
+
+test("admin playlist creation uses the verified account and retries the slug on collision", async () => {
+  fixture.user = { id: "admin" }
+  fixture.rpc.mockResolvedValueOnce({ error: { code: "23505", message: "slug already exists" } })
+    .mockResolvedValueOnce({ data: "created-id", error: null })
+  const response = await createPlaylist(post("/api/playlists/manage", { ...playlist, user_id: "listener", slug: "ignored" }))
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ id: "created-id", slug: "new-playlist-2" })
+  expect(fixture.rpc).toHaveBeenNthCalledWith(1, "create_library_playlist", expect.objectContaining({ p_user_id: "admin", p_slug: "new-playlist" }))
+  expect(fixture.rpc).toHaveBeenNthCalledWith(2, "create_library_playlist", expect.objectContaining({ p_user_id: "admin", p_slug: "new-playlist-2" }))
+})
+
+test("a missing library migration returns 503 before any export signing or playlist write is attempted", async () => {
+  fixture.user = { id: "admin" }
+  fixture.rpc.mockImplementation(async (name: string) => ({ data: null, error: {
+    code: "PGRST202", message: `Could not find the function public.${name} in the schema cache`,
+  } }))
+
+  const results = await Promise.all([
+    exportSongs(new Request("https://music.example.test/api/backup/songs")),
+    createPlaylist(post("/api/playlists/manage", playlist)),
+    importRows(post("/api/backup/rows", { table: "19_songs", rows: [{ id: 1 }] })),
+  ])
+  for (const response of results) {
+    expect(response.status).toBe(503)
+    expect((await response.json()).error).toMatch(/library database update/i)
+  }
+  expect(fixture.signedDownloads).not.toHaveBeenCalled()
+  expect(fixture.from).not.toHaveBeenCalled()
+})
+
+test("admin row restore rejects malformed input and keeps archived fields inside their allowlist", async () => {
+  fixture.user = { id: "admin" }
+  const invalid = await importRows(post("/api/backup/rows", { table: "19_songs", rows: [{ id: 4, song_path: null }, null] }))
+  expect(invalid.status).toBe(400)
+  expect(fixture.rpc).not.toHaveBeenCalled()
+
+  fixture.rpc.mockResolvedValueOnce({ data: 1, error: null })
+  const restored = await importRows(post("/api/backup/rows", { table: "19_songs", rows: [{ id: 4, title: "Imported", user_id: foreignId, ignored: true }] }))
+  expect(fixture.rpc).toHaveBeenCalledWith("restore_library_owner_rows", {
+    p_user_id: "admin", p_table: "19_songs", p_rows: [{ id: 4, title: "Imported", user_id: "admin" }],
+  })
+  expect(await restored.json()).toEqual({ rows: 1, skipped: 0 })
+})
+
+test("admin file restore signs only eligible paths returned by the ownership check", async () => {
+  fixture.user = { id: "admin" }
+  fixture.rpc.mockResolvedValueOnce({ data: ["archive/owned.mp3"], error: null })
+  fixture.signedUpload.mockResolvedValueOnce({ data: { signedUrl: "https://storage.example.test/owned-upload" }, error: null })
+  const response = await importFiles(post("/api/backup/files", { files: [
+    { bucket: "songs", path: "archive/owned.mp3" }, { bucket: "songs", path: "archive/foreign.mp3" }, { bucket: "other", path: "file.mp3" },
+  ] }))
+  expect(fixture.signedUpload).toHaveBeenCalledExactlyOnceWith("archive/owned.mp3", { upsert: true })
+  const body = await response.json()
+  expect(body.results.map((file: { skipped?: boolean }) => file.skipped ?? false)).toEqual([false, true, true])
+})
+
+test("admin backup export keeps other accounts out of table rows and file manifests", async () => {
+  fixture.user = { id: "admin" }
+  const ownedId = "10000000-0000-0000-0000-000000000001"
+  const rows: Record<string, Record<string, unknown>[]> = {
+    "19_playlists": [
+      { id: ownedId, user_id: "admin", cover_image_path: "own/cover.png" },
+      { id: foreignId, user_id: "other", cover_image_path: "foreign/cover.png" },
+    ],
+    "19_songs": [
+      { id: 1, user_id: "admin", song_path: "own/song.mp3" },
+      { id: 2, user_id: "other", song_path: "foreign/song.mp3" },
+    ],
+    "19_song_access": [
+      { playlist_id: ownedId, song_id: 1, is_paid: true, requires_login: true },
+      { playlist_id: foreignId, song_id: 2, is_paid: true, requires_login: true },
+    ],
+  }
+  fixture.from.mockImplementation((table: string) => {
+    let page = rows[table] ?? []
+    const query = {
+      select: () => query,
+      eq(column: string, value: unknown) {
+        page = page.filter(row => row[column] === value)
+        return query
+      },
+      in(column: string, values: unknown[]) {
+        page = page.filter(row => values.includes(row[column]))
+        return query
+      },
+      order: () => query,
+      range: async () => ({ data: page, error: null }),
+    }
+    return query
+  })
+  fixture.rpc.mockImplementation(async (_fn, args: { p_paths: string[] }) => ({ data: args.p_paths, error: null }))
+  fixture.signedDownloads.mockImplementation(async (paths: string[]) => ({ data: paths.map(path => ({ path, signedUrl: `https://storage.example.test/${path}` })), error: null }))
+
+  const result = await (await exportRows()).json()
+  expect(result.tables["19_songs"]).toEqual([rows["19_songs"][0]])
+  expect(result.tables["19_song_access"]).toEqual([rows["19_song_access"][0]])
+  const { files } = await (await exportFiles()).json()
+  expect(files.map((file: { path: string }) => file.path)).toEqual(["own/song.mp3", "own/cover.png"])
+})
+
+const testExportRoles = test.each([
+  { user: null, viewer: null, paths: ["free.mp3"] },
+  { user: { id: "admin", is_anonymous: true }, viewer: null, paths: ["free.mp3"] },
+  { user: { id: "listener" }, viewer: "listener", paths: ["free.mp3", "login.m4a"] },
+  { user: { id: "buyer" }, viewer: "buyer", paths: ["free.mp3", "login.m4a", "purchased.mp3"] },
+  { user: { id: "admin" }, viewer: "admin", paths: ["free.mp3", "login.m4a", "purchased.mp3", "private.mp3"] },
+])
+testExportRoles("playable export signs only the entitlement query's paths for $viewer", async ({ user, viewer, paths }) => {
+  fixture.user = user
+  fixture.rpc.mockResolvedValueOnce({ data: paths.map((path, index) => ({ id: index + 1, title: "Fixture", song_path: path })), error: null })
+  fixture.signedDownloads.mockResolvedValueOnce({ data: paths.map(path => ({ path, signedUrl: `https://storage.example.test/${path}` })), error: null })
+  const response = await exportSongs(new Request("https://music.example.test/api/backup/songs"))
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store")
+  expect(fixture.rpc).toHaveBeenCalledExactlyOnceWith("list_playable_song_files", { p_after: 0, p_user_id: viewer, p_admin_ids: ["admin"] })
+  expect(fixture.signedDownloads).toHaveBeenCalledExactlyOnceWith(paths, 900)
+  const body = await response.json()
+  expect(body.files.map((file: { url: string }) => new URL(file.url).pathname.slice(1))).toEqual(paths)
+  expect(body.nextAfter).toBe(paths.length)
+})

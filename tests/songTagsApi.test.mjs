@@ -23,7 +23,7 @@ test("non-administrators cannot create songs or change tags, before storage/cata
   let touches = 0
   const deniedDatabase = { from: () => { touches++; throw Error("Unexpected catalog access") } }
   const common = { "next/server":{NextResponse}, "@/libs/songTags":tags, "@/libs/getOwnerIds":{isOwnerId:()=>false},
-    "@/libs/helpers":{getSafeStoragePath:()=>"unused"} }
+    "@/libs/helpers":{getSafeStoragePath:()=>"unused"}, "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {} }
   const create = await load("../app/api/songs/route.ts", {...common, uniqid:()=>"unused",
     "@/libs/errorText": { errorText: error => String(error) },
     "@/libs/songCreateGuard": {}, "@/libs/imageFiles": {}, "@/libs/songUploadRow": {},
@@ -44,7 +44,8 @@ test("administrator edits normalize and clear tags; invalid tags never write", a
     "next/server":{NextResponse},"@/libs/songTags":tags,"@/libs/getOwnerIds":{isOwnerId:id=>id==="administrator"},
     "@/libs/helpers":{getSafeStoragePath:()=>"unused"},"@/libs/commerceAdmin":{commerceAdmin:{from:()=>query}},
     "@/libs/commerceHttp":{requireCommerceUser:async()=>({id:"administrator"}),commerceError:()=>NextResponse.json({error:"Invalid"},{status:400})},
-    "@/libs/supabaseServer":{createRouteHandlerClient:()=>{}},"@/libs/playlistAccess":{getSongAccess:()=>{}} })
+    "@/libs/supabaseServer":{createRouteHandlerClient:()=>{}},"@/libs/playlistAccess":{getSongAccess:()=>{}},
+    "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {} })
   const request=tags=>new Request("https://music.jokik.fi/api/songs/7",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:"Song",author:"Artist",tags})})
   const params={params:Promise.resolve({id:"7"})}
   assert.equal((await edit.PATCH(request([" HAPPY ","happy","slow"]),params)).status,200)
@@ -76,6 +77,7 @@ test("song edit returns whether login is required in any playlist", async () => 
     "@/libs/commerceAdmin": { commerceAdmin: { from: table => table === "19_songs" ? songQuery : table === "19_playlist_songs" ? membershipQuery : accessQuery } },
     "@/libs/commerceHttp": { requireCommerceUser: async () => ({ id: "administrator" }), commerceError: () => NextResponse.json({ error: "Invalid" }, { status: 400 }) },
     "@/libs/supabaseServer": { createRouteHandlerClient: () => {} }, "@/libs/playlistAccess": { getSongAccess: () => {} },
+    "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {},
   })
   const request = () => new Request("https://music.jokik.fi/api/songs/7", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "Song", author: "Artist" }) })
   const params = { params: Promise.resolve({ id: "7" }) }

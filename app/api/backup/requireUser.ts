@@ -7,7 +7,7 @@ export async function requireUser() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user) {
+  if (!user || user.is_anonymous) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 }) as NextResponse
   }
 

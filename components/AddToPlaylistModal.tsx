@@ -8,6 +8,7 @@ import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useCreatePlaylistModal from "@/hooks/useCreatePlaylistModal"
 import { PlaylistOption } from "@/types"
 import { useUser } from "@/hooks/useUser"
+import useOwnerStore from "@/hooks/useOwnerStore"
 import { errorText } from "@/libs/errorText"
 import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import supabaseClient from "@/libs/supabaseClient"
@@ -66,6 +67,8 @@ const AddToPlaylistModal = () => {
   const createPlaylistModal = useCreatePlaylistModal()
 
   const { user } = useUser()
+  const { isOwner } = useOwnerStore()
+  const canCreate = isOwner && Boolean(user && !user.is_anonymous)
 
   const { playlists, isLoading } = useModalPlaylists(addToPlaylistModal.isOpen, user)
   const [loadingPlaylistId, setLoadingPlaylistId] = useState<string>()
@@ -110,16 +113,18 @@ const AddToPlaylistModal = () => {
   return (
     <Modal
       title={addToPlaylistModal.song ? `Add "${addToPlaylistModal.song.title}"` : "Add to playlist"}
-      description="Choose one of your playlists or create a new one."
+      description={canCreate ? "Choose one of your playlists or create a new one." : "Choose one of your existing playlists."}
       isOpen={addToPlaylistModal.isOpen}
       onChange={onChange}
       titleClassName="break-words px-8"
       contentClassName="flex h-auto max-h-[calc(100dvh-2rem)] flex-col overflow-hidden md:max-h-[min(40rem,calc(100dvh-6rem))]"
       bodyClassName="flex h-auto min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <Button className="shrink-0 bg-white text-black" onClick={handleCreateShortcut}>
-          Create new playlist
-        </Button>
+        {canCreate && (
+          <Button className="shrink-0 bg-white text-black" onClick={handleCreateShortcut}>
+            Create new playlist
+          </Button>
+        )}
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
           {isLoading ? <p className="text-sm text-neutral-400">Loading your playlists...</p> : null}

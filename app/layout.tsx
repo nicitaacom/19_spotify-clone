@@ -61,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <IframeFlagsTracker />
         <UserProvider>
           <PlaybackSyncProvider>
-            <ModalProvider />
+            <ModalProvider isOwner={isOwner} />
             <LayoutPreferenceProvider initialPreset={preset}>
               <Sidebar songs={userSongs} isOwner={isOwner}>
                 {children}

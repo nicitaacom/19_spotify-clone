@@ -95,7 +95,7 @@ export function parseCsv(text: string): Record<string, string | null>[] {
 
   for (let recordIndex = 1; recordIndex < records.length; recordIndex++) {
     const fields = parseCsvLine(records[recordIndex])
-    const row: Record<string, string | null> = {}
+    const row: Record<string, string | null> = Object.create(null)
     columns.forEach((column, columnIndex) => {
       const value = fields[columnIndex]
       row[column] = value === undefined || value === "" ? null : value

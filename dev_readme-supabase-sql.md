@@ -1,6 +1,6 @@
 # Add searchable tags to your existing database
 
-Open [supabase/song-tags-follow-up.sql](supabase/song-tags-follow-up.sql), copy the **entire file**, paste it into your music project's Supabase SQL Editor, and run it. `Success. No rows returned` is normal. You can run it again safely.
+Open [supabase/song-tags-follow-up.sql](supabase/song-tags-follow-up.sql), copy the **entire file**, paste it into your music project's Supabase SQL Editor, and run it. `Success. No rows returned` is normal. Reapply the library permissions migration after rerunning the tags SQL to retain the catalog's sign-in checks.
 
 This adds up to **32 tags per song**, title/artist/tag search and public music search/recommendations for Jokik images. If an earlier tags update ran, run this latest standalone file again. It includes the genre and environment matching changes.
 
@@ -10,7 +10,14 @@ Playlist titles and slugs do not automatically add tags to songs. Run [the trigg
 
 **Ctrl+K** searches the music app by titles, artists and tags. The image app uses the music app's public API to search free music by the same tags. Recommendations combine weather, season and actual sunrise/sunset times. Explicitly incompatible season/time/weather tags are excluded; generic mood music remains eligible.
 
-The setup below is for a new database. If your database already works, run only the standalone tags file above.
+The setup below bootstraps a new database. Apply the library permissions migration after the tables,
+buckets, and tag functions exist. That migration is also required on existing databases before deploying
+the matching application version. [Library permissions migration](supabase/migrations/20261129135000_library_permissions.sql)
+
+Run the complete library permissions SQL in the Supabase project used by the app. It supplies the
+playlist cover and song columns on older databases and requests a PostgREST schema refresh after the
+transaction. If `resolve_song_access` is missing, running or restarting Next.js still uses the same
+database schema.
 
 # SQL for tables
 

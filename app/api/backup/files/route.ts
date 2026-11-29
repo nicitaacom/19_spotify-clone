@@ -1,130 +1,81 @@
 import { NextResponse } from "next/server"
-import { backupErrorBody, errorText } from "@/libs/errorText"
-import { isOwnerId } from "@/libs/getOwnerIds"
-import { supabaseAdmin } from "@/libs/supabaseAdmin"
-import { requireUser } from "../requireUser"
-import { BACKUP_BUCKETS, isBackupBucket, assertBackupAccess, listFiles, isOwnedFile, type BackupFileRef } from "@/app/features/backup/backupTables"
+import { BACKUP_BUCKETS, BACKUP_FILE_BATCH_SIZE, getBackupContentType, isBackupBucket, type BackupFileRef } from "@/app/features/backup/backupConfig"
+import { commerceAdmin } from "@/libs/commerceAdmin"
+import { requireCommerceUser } from "@/libs/commerceHttp"
+import { isStorageObjectPath } from "@/libs/storageObjectPath"
+import { backupHeaders, backupRequestError, ownedBackupPaths, readBackupPages, signBackupDownloads } from "../backupData"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-// GET /api/backup/files
-//
-// Returns the list of the session user's storage file paths — paths only, never Storage bytes.
-// The browser downloads each file directly from Supabase's public CDN and packs them into one
-// .tar.gz (see app/features/backup/BackupSDK.ts's exportFiles). listFiles (backupConfig.ts) is
-// per-user here: it derives paths from the caller's own 19_songs rows.
-//
-// Response: { files: BackupFileRef[] }
-const backupJsonError = (error: unknown, path?: string) =>
-  NextResponse.json(backupErrorBody(error, path), { status: 500 })
-
 export async function GET() {
+  const user = await requireCommerceUser(true)
+  if (user instanceof NextResponse) return user
+
   try {
-  const auth = await requireUser()
-  if (auth instanceof NextResponse) return auth
-  const { userId } = auth
-
-  if (!(await assertBackupAccess(userId, supabaseAdmin))) {
-    return NextResponse.json({ error: "Not allowed to back up this account" }, { status: 403 })
-  }
-
-  const files = await listFiles(supabaseAdmin, userId)
-
-  // URLs are issued only for paths whose exclusive ownership is verified.
-  const authorizedFiles: BackupFileRef[] = []
-  for (const file of files) {
-    const filePath = `${file.bucket}/${file.path}`
-    try {
-      if (!await isOwnedFile(supabaseAdmin, userId, file.bucket, file.path)) continue
-    } catch (error: unknown) {
-      return backupJsonError(error, filePath)
+    const [songs, playlists] = await Promise.all([
+      readBackupPages((from, to) => commerceAdmin.from("19_songs").select("song_path,image_path").eq("user_id", user.id).order("id").range(from, to)),
+      readBackupPages((from, to) => commerceAdmin.from("19_playlists").select("cover_image_path").eq("user_id", user.id).order("id").range(from, to)),
+    ])
+    const candidates = {
+      songs: songs.map(song => song.song_path),
+      images: [...songs.map(song => song.image_path), ...playlists.map(playlist => playlist.cover_image_path)],
     }
-    const { data, error } = await supabaseAdmin.storage.from(file.bucket).createSignedUrl(file.path, 3600)
-    if (error) {
-      return NextResponse.json(
-        { error: `Signing a download URL for ${filePath} failed. ${errorText(error)}` },
-        { status: 503 },
-      )
+    const files: BackupFileRef[] = []
+    for (const bucket of BACKUP_BUCKETS) {
+      const paths = Array.from(new Set(candidates[bucket].filter(isStorageObjectPath)))
+      for (let start = 0; start < paths.length; start += BACKUP_FILE_BATCH_SIZE) {
+        const owned = await ownedBackupPaths(user.id, bucket, paths.slice(start, start + BACKUP_FILE_BATCH_SIZE))
+        const signed = await signBackupDownloads(bucket, owned, 3600)
+        for (const [path, downloadUrl] of Array.from(signed)) {
+          const contentType = getBackupContentType(bucket, path) ?? "application/octet-stream"
+          files.push({ bucket, path, contentType, downloadUrl })
+        }
+      }
     }
-    authorizedFiles.push({ ...file, downloadUrl: data.signedUrl })
-  }
-  return NextResponse.json({ files: authorizedFiles }, { headers: { "Cache-Control": "private, no-store" } })
-  } catch (error: unknown) {
-    return backupJsonError(error)
+
+    return NextResponse.json({ files }, { headers: backupHeaders })
+  } catch (error) {
+    return backupRequestError(error)
   }
 }
 
-type FileRequest = { bucket?: string; path?: string }
-type PostBody = { files?: FileRequest[] }
-export type UploadTarget =
-  | { bucket: string; path: string; signedUrl: string }
-  | { bucket: string; path: string; skipped: true; reason: string }
+export async function POST(request: Request) {
+  const user = await requireCommerceUser(true)
+  if (user instanceof NextResponse) return user
 
-const MAX_FILES_PER_REQUEST = 100
+  const body = await request.json().catch(() => null)
+  const files = body?.files as unknown
+  if (!Array.isArray(files) || !files.length || files.length > BACKUP_FILE_BATCH_SIZE) {
+    return NextResponse.json({ error: `Send between 1 and ${BACKUP_FILE_BATCH_SIZE} backup files.` }, { status: 400, headers: backupHeaders })
+  }
 
-// POST /api/backup/files  { files: [{ bucket, path }] }
-//
-// The browser has decompressed + parsed the .tar.gz locally and asks for a signed upload URL per
-// storage file. isOwnedFile (backupConfig.ts) issues a URL ONLY for a path the user actually owns
-// — a path in one of their own 19_songs rows (song_path or image_path). This is the security
-// boundary: the browser's list is untrusted, so the server, not the client, decides which paths
-// may be written. Unowned paths come back as skipped (never a URL). upsert is baked into the token
-// so a re-import overwrites the existing object. The browser then PUTs each file's bytes directly
-// to Supabase — bytes never pass through this function, so there is no memory/timeout ceiling on
-// file size or count.
-//
-// Response: { results: UploadTarget[] }
-export async function POST(req: Request) {
   try {
-  const { files } = (await req.json().catch(() => ({}))) as PostBody
-
-  if (!Array.isArray(files) || files.length === 0) {
-    return NextResponse.json({ error: "files must be a non-empty array" }, { status: 400 })
-  }
-  if (files.length > MAX_FILES_PER_REQUEST) {
-    return NextResponse.json({ error: `at most ${MAX_FILES_PER_REQUEST} files per request` }, { status: 400 })
-  }
-
-  const auth = await requireUser()
-  if (auth instanceof NextResponse) return auth
-  const { userId } = auth
-
-  if (!(await assertBackupAccess(userId, supabaseAdmin))) {
-    return NextResponse.json({ error: "Not allowed to back up this account" }, { status: 403 })
-  }
-
-  const results: UploadTarget[] = []
-  if (!isOwnerId(userId)) return NextResponse.json({ error: "Only the site owner can restore library files." }, { status: 403 })
-  for (const file of files) {
-    const bucket = file.bucket
-    const path = file.path
-    if (!bucket || !isBackupBucket(bucket) || !path) {
-      results.push({ bucket: bucket ?? "", path: path ?? "", skipped: true, reason: `invalid path — bucket must be one of ${BACKUP_BUCKETS.join(", ")}` })
-      continue
+    const results = []
+    for (const bucket of BACKUP_BUCKETS) {
+      const paths = Array.from(new Set(files.filter(file => file?.bucket === bucket).map(file => file.path as unknown)))
+      const valid = paths.filter(isStorageObjectPath).filter(path => Boolean(getBackupContentType(bucket, path)))
+      const owned = new Set(await ownedBackupPaths(user.id, bucket, valid))
+      for (const path of paths) {
+        if (typeof path !== "string" || !owned.has(path)) {
+          results.push({ bucket, path: typeof path === "string" ? path : "", skipped: true, reason: "Unsupported file or path outside your backup. Restore its table rows first." })
+          continue
+        }
+        const { data, error } = await commerceAdmin.storage.from(bucket).createSignedUploadUrl(path, { upsert: true })
+        if (error || !data?.signedUrl) {
+          results.push({ bucket, path, skipped: true, reason: error?.message ?? "Could not sign this file upload." })
+          continue
+        }
+        results.push({ bucket, path, signedUrl: data.signedUrl })
+      }
+    }
+    for (const file of files) {
+      if (isBackupBucket(file?.bucket)) continue
+      results.push({ bucket: typeof file?.bucket === "string" ? file.bucket : "", path: typeof file?.path === "string" ? file.path : "", skipped: true, reason: "Unsupported backup bucket." })
     }
 
-    let isOwned = false
-    try {
-      isOwned = await isOwnedFile(supabaseAdmin, userId, bucket, path)
-    } catch (error: unknown) {
-      return backupJsonError(error, `${bucket}/${path}`)
-    }
-    if (!isOwned) {
-      results.push({ bucket, path, skipped: true, reason: "path not found in your songs — import tables first" })
-      continue
-    }
-
-    const { data, error: urlError } = await supabaseAdmin.storage.from(bucket).createSignedUploadUrl(path, { upsert: true })
-    if (urlError || !data) {
-      results.push({ bucket, path, skipped: true, reason: urlError ? errorText(urlError) : "could not create upload URL" })
-      continue
-    }
-    results.push({ bucket, path, signedUrl: data.signedUrl })
-  }
-
-  return NextResponse.json({ results })
-  } catch (error: unknown) {
-    return backupJsonError(error)
+    return NextResponse.json({ results }, { headers: backupHeaders })
+  } catch (error) {
+    return backupRequestError(error)
   }
 }
