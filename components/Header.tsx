@@ -59,7 +59,7 @@ const Header: React.FC<HeaderProps> = ({ children, className }) => {
 
   return (
     // p-4 on a phone: p-6 pr-8 took 56px of a 360px screen and wrapped "Sign up" / "Log in" onto 2 lines each
-    <div className={twMerge(`h-fit bg-gradient-to-b from-[#0f1f14] via-[#0b0f0c] to-transparent border-b border-white/5 rounded-lg p-4 sm:p-6 sm:pr-8`, className)}>
+    <div className={twMerge(`h-fit bg-gradient-to-b from-[#0f1f14] via-[#0b0f0c] to-transparent border-b border-white/5 rounded-lg p-[var(--page-inset)]`, className)}>
       <div className="w-full mb-4 flex justify-between items-center">
         <div className="hidden md:flex gap-x-2 items-center">
           <button
@@ -86,32 +86,29 @@ const Header: React.FC<HeaderProps> = ({ children, className }) => {
             <BiSearch className="text-white" size={20} />
           </button>
         </div>
-        <div className="flex shrink-0 justify-between items-center gap-x-2 whitespace-nowrap sm:gap-x-4">
+        <div className="flex shrink-0 items-center gap-x-1 whitespace-nowrap sm:gap-x-4">
           {user ? (
-            <div className="flex gap-x-4 items-center">
+            <>
               <Button onClick={handleLogout} className="bg-neon text-black hover:bg-neon-strong hover:shadow-neon hover:opacity-100">Logout</Button>
               <Button
                 className="hidden md:inline-block bg-elevated border border-neon/30 text-neon hover:shadow-neon-sm hover:opacity-100"
                 onClick={searchModal.onOpen}>
                 <BiSearch />
               </Button>
-              <Button className="bg-elevated border border-neon/30 text-neon hover:shadow-neon-sm hover:opacity-100" onClick={() => router.push("/account")}>
-                <FaUserAlt />
-              </Button>
-            </div>
+            </>
           ) : (
             <>
               <div>
                 {shouldOpenExternalAuth && authUrl ? (
                   <Link
-                    className="w-full rounded-full border border-transparent px-3 py-3 text-neutral-300 font-medium hover:text-white transition"
+                    className="w-full rounded-full border border-transparent px-2 py-3 text-neutral-300 font-medium hover:text-white transition sm:px-3"
                     href={authUrl}
                     target="_blank"
                     rel="noreferrer">
                     Sign up
                   </Link>
                 ) : (
-                  <Button className="bg-transparent text-neutral-300 font-medium hover:text-white hover:bg-transparent hover:shadow-none" onClick={() => handleAuthAction({ isIframe })}>
+                  <Button className="bg-transparent px-2 text-neutral-300 font-medium hover:text-white hover:bg-transparent hover:shadow-none sm:px-3" onClick={() => handleAuthAction({ isIframe })}>
                     Sign up
                   </Button>
                 )}
@@ -119,20 +116,27 @@ const Header: React.FC<HeaderProps> = ({ children, className }) => {
               <div>
                 {shouldOpenExternalAuth && authUrl ? (
                   <Link
-                    className="w-full rounded-full bg-neon border border-transparent px-6 py-2 text-black font-bold hover:bg-neon-strong transition"
+                    className="w-full rounded-full bg-neon border border-transparent px-3 py-2 text-black font-bold hover:bg-neon-strong transition sm:px-6"
                     href={authUrl}
                     target="_blank"
                     rel="noreferrer">
                     Log in
                   </Link>
                 ) : (
-                  <Button className="bg-neon text-black px-6 py-2 hover:bg-neon-strong hover:opacity-100" onClick={() => handleAuthAction({ isIframe })}>
+                  <Button className="bg-neon text-black px-3 py-2 hover:bg-neon-strong hover:opacity-100 sm:px-6" onClick={() => handleAuthAction({ isIframe })}>
                     Log in
                   </Button>
                 )}
               </div>
             </>
           )}
+          <Link
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-neon/40 bg-elevated text-neon transition-colors hover:border-neon-strong hover:bg-neon-strong hover:text-black focus-visible:outline-neon"
+            href="/account"
+            aria-label="Account settings"
+            title="Account settings">
+            <FaUserAlt aria-hidden="true" />
+          </Link>
         </div>
       </div>
       {children}

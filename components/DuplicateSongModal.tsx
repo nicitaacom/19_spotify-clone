@@ -31,7 +31,7 @@ export default function DuplicateSongModal({ song, onRename, onReplace, onCancel
       onChange={open => { if (!open) onCancel() }}
       title="Song already exists"
       description={`“${song.title}” is already in your library. Choose what to do with this upload.`}
-      contentClassName="h-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] overflow-y-auto md:max-w-[500px]"
+      contentClassName="h-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto md:max-w-[500px]"
       descriptionClassName="break-words text-left"
       titleClassName="text-left"
       onOpenAutoFocus={event => {

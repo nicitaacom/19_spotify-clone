@@ -65,10 +65,10 @@ const EightDEditor = () => {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 grid md:grid-cols-2 gap-8 items-start">
+    <div className="audio-tool-layout">
       <FullScreenDropOverlay isDragging={isDragging} onFile={loadFile} />
       {/* LEFT column (mixers) */}
-      <div className="md:order-1 flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <div className="rounded-xl border border-white/5 bg-elevated shadow-[0_4px_12px_rgba(0,0,0,0.5)] p-5">
           <div className="flex items-center justify-between mb-0.5">
             <span className="text-neutral-400 text-sm">Mixers</span>
@@ -117,7 +117,7 @@ const EightDEditor = () => {
       </div>
 
       {/* RIGHT column (media) */}
-      <div className="md:order-2 flex flex-col gap-6">
+      <div className="flex flex-col gap-6">
         {/* filename pill */}
         <div className="flex justify-center">
           <div className="inline-flex items-center gap-2 rounded-lg bg-elevated border border-white/10 px-4 py-1.5 text-sm text-neutral-300 max-w-full">

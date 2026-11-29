@@ -16,6 +16,91 @@
   /* 30% — surfaces */
   --bg-surface: #111111;
   --bg-elevated: #1a1a1a;
+
+  --shell-gap: 0.5rem;
+  --sidebar-width: 220px;
+  --page-inset: 1rem;
+  --playlist-card-width: 150px;
+  --player-height: 5rem;
+}
+
+@media (min-width: 640px) {
+  :root { --page-inset: 1.5rem; }
+}
+
+@media (min-width: 1024px) {
+  :root { --sidebar-width: 300px; }
+}
+
+@media (min-width: 64rem) and (min-aspect-ratio: 3/2) {
+  :root[data-layout="4:3"] body:has(> .site-shell:not([data-iframe])) {
+    /* Lay out at 75% width and stretch to the edges, including fixed and portaled UI. */
+    --layout-stretch: calc(4 / 3);
+    width: calc(100% / var(--layout-stretch));
+    transform: scaleX(var(--layout-stretch));
+    transform-origin: left top;
+  }
+}
+
+@layer components {
+  .edit-icon-button {
+    @apply text-neutral-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-neon;
+  }
+
+  .catalog-grid {
+    @apply grid gap-3;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--playlist-card-width)), 1fr));
+  }
+}
+
+.site-workspace {
+  container: workspace / inline-size;
+  display: flow-root;
+  min-height: 100%;
+  border-radius: 0.5rem;
+  background: var(--bg-surface);
+}
+
+.site-shell[data-iframe] .site-workspace {
+  display: contents;
+}
+
+.audio-tool-layout {
+  @apply mx-auto grid max-w-5xl items-start gap-8 px-6 py-8;
+}
+
+@container workspace (min-width: 44rem) {
+  .audio-tool-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .audio-tool-settings {
+    order: -1;
+  }
+}
+
+.playlist-tracks {
+  container: tracks / inline-size;
+}
+
+.playlist-track {
+  @apply grid items-center gap-x-1 px-1 sm:gap-x-3 sm:px-3;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.playlist-track-actions {
+  @apply flex flex-wrap items-center justify-end sm:gap-1;
+  grid-column: 1 / -1;
+}
+
+@container tracks (min-width: 44rem) {
+  .playlist-track {
+    grid-template-columns: minmax(0, 1fr) auto calc(var(--track-action-count) * 2.25rem - 0.25rem);
+  }
+
+  .playlist-track-actions {
+    grid-column: auto;
+  }
 }
 
 html,

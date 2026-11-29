@@ -24,7 +24,7 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
   const pathname = usePathname()
-  const player = usePlayer()
+  const hasActiveSong = usePlayer(state => Boolean(state.activeId))
   // inside another site's iframe (outreach-tool's music panel, 24rem wide) the frame itself is the card:
   // no gap above / below / beside the content, no rounded corner - see TODO 2026-11-02_at_16-45
   const isIframe = useIsIframeAuth()
@@ -84,9 +84,8 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
   )
 
   return (
-    <div className={twMerge(`flex h-full`, player.activeId && "h-[calc(100%-80px)]")}>
-      {/* 220px on a tablet - at 768px wide a 300px sidebar left the song list 440px and cut titles to 8 letters */}
-      <div className="hidden md:flex flex-col gap-y-2 bg-dark-base border-r border-white/5 h-full md:w-[220px] lg:w-[300px] p-2">
+    <div className={twMerge("site-shell flex h-full", hasActiveSong && "pb-[var(--player-height)]")} data-iframe={isIframe ? "" : undefined}>
+      <div className="hidden h-full w-[var(--sidebar-width)] shrink-0 flex-col gap-y-[var(--shell-gap)] border-r border-white/5 bg-dark-base p-[var(--shell-gap)] md:flex">
         <Box>
           <div className="flex flex-col gap-y-4 px-5 py-4">
             {routes.map(item => (
@@ -101,10 +100,10 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
       <main
         className={twMerge(
           // pl-2 below md: no sidebar there to hold the left gap, so the card touched the left screen edge
-          "relative z-10 h-full flex-1 overflow-y-auto overflow-x-hidden scrollbar rounded-lg py-2 pr-2 pl-2 md:pl-0",
+          "relative z-10 h-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden scrollbar rounded-lg p-[var(--shell-gap)] md:pl-0",
           isIframe && "rounded-none p-0 md:p-0",
         )}>
-        {children}
+        <div className="site-workspace">{children}</div>
       </main>
     </div>
   )

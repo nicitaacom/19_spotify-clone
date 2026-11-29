@@ -97,13 +97,13 @@ const Modal: React.FC<ModalProps> = ({
             left-[50%]
             max-h-[calc(100dvh-1rem)]
             h-auto
-            w-[calc(100vw-1rem)]
+            w-[calc(100%-1rem)]
             overflow-x-hidden
             overflow-y-auto
             overscroll-contain
             sm:max-h-[calc(100dvh-2rem)]
-            sm:w-[calc(100vw-2rem)]
-            md:w-[90vw]
+            sm:w-[calc(100%-2rem)]
+            md:w-[90%]
             md:max-w-[450px]
             rounded-md
             bg-surface

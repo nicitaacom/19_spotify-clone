@@ -1,162 +1,154 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
-import { FiDownload, FiUpload } from "react-icons/fi"
+import { useState, type ReactNode } from "react"
+import { FiCreditCard, FiDownload, FiMonitor, FiMusic, FiUpload } from "react-icons/fi"
+import type { IconType } from "react-icons"
+import toast from "react-hot-toast"
 
-import { useUser } from "@/hooks/useUser"
-import Button from "@/components/Button"
-import { errorText } from "@/libs/errorText"
-import { postData } from "@/libs/helpers"
+import { useLayoutPreference } from "@/app/providers/LayoutPreferenceProvider"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
+import Button from "@/components/Button"
 import useExclusivePlaybackPreference from "@/hooks/useExclusivePlaybackPreference"
 import useUploadModal from "@/hooks/useUploadModal"
+import { useUser } from "@/hooks/useUser"
+import { errorText } from "@/libs/errorText"
+import { postData } from "@/libs/helpers"
+import type { LayoutPreset } from "@/libs/layoutPreference"
 
-interface AccountContentProps {
-  isOwner: boolean
+const actionClassName = "inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon"
+const layouts = [
+  { value: "4:3", label: "Stretched", preview: "w-1/3" },
+  { value: "16:9", label: "Standard", preview: "w-1/4" },
+] as const satisfies readonly { value: LayoutPreset; label: string; preview: string }[]
+
+function SettingsSection({ title, description, icon: Icon, children }: {
+  title: string
+  description: string
+  icon: IconType
+  children: ReactNode
+}) {
+  return (
+    <section className="min-w-0 rounded-xl border border-white/10 bg-elevated/40 p-4 sm:p-5">
+      <div className="flex gap-3">
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-neon/10 text-neon">
+          <Icon size={18} aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="font-semibold text-white">{title}</h2>
+          <p className="mt-1 text-sm leading-5 text-neutral-400">{description}</p>
+        </div>
+      </div>
+      <div className="mt-4">{children}</div>
+    </section>
+  )
 }
 
-const AccountContent = ({ isOwner }: AccountContentProps) => {
-  const router = useRouter()
+function LayoutSettings() {
+  const { preset, setPreset } = useLayoutPreference()
+
+  return (
+    <SettingsSection title="Layout" description="4:3 stretches the interface horizontally on wide screens. This browser remembers your choice." icon={FiMonitor}>
+      <div className="grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label="Layout preset">
+        {layouts.map(({ value, label, preview }) => {
+          const selected = preset === value
+          return (
+            <button
+              className={`flex min-w-0 flex-col items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-neon ${
+                selected ? "border-neon/60 bg-neon/10 text-neon" : "border-white/10 bg-surface text-neutral-400 hover:border-white/25 hover:text-white"
+              }`}
+              key={value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setPreset(value)}>
+              <span className="flex aspect-video w-[3.125rem] rounded border border-current p-1" aria-hidden="true">
+                <span className={`${preview} border-r border-current opacity-60`} />
+                <span className="ml-1 flex-1 rounded-sm bg-current opacity-25" />
+              </span>
+              <span className="text-sm font-semibold">{value} <span className="font-normal text-neutral-300">{label}</span></span>
+            </button>
+          )
+        })}
+      </div>
+    </SettingsSection>
+  )
+}
+
+function PlaybackSettings({ userId }: { userId: string }) {
+  const hydrated = useExclusivePlaybackPreference(state => state.hasHydrated)
+  const enabled = useExclusivePlaybackPreference(state => state.enabledByUserId[userId] ?? false)
+  const setEnabled = useExclusivePlaybackPreference(state => state.setEnabled)
+  const isPusherConfigured = Boolean(process.env.NEXT_PUBLIC_PUSHER_APP_KEY)
+  const title = "Play in one tab at a time"
+
+  return (
+    <SettingsSection title="Playback" description="Manage what happens when you listen in multiple tabs." icon={FiMusic}>
+      <div className="flex items-start justify-between gap-3 rounded-lg border border-white/10 bg-surface p-3 sm:items-center">
+        <div>
+          <label htmlFor="exclusive-playback-toggle" className="text-sm font-medium text-white">{title}</label>
+          <p id="exclusive-playback-description" className="mt-1 text-xs leading-5 text-neutral-400">
+            When music starts in another tab signed into this account with this setting on, playback here pauses.
+            This applies to the player, Slow &amp; Reverb, and 8D Generator.
+          </p>
+          {!isPusherConfigured && <p className="mt-1 text-xs text-amber-300">Playback synchronization is currently unavailable.</p>}
+        </div>
+        <button
+          className={`relative h-7 w-12 shrink-0 rounded-full ring-1 ring-inset transition focus-visible:outline-neon ${
+            enabled ? "bg-neon/30 ring-neon/60" : "bg-neutral-700 ring-white/15"
+          } disabled:cursor-not-allowed disabled:opacity-50`}
+          id="exclusive-playback-toggle"
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-describedby="exclusive-playback-description"
+          disabled={!hydrated || !isPusherConfigured}
+          onClick={() => setEnabled(userId, !enabled)}>
+          <span className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0"}`} />
+        </button>
+      </div>
+    </SettingsSection>
+  )
+}
+
+export default function AccountContent({ isOwner }: { isOwner: boolean }) {
   const { isLoading, subscription, user } = useUser()
   const dbBackupModal = useDbBackupModal()
   const uploadModal = useUploadModal()
+  const [openingPortal, setOpeningPortal] = useState(false)
 
-  const [loading, setLoading] = useState(false)
-  const exclusivePlaybackHasHydrated = useExclusivePlaybackPreference(state => state.hasHydrated)
-  const exclusivePlaybackEnabled = useExclusivePlaybackPreference(state =>
-    user ? (state.enabledByUserId[user.id] ?? false) : false,
-  )
-  const setExclusivePlaybackEnabled = useExclusivePlaybackPreference(state => state.setEnabled)
-  const isPusherConfigured = Boolean(process.env.NEXT_PUBLIC_PUSHER_APP_KEY)
-
-  useEffect(() => {
-    if (!isLoading && !user) {
-      router.replace("/")
-    }
-  }, [isLoading, user, router])
-
-  const redirectToCustomerPortal = async () => {
-    setLoading(true)
+  const openCustomerPortal = async () => {
+    setOpeningPortal(true)
     try {
-      const { url } = await postData<{ url: string }>({
-        url: "/api/create-portal-link",
-      })
+      const { url } = await postData<{ url: string }>({ url: "/api/create-portal-link" })
       window.location.assign(url)
     } catch (error) {
-      if (error) return alert(errorText(error))
+      toast.error(errorText(error))
+    } finally {
+      setOpeningPortal(false)
     }
-    setLoading(false)
   }
 
   return (
-    <div className="mb-7 px-6">
-      <div className="flex flex-col gap-y-2">
-        <p>Signed in as {user?.email ?? "your account"}.</p>
-        <p className="text-sm text-neutral-400">Free songs are available to everyone. Playlist purchases unlock paid songs and future additions.</p>
-      </div>
-
-      {!subscription && (
-        <div className="mt-6 flex flex-col gap-y-4">
-          <p>No subscription is required to listen.</p>
-        </div>
+    <div className="mx-auto grid max-w-[calc(56rem+2*var(--page-inset))] gap-3 px-[var(--page-inset)] pb-8 pt-4 sm:gap-4">
+      {user && <p className="break-words text-sm text-neutral-400">Signed in as <span className="font-medium text-white">{user.email ?? "your account"}</span></p>}
+      <LayoutSettings />
+      {user && <PlaybackSettings userId={user.id} />}
+      {user && isOwner && (
+        <SettingsSection title="Library" description="Add songs to the library." icon={FiUpload}>
+          <Button className={actionClassName} onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
+        </SettingsSection>
+      )}
+      {user && (
+        <SettingsSection title="Data backup" description="Export or restore your songs, playlists, and likes as archives." icon={FiDownload}>
+          <Button className={actionClassName} onClick={dbBackupModal.onOpen}><FiDownload aria-hidden="true" /> Backup &amp; Restore</Button>
+        </SettingsSection>
       )}
       {subscription && (
-        <div className="mt-6 flex flex-col gap-y-4">
-          <p>
-            You also have an active
-            <b> {subscription?.prices?.products?.name} </b>
-            plan.
-          </p>
-          <Button disabled={loading || isLoading} onClick={redirectToCustomerPortal} className="w-[300px]">
-            Open customer portal
+        <SettingsSection title="Subscription" description={subscription.prices?.products?.name ?? "Manage your active plan."} icon={FiCreditCard}>
+          <Button className={actionClassName} disabled={openingPortal || isLoading} onClick={openCustomerPortal}>
+            {openingPortal ? "Opening customer portal…" : "Open customer portal"}
           </Button>
-        </div>
-      )}
-
-      {user && (
-        <div className="mt-8 flex flex-col gap-y-3 border-t border-white/10 pt-6">
-          <p className="text-sm font-semibold text-neutral-300">Playback</p>
-          <div className="flex max-w-2xl items-center justify-between gap-6 rounded-lg border border-white/10 bg-elevated/60 p-4">
-            <div className="flex flex-col gap-y-1">
-              <label htmlFor="exclusive-playback-toggle" className="text-sm font-medium text-white">
-                Stop music playing in other tabs
-              </label>
-              <p className="text-xs leading-5 text-neutral-400">
-                Starting audio in the player, Slow &amp; Reverb, or 8D Generator pauses playback in
-                every other open tab signed into this account.
-              </p>
-              {!isPusherConfigured && (
-                <p className="text-xs text-amber-400">
-                  Playback synchronization is unavailable until Pusher Channels is configured.
-                </p>
-              )}
-            </div>
-            <button
-              id="exclusive-playback-toggle"
-              type="button"
-              role="switch"
-              aria-checked={exclusivePlaybackEnabled}
-              aria-label="Stop music playing in other tabs"
-              disabled={!exclusivePlaybackHasHydrated || !isPusherConfigured}
-              onClick={() => setExclusivePlaybackEnabled(user.id, !exclusivePlaybackEnabled)}
-              className={`relative h-7 w-12 shrink-0 rounded-full ring-1 ring-inset transition ${
-                exclusivePlaybackEnabled ? "bg-neon/30 ring-neon/60" : "bg-neutral-700 ring-white/15"
-              } disabled:cursor-not-allowed disabled:opacity-50`}>
-              <span
-                className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                  exclusivePlaybackEnabled ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {user && (
-        <div className="mt-8 flex flex-col gap-y-3 border-t border-white/10 pt-6">
-          <p className="text-sm font-semibold text-neutral-300">Uploads</p>
-          {isOwner ? (
-            <>
-              <p className="text-sm text-neutral-400">This account can add new songs to the library.</p>
-              <button
-                onClick={uploadModal.onOpen}
-                className="flex w-[300px] items-center justify-center gap-x-2 rounded-md border border-neon/30 bg-elevated px-4 py-2.5 text-sm font-semibold text-neon transition hover:border-neon/60 hover:bg-elevated/80">
-                <FiUpload size={15} />
-                Upload song
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="text-sm text-neutral-400">
-                Only the library owner can add songs. Backup and restore below is open to every signed-in account, so
-                having it does not grant uploading.
-              </p>
-              <p className="text-sm text-neutral-400">
-                This account id: <span className="select-all font-mono text-neutral-200">{user.id}</span>
-              </p>
-            </>
-          )}
-        </div>
-      )}
-
-      {user && (
-        <div className="mt-8 flex flex-col gap-y-3 border-t border-white/10 pt-6">
-          <p className="text-sm font-semibold text-neutral-300">Data Backup</p>
-          <p className="text-sm text-neutral-400">
-            Export your songs, playlists, and liked songs as a <span className="font-mono">.tar.gz</span> archive, or
-            restore from a previous backup.
-          </p>
-          <button
-            onClick={dbBackupModal.onOpen}
-            className="flex w-[300px] items-center justify-center gap-x-2 rounded-md border border-neon/30 bg-elevated px-4 py-2.5 text-sm font-semibold text-neon transition hover:border-neon/60 hover:bg-elevated/80">
-            <FiDownload size={15} />
-            Backup &amp; Restore
-          </button>
-        </div>
+        </SettingsSection>
       )}
     </div>
   )
 }
-
-export default AccountContent

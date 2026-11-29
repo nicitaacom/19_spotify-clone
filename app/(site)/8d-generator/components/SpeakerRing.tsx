@@ -47,10 +47,9 @@ const SpeakerRing = ({
     const ring = ringRef.current
     if (!ring) return
     const rect = ring.getBoundingClientRect()
-    const travelRadius = Math.min(rect.width, rect.height) * DOT_MAX_RADIUS
-    if (travelRadius <= 0) return
-    const x = (clientX - (rect.left + rect.width / 2)) / travelRadius
-    const screenY = (clientY - (rect.top + rect.height / 2)) / travelRadius
+    if (!rect.width || !rect.height) return
+    const x = ((clientX - rect.left) / rect.width - 0.5) / DOT_MAX_RADIUS
+    const screenY = ((clientY - rect.top) / rect.height - 0.5) / DOT_MAX_RADIUS
     setPositionFromCartesian(x, screenY)
   }, [setPositionFromCartesian])
 

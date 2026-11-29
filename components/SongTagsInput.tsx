@@ -18,7 +18,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
 }) {
   const [draft, setDraft] = useState(""), [error, setError] = useState("")
   const suggestionsRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; moved: boolean } | null>(null)
+  const dragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; scrollScale: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
   const playlistSuggestions = playlistTags.filter(tag => !value.includes(tag))
   const suggestions = showGeneralSuggestions ? SONG_TAG_SUGGESTIONS.filter(tag => !value.includes(tag) && !playlistTags.includes(tag) && !excludedTags.includes(tag)) : []
@@ -46,10 +46,13 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
 
   const handleSuggestionsPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" && event.button !== 0) return
+    const scroller = event.currentTarget
+    const { width } = scroller.getBoundingClientRect()
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
-      startScrollLeft: event.currentTarget.scrollLeft,
+      startScrollLeft: scroller.scrollLeft,
+      scrollScale: width ? scroller.offsetWidth / width : 1,
       moved: false,
     }
   }
@@ -63,7 +66,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId)
     }
     if (!drag.moved) return
-    event.currentTarget.scrollLeft = drag.startScrollLeft - distance
+    event.currentTarget.scrollLeft = drag.startScrollLeft - distance * drag.scrollScale
   }
   const finishSuggestionsDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current

@@ -70,9 +70,7 @@ const RankedPlaylistsContent: React.FC<RankedPlaylistsContentProps> = ({ playlis
             : "No playlists found. Try another search or filter."}
         </div>
       ) : (
-        // a card is 150px+ wide and the row takes as many as fit - the window-width steps jumped from 9 to 7 bigger
-        // cards at 1919px (a browser window 1px under 1920)
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+        <div className="catalog-grid">
           {filteredPlaylists.map(playlist => (
             <PlaylistCard key={playlist.id} playlist={playlist} />
           ))}

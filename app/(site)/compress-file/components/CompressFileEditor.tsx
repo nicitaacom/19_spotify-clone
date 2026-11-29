@@ -124,8 +124,8 @@ const CompressFileEditor = () => {
         getKickLevel={getKickLevel}
       />
 
-      <div className="relative z-10 max-w-5xl mx-auto px-6 py-8 grid md:grid-cols-2 gap-8 items-start">
-        <div className="md:order-2 flex flex-col gap-6 rounded-2xl border border-white/10 bg-black/60 p-6 backdrop-blur-md shadow-2xl">
+      <div className="audio-tool-layout relative z-10">
+        <div className="flex flex-col gap-6 rounded-2xl border border-white/10 bg-black/60 p-6 backdrop-blur-md shadow-2xl">
           <div className="flex justify-center">
             <div className="inline-flex items-center gap-2 rounded-lg bg-elevated border border-white/10 px-4 py-1.5 text-sm text-neutral-300 max-w-full">
               <span className="truncate">{fileName}</span>
@@ -227,7 +227,7 @@ const CompressFileEditor = () => {
           </div>
         </div>
 
-        <div className="md:order-1 flex flex-col gap-6 rounded-2xl border border-white/10 bg-black/60 p-6 backdrop-blur-md shadow-2xl">
+        <div className="audio-tool-settings flex flex-col gap-6 rounded-2xl border border-white/10 bg-black/60 p-6 backdrop-blur-md shadow-2xl">
           {chosenKbps != null && (
             <EffectSliderRow
               label="Bitrate"

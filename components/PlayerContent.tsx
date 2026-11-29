@@ -792,12 +792,21 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
         </div>
       </div>
 
-      {/* Mobile play button. No volume slider in this row: at 24rem (outreach-tool's music panel) it collided with the
-          like / playlist icons - the phone's music volume lives in the music panel itself (his review 2026-11-02) */}
-      <div className="flex shrink-0 items-center gap-1 pl-1 md:hidden">
+      <div className="flex shrink-0 items-center gap-1 pl-1 md:flex-1 md:justify-center md:gap-x-6 md:pl-0">
+        <AiFillStepBackward
+          onClick={onPlayPrevious}
+          size={30}
+          className="hidden text-neutral-400 cursor-pointer hover:text-neon transition md:block"
+        />
+        <BsSkipStartFill
+          onClick={onReplay}
+          size={24}
+          className="hidden text-neutral-400 cursor-pointer hover:text-neon transition md:block"
+          title="Replay from start"
+        />
         <button type="button" onClick={toggleAdvanceMode} aria-label="Repeat current song" aria-pressed={repeatsThisSong}
           title={repeatLabel}
-          className={`relative grid h-10 w-10 place-items-center rounded-full transition ${repeatsThisSong ? "text-neon" : "text-neutral-400"}`}>
+          className={`relative grid h-10 w-10 place-items-center rounded-full transition md:hidden ${repeatsThisSong ? "text-neon" : "text-neutral-400"}`}>
           <FiRepeat size={22} aria-hidden="true" />
           {repeatsThisSong && <span aria-hidden="true" className="absolute bottom-0 right-0 text-[10px] font-bold text-neon">1</span>}
         </button>
@@ -805,33 +814,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
           type="button"
           aria-label={isPlaying ? "Pause" : "Play"}
           onClick={handlePlay}
-          className="h-10 w-10 flex items-center justify-center rounded-full bg-neon p-1 cursor-pointer shadow-neon-sm hover:bg-neon-strong hover:shadow-neon transition">
+          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-full bg-neon p-1 cursor-pointer shadow-neon-sm hover:bg-neon-strong hover:shadow-neon transition">
           <Icon size={38} className={isLoading || isBuffering ? "animate-spin text-black" : "text-black"} />
         </button>
-      </div>
-
-      {/* Center: Controls */}
-      <div className="hidden h-full md:flex justify-center items-center flex-1 gap-x-6">
-        <AiFillStepBackward
-          onClick={onPlayPrevious}
-          size={30}
-          className="text-neutral-400 cursor-pointer hover:text-neon transition"
-        />
-        <BsSkipStartFill
-          onClick={onReplay}
-          size={24}
-          className="text-neutral-400 cursor-pointer hover:text-neon transition"
-          title="Replay from start"
-        />
-        <div
-          onClick={handlePlay}
-          className="flex items-center justify-center h-10 w-10 rounded-full bg-neon p-1 cursor-pointer shadow-neon-sm hover:bg-neon-strong hover:shadow-neon transition">
-          <Icon size={38} className={isLoading || isBuffering ? "animate-spin text-black" : "text-black"} />
-        </div>
         <AiFillStepForward
           onClick={onPlayNext}
           size={30}
-          className="text-neutral-400 cursor-pointer hover:text-neon transition"
+          className="hidden text-neutral-400 cursor-pointer hover:text-neon transition md:block"
         />
         <button
           type="button"
@@ -839,7 +828,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
           title={repeatLabel}
           aria-label={repeatLabel}
           aria-pressed={repeatsThisSong}
-          className={`grid h-8 w-12 cursor-pointer place-items-center border-0 bg-transparent p-0 transition ${repeatsThisSong ? "text-neon drop-shadow-[0_0_4px_rgba(74,222,128,0.3)]" : "text-neutral-400 hover:text-neon"}`}>
+          className={`hidden h-8 w-12 cursor-pointer place-items-center border-0 bg-transparent p-0 transition md:grid ${repeatsThisSong ? "text-neon drop-shadow-[0_0_4px_rgba(74,222,128,0.3)]" : "text-neutral-400 hover:text-neon"}`}>
           {repeatsThisSong ? <RepeatSongIcon /> : <NextSongIcon />}
         </button>
       </div>

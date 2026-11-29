@@ -1,7 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
-import { IconContext } from "react-icons"
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { FiEdit2, FiLock, FiMenu, FiPause, FiPlay, FiSearch, FiShuffle, FiUnlock } from "react-icons/fi"
@@ -35,18 +34,6 @@ type ActiveDrag = { songId: string; source: number; pointerId: number; startY: n
 
 const iconButtonClass = "grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8"
 const trackActionIconSize = 20
-const actionIconContext = { className: "h-[15px] w-5", attr: { preserveAspectRatio: "none" } }
-
-function trackColumns(canManage: boolean, hasPaidSongs: boolean) {
-  return canManage
-    ? `grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-1 px-1 ${hasPaidSongs ? "sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_15.5rem]" : "sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_13.25rem]"} sm:gap-x-3 sm:px-3`
-    : `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-1 ${hasPaidSongs ? "sm:grid-cols-[1.5rem_minmax(0,1fr)_auto_8.75rem]" : "sm:grid-cols-[1.5rem_minmax(0,1fr)_auto_6.5rem]"} sm:gap-x-3 sm:px-3`
-}
-
-const actionColumnClass = (canManage: boolean, hasPaidSongs: boolean) =>
-  canManage
-    ? `col-span-2 col-start-2 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto ${hasPaidSongs ? "sm:w-[15.5rem]" : "sm:w-[13.25rem]"} sm:flex-nowrap sm:justify-end sm:gap-1`
-    : `col-span-2 col-start-1 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto ${hasPaidSongs ? "sm:w-[8.75rem]" : "sm:w-[6.5rem]"} sm:flex-nowrap sm:justify-end sm:gap-1`
 
 function isAdminUnlocked(song: Song, canManage: boolean) {
   const playbackBlocked = song.can_play === false
@@ -79,7 +66,7 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   )
 }
 
-function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canDeleteSong, canEditSong, canReorder, hasPaidSongs, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onDeleted, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
+function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canDeleteSong, canEditSong, canReorder, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onDeleted, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
   item: PlaylistSongWithSong
   index: number
   playlistTitle: string
@@ -88,7 +75,6 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   canDeleteSong: boolean
   canEditSong: boolean
   canReorder: boolean
-  hasPaidSongs: boolean
   removing: boolean
   dropEdge: "top" | "bottom" | null
   isDragging: boolean
@@ -111,42 +97,43 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
       ? "border-sky-400/30 bg-sky-500/10 hover:border-sky-300/50 hover:bg-sky-500/15"
       : "border-transparent hover:border-white/5 hover:bg-elevated"
   return (
-    <div className={`group relative rounded-md border py-0.5 ${trackColumns(canManage, hasPaidSongs)} ${rowTone}`}>
+    <div className={`playlist-track group relative rounded-md border py-0.5 ${rowTone}`}>
       {dropEdge && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-neon ${dropEdge === "top" ? "-top-px" : "-bottom-px"}`} />}
-      {canManage && (
-        <button type="button" disabled={!canReorder} aria-label={`Reorder ${item.song.title}`}
-          aria-keyshortcuts="ArrowUp ArrowDown"
-          title="Drag to reorder, or use the arrow keys"
-          onPointerDown={event => onPointerDown(event, item.song_id)}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerCancel}
-          onLostPointerCapture={onPointerCancel}
-          onKeyDown={event => {
-            const reorderArrow = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")
-            if (!reorderArrow) return
-            event.preventDefault()
-            onMove(item.song_id, event.key === "ArrowUp" ? -1 : 1)
-          }}
-          className={`${iconButtonClass} touch-none cursor-grab text-neutral-500 hover:text-white active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30`}>
-          <FiMenu size={16} />
-        </button>
-      )}
-      <span className="hidden w-6 shrink-0 text-center text-xs text-neutral-500 sm:block">{index + 1}</span>
-      <div className="min-w-0 flex-1">
-        <MediaItem data={item.song} onClick={onPlay} size={36} songHref={`/playlists/${encodeURIComponent(playlistSlug)}?songId=${encodeURIComponent(item.song.id)}`} titleClassName={adminUnlock ? "text-sky-100" : undefined} />
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+        {canManage && (
+          <button type="button" disabled={!canReorder} aria-label={`Reorder ${item.song.title}`}
+            aria-keyshortcuts="ArrowUp ArrowDown"
+            title="Drag to reorder, or use the arrow keys"
+            onPointerDown={event => onPointerDown(event, item.song_id)}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerCancel}
+            onLostPointerCapture={onPointerCancel}
+            onKeyDown={event => {
+              const reorderArrow = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowUp" || event.key === "ArrowDown")
+              if (!reorderArrow) return
+              event.preventDefault()
+              onMove(item.song_id, event.key === "ArrowUp" ? -1 : 1)
+            }}
+            className={`${iconButtonClass} shrink-0 touch-none cursor-grab text-neutral-500 hover:text-white active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30`}>
+            <FiMenu size={16} />
+          </button>
+        )}
+        <span className="hidden w-6 shrink-0 text-center text-xs text-neutral-500 sm:block">{index + 1}</span>
+        <div className="min-w-0 flex-1">
+          <MediaItem data={item.song} onClick={onPlay} size={36} songHref={`/playlists/${encodeURIComponent(playlistSlug)}?songId=${encodeURIComponent(item.song.id)}`} titleClassName={adminUnlock ? "text-sky-100" : undefined} />
+        </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1">
         <AccessBadge song={item.song} canManage={canManage} />
         {(item.song.login_restricted || item.song.requires_login || item.song.login_required) && (
           <span title="Sign-in required to listen" aria-label="Sign-in required to listen" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-500/10 px-2 text-xs font-medium text-amber-200">
             <MdLogin size={12} aria-hidden="true" />
-            <span>Login required</span>
+            <span className="hidden sm:inline">Login required</span>
           </span>
         )}
       </div>
-      <div className={actionColumnClass(canManage, hasPaidSongs)}>
-        <IconContext.Provider value={actionIconContext}>
+      <div className="playlist-track-actions">
         {item.song.is_paid && !item.song.access_unavailable && (
           <button type="button" onClick={() => onPlay(item.song.id)}
             aria-label={`${isPlaying ? "Pause" : "Play"} ${item.song.title}`} title={isPlaying ? "Pause song" : "Play paid song"}
@@ -156,13 +143,13 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
         )}
         {canEditSong && (
           <button type="button" onClick={() => onEdit(item.song)} aria-label={`Edit ${item.song.title}`}
-            className={`${iconButtonClass} hover:bg-white/10 hover:text-white`}>
+            className={`${iconButtonClass} edit-icon-button`}>
             <FiEdit2 size={trackActionIconSize} />
           </button>
         )}
         {!canEditSong && onSuggest && (
           <button type="button" onClick={() => onSuggest(item.song)} aria-label={`Suggest edit for ${item.song.title}`}
-            className={`${iconButtonClass} hover:bg-white/10 hover:text-white`}>
+            className={`${iconButtonClass} edit-icon-button`}>
             <FiEdit2 size={trackActionIconSize} />
           </button>
         )}
@@ -170,7 +157,7 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
           <button type="button" disabled={removing} onClick={() => onRemove(item.song)}
             aria-label={`Remove ${item.song.title} from playlist`} title="Remove from playlist"
             className={`${iconButtonClass} hover:bg-red-400/10 disabled:opacity-40`}>
-            <TbPlaylistX size={trackActionIconSize} viewBox="2 6 21 14" className="text-danger/60" />
+            <TbPlaylistX size={trackActionIconSize} className="text-danger/60" />
           </button>
         )}
         {canManage && canDeleteSong && (
@@ -178,9 +165,8 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
             size={trackActionIconSize} className={`${iconButtonClass} text-red-400 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40`} />
         )}
         <LikeButton songId={item.song.id} size={trackActionIconSize} className={`${iconButtonClass} hover:bg-red-400/10`} />
-        <AddToPlaylistButton song={item.song} size={trackActionIconSize} iconViewBox="2 5.75 20 13.75" className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon`} />
+        <AddToPlaylistButton song={item.song} size={trackActionIconSize} className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon`} />
         <DownloadSongButton song={item.song} playlistTitle={playlistTitle} iconSize={trackActionIconSize} className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon disabled:cursor-not-allowed disabled:opacity-40`} />
-        </IconContext.Provider>
       </div>
     </div>
   )
@@ -313,7 +299,11 @@ export default function PlaylistDetailContent({
   const sourcePlaylistId = usePlayer(state => state.sourcePlaylistId)
   usePlaylistSongQuery(activeId, sourcePlaylistId, playlist.id, queue, songId, deletedIds, onPlay)
   const playable = queue.filter(song => song.can_play)
-  const hasPaidSongs = queue.some(song => song.is_paid)
+  // Keep the desktop actions aligned when only some tracks have a paid play button.
+  const sharedActions = 3 + Number(Boolean(viewerId))
+  const managementActions = canManage ? 1 + Number(isOwner) : 0
+  const paidActions = Number(queue.some(song => song.is_paid))
+  const trackLayout = { "--track-action-count": sharedActions + managementActions + paidActions } as CSSProperties
   const hasAccess = Boolean(commerce?.purchased || commerce?.can_manage)
   const commerceUnavailable = commerce?.ready === false
   const showPurchase =
@@ -487,7 +477,7 @@ export default function PlaylistDetailContent({
   }
 
   return (
-    <div className="flex flex-1 flex-col px-4 pb-4 pt-3 sm:px-6">
+    <div className="flex flex-1 flex-col px-[var(--page-inset)] pb-4 pt-3">
       {commerce?.ready === false && (
         <p role="status" className="mb-3 rounded-lg border border-white/10 bg-elevated p-3 text-sm text-neutral-300">
           Playlist access is being set up. Please check back shortly.
@@ -517,7 +507,7 @@ export default function PlaylistDetailContent({
         {canManage && (
           <button
             onClick={() => setEditing(true)}
-            className="flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs text-neutral-300 hover:border-white/25">
+            className="edit-icon-button flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs hover:border-white/25">
             <FiEdit2 size={14} />
             Edit playlist
           </button>
@@ -536,7 +526,7 @@ export default function PlaylistDetailContent({
         )}
       </div>
       <div className="mb-6">
-        <section className="min-w-0" aria-label="Playlist songs">
+        <section className="playlist-tracks min-w-0" style={trackLayout} aria-label="Playlist songs">
           <div className="relative mb-4 w-full sm:w-56">
             <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500" />
             <Input
@@ -562,7 +552,6 @@ export default function PlaylistDetailContent({
               <PlaylistTrackRow key={item.song_id} item={item} index={orderedSongs.indexOf(item)} playlistTitle={playlist.title} playlistSlug={playlist.slug}
                 canManage={canManage} canDeleteSong={isOwner} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
                 canReorder={canManage && !savingOrder && !query.trim()}
-                hasPaidSongs={hasPaidSongs}
                 removing={savingOrder || removingSongId !== null}
                 isDragging={dragPreview?.songId === item.song_id}
                 dropEdge={dropMarker?.songId === item.song_id ? dropMarker.edge : null}

@@ -14,7 +14,6 @@ interface AddToPlaylistButtonProps {
   song: Song
   className?: string
   iconClassName?: string
-  iconViewBox?: string
   size?: number
   onClick?: (song: Song) => void
 }
@@ -23,7 +22,6 @@ const AddToPlaylistButton: React.FC<AddToPlaylistButtonProps> = ({
   song,
   className,
   iconClassName,
-  iconViewBox,
   size = 22,
   onClick,
 }) => {
@@ -48,7 +46,7 @@ const AddToPlaylistButton: React.FC<AddToPlaylistButtonProps> = ({
       aria-label={`Add ${song.title} to playlist`}
       className={className ?? "cursor-pointer text-neutral-300 transition hover:text-white hover:opacity-75"}
       onClick={handleClick}>
-      <TbPlaylistAdd className={twMerge("text-inherit", iconClassName)} size={size} {...(iconViewBox ? { viewBox: iconViewBox } : {})} />
+      <TbPlaylistAdd className={twMerge("text-inherit", iconClassName)} size={size} />
     </button>
   )
 }

@@ -205,7 +205,7 @@ const EditSongModal = () => {
       onChange={onChange}
       hideHeader
       isShowCloseButton={false}
-      contentClassName="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-none p-0 sm:h-[min(820px,calc(100dvh-2rem))] sm:w-[calc(100vw-2rem)] sm:p-0 md:w-[calc(100vw-2rem)] md:max-w-[1100px]"
+      contentClassName="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] flex-col overflow-hidden rounded-none p-0 sm:h-[min(820px,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:p-0 md:w-[calc(100%-2rem)] md:max-w-[1100px]"
       bodyClassName="flex min-h-0 flex-1 flex-col"
       onExitComplete={() => {
         if (!isOpen) resetEditState()

@@ -1053,7 +1053,7 @@ const AddASongModal = () => {
           )}
         </div>
       )}
-      contentClassName="flex h-auto max-h-[calc(100dvh-1rem)] w-[min(960px,calc(100vw-1.5rem))] max-w-[min(960px,calc(100vw-1.5rem))] flex-col overflow-x-hidden overflow-y-auto p-3 sm:p-5 md:max-h-[calc(100dvh-1rem)] md:w-[min(960px,calc(100vw-2rem))] md:max-w-[min(960px,calc(100vw-2rem))] md:p-7"
+      contentClassName="flex h-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1.5rem)] flex-col overflow-x-hidden overflow-y-auto p-3 sm:p-5 md:w-[calc(100%-2rem)] md:max-w-[960px] md:p-7"
       bodyClassName="min-h-0"
       titleClassName="mb-0 text-left text-xl sm:text-2xl"
       descriptionClassName="mb-4 break-words text-left text-neutral-300 sm:mb-6"
@@ -1267,7 +1267,7 @@ const AddASongModal = () => {
                             onClick={event => togglePlaylistSlugEditor(event, playlist)}
                             aria-label={`Edit ${playlist.title} URL slug`}
                             aria-expanded={false}
-                            className="rounded px-3 py-2.5 text-yellow-400 transition hover:bg-yellow-400/10 hover:text-yellow-300 disabled:opacity-50"
+                            className="edit-icon-button rounded px-3 py-2.5 disabled:opacity-50"
                             title="Edit playlist URL slug">
                             <FiEdit2 size={15} />
                           </button>

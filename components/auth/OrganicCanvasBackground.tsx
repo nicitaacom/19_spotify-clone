@@ -195,27 +195,20 @@ export const OrganicCanvasBackground = ({
     }
 
     const updateCanvasSize = () => {
-      const { height, width } = container.getBoundingClientRect()
+      const { clientHeight: height, clientWidth: width } = container
       const devicePixelRatio = window.devicePixelRatio || 1
 
-      canvas.width = Math.floor(width) * devicePixelRatio
-      canvas.height = Math.floor(height) * devicePixelRatio
-      canvas.style.width = `${Math.floor(width)}px`
-      canvas.style.height = `${Math.floor(height)}px`
+      canvas.width = width * devicePixelRatio
+      canvas.height = height * devicePixelRatio
       context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
 
       particlesRef.current = Array.from({ length: particleCount }, () =>
-        new Particle({
-          height: Math.floor(height),
-          width: Math.floor(width),
-        }),
+        new Particle({ height, width }),
       )
     }
 
     const animate = () => {
-      const { height, width } = container.getBoundingClientRect()
-
-      context.clearRect(0, 0, width, height)
+      context.clearRect(0, 0, container.clientWidth, container.clientHeight)
 
       particlesRef.current.forEach(particle => {
         particle.update()

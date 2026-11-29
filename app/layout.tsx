@@ -1,6 +1,6 @@
 import "./globals.css"
 
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import Script from "next/script"
 
 import Sidebar from "../components/Sidebar"
@@ -14,6 +14,8 @@ import { PlaybackSyncProvider } from "./providers/PlaybackSyncProvider"
 import OfflineProvider from "./providers/OfflineProvider"
 import { UTMTracker } from "./features/UTM/UTMTracker"
 import { IframeFlagsTracker } from "./features/iframe/IframeFlagsTracker"
+import { LayoutPreferenceProvider } from "./providers/LayoutPreferenceProvider"
+import { LAYOUT_COOKIE, readLayoutPreset } from "@/libs/layoutPreference"
 
 export const metadata = {
   title: "Spotify clone",
@@ -40,11 +42,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     )
   }
 
-  const [userSongs, isOwner] = await Promise.all([getSongsByUserId(), getIsOwner()])
+  const [userSongs, isOwner, cookieStore] = await Promise.all([getSongsByUserId(), getIsOwner(), cookies()])
+  const preset = readLayoutPreset(cookieStore.get(LAYOUT_COOKIE)?.value)
 
   // Dark Reader sets data-darkreader-* on html/body before hydration.
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-layout={preset} suppressHydrationWarning>
       <body suppressHydrationWarning>
         {process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? (
           <Script
@@ -59,9 +62,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <UserProvider>
           <PlaybackSyncProvider>
             <ModalProvider />
-            <Sidebar songs={userSongs} isOwner={isOwner}>
-              {children}
-            </Sidebar>
+            <LayoutPreferenceProvider initialPreset={preset}>
+              <Sidebar songs={userSongs} isOwner={isOwner}>
+                {children}
+              </Sidebar>
+            </LayoutPreferenceProvider>
             <Player />
           </PlaybackSyncProvider>
         </UserProvider>

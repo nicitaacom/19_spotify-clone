@@ -67,7 +67,7 @@ const Library = ({ songs }: LibraryProps) => {
               <button
                 type="button"
                 aria-label={`Edit ${song.title}`}
-                className="cursor-pointer text-neutral-300 transition hover:text-white hover:opacity-75"
+                className="edit-icon-button grid h-9 w-9 shrink-0 place-items-center rounded-md"
                 onClick={event => {
                   event.stopPropagation()
                   editSongModal.onOpen(song, () => router.refresh())

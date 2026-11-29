@@ -109,14 +109,17 @@ const Player = () => {
 
   return (
     <div
+      role="region"
+      aria-label="Music player"
       className="
         fixed
         bottom-0
+        left-0
         bg-surface
         border-t
         border-white/5
         w-full
-        h-[80px]
+        h-[var(--player-height)]
         z-10
       ">
       {/* Full-width Progress Bar */}

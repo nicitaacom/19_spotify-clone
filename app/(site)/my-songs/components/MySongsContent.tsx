@@ -99,7 +99,7 @@ function SongRow({ song, playlists, onDelete, onUpdate }: {
       <button
         onClick={() => editSongModal.onOpen(song, onUpdate)}
         aria-label={`Edit ${song.title}`}
-        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/40 text-neutral-400 transition hover:border-yellow-500/40 hover:bg-yellow-500/10 hover:text-yellow-400"
+        className="edit-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/40"
       >
         <FiEdit2 size={15} />
       </button>
