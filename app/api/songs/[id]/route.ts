@@ -23,10 +23,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const {
       data: { user },
     } = await client.auth.getUser()
-    const access = (await getSongAccess([id], { id: user?.id ?? null, isOwner: isOwnerId(user?.id) })).get(id)
+    const userId = user?.is_anonymous ? null : user?.id ?? null
+    const access = (await getSongAccess([id], { id: userId, isOwner: isOwnerId(userId) })).get(id)
     if (!access?.can_play) {
       return NextResponse.json(
-        { error: "Purchase a playlist containing this song to view it." },
+        { error: access?.login_required ? "Sign in to view this song." : "Purchase a playlist containing this song to view it." },
         { status: 403, headers: { "Cache-Control": "private, no-store" } },
       )
     }
@@ -68,6 +69,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const image = isForm ? input.get("image") : null
     const playlistId = isForm ? input.get("playlistId") : input.playlistId
     const paidValue = isForm ? input.get("isPaid") : input.isPaid
+    const loginValue = isForm ? input.get("requiresLogin") : input.requiresLogin
     const hasTags = isForm ? input.has("tags") : Object.hasOwn(input, "tags")
     if (hasTags && !isOwnerId(user.id)) return NextResponse.json({ error: "Only the site administrator can change song tags." }, { status: 403 })
     const tags = hasTags ? parseSongTags(isForm ? input.get("tags") : input.tags) : undefined
@@ -102,18 +104,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: "Add this song to a playlist first." }, { status: 400 })
     }
 
-    let previousAccess: boolean | null = null
+    if (loginValue != null && !["true", "false", true, false].includes(loginValue)) throw new Error("Invalid login access setting.")
+    let previousAccess: { is_paid: boolean; requires_login: boolean } | null = null
     if (playlistId) {
       const [{ data: playlist, error: playlistError }, { data: membership, error: membershipError }, access] = await Promise.all([
         admin.from("19_playlists").select("user_id").eq("id", playlistId).maybeSingle(),
         admin.from("19_playlist_songs").select("song_id").eq("playlist_id", playlistId).eq("song_id", Number(id)).maybeSingle(),
-        admin.from("19_song_access").select("is_paid").eq("playlist_id", playlistId).eq("song_id", Number(id)).maybeSingle(),
+        admin.from("19_song_access").select("is_paid,requires_login").eq("playlist_id", playlistId).eq("song_id", Number(id)).maybeSingle(),
       ])
       if (playlistError || membershipError || access.error) throw playlistError ?? membershipError ?? access.error
       if (!playlist || !membership || (playlist.user_id !== user.id && !(isOwnerId(user.id) && isOwnerId(playlist.user_id)))) {
         return NextResponse.json({ error: "Song is not in a manageable playlist." }, { status: 403 })
       }
-      previousAccess = access.data?.is_paid ?? null
+      previousAccess = access.data ?? null
     }
 
     let imagePath: string | null = null
@@ -129,6 +132,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (playlistId) {
       const { error } = await admin.from("19_song_access").upsert({
         playlist_id: playlistId, song_id: Number(id), is_paid: paidValue === true || paidValue === "true",
+        requires_login: loginValue == null ? Boolean(previousAccess?.requires_login) : loginValue === true || loginValue === "true",
       }, { onConflict: "playlist_id,song_id" })
       if (error) {
         if (imagePath) await admin.storage.from("images").remove([imagePath])
@@ -145,7 +149,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (previousAccess === null) {
           await admin.from("19_song_access").delete().eq("playlist_id", playlistId).eq("song_id", Number(id))
         } else {
-          await admin.from("19_song_access").update({ is_paid: previousAccess }).eq("playlist_id", playlistId).eq("song_id", Number(id))
+          await admin.from("19_song_access").update(previousAccess).eq("playlist_id", playlistId).eq("song_id", Number(id))
         }
       }
       if (imagePath) await admin.storage.from("images").remove([imagePath])

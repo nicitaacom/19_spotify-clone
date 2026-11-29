@@ -20,7 +20,8 @@ export const getViewer = cache(async () => {
   const {
     data: { user },
   } = await client.auth.getUser()
-  return { id: user?.id ?? null, isOwner: isOwnerId(user?.id) }
+  const userId = user?.is_anonymous ? null : user?.id ?? null
+  return { id: userId, isOwner: isOwnerId(userId) }
 })
 
 export async function purchasedPlaylists(userId: string | null) {
@@ -35,7 +36,7 @@ export async function purchasedPlaylists(userId: string | null) {
 }
 
 export async function getSongAccess(songIds: string[], viewer: { id: string | null; isOwner: boolean }) {
-  if (!songIds.length) return new Map<string, Pick<Song, "is_paid" | "can_play" | "unlock_slug">>()
+  if (!songIds.length) return new Map<string, Pick<Song, "is_paid" | "requires_login" | "login_required" | "can_play" | "unlock_slug">>()
   const ids = Array.from(new Set(songIds)).map(Number)
   const [settings, memberships, purchases, songOwners] = await Promise.all([
     admin.from("19_song_access").select("*").in("song_id", ids),
@@ -65,11 +66,15 @@ export async function getSongAccess(songIds: string[], viewer: { id: string | nu
           return setting.playlist_id === playlistId && settingSongId === id && setting.is_paid
         }),
       )
-      const hasFreeMembership = memberIds.some(playlistId => {
+      const visibleMemberships = memberIds.filter(playlistId => {
         const visibility = playlistVisibility.get(playlistId)
-        const visible = visibility === "public" || visibility === "unlisted"
-        return !paidMemberIds.includes(playlistId) && (visible || ownedPlaylists.has(playlistId))
+        return visibility === "public" || visibility === "unlisted" || ownedPlaylists.has(playlistId)
       })
+      const requiresLogin = (settings.data ?? []).some(setting => {
+        const settingSongId = String(setting.song_id)
+        return settingSongId === id && setting.requires_login
+      })
+      const hasFreeMembership = visibleMemberships.some(playlistId => !paidMemberIds.includes(playlistId))
       const source = (playlists.data ?? []).find(
         p => paidMemberIds.includes(p.id) && p.visibility !== "private" && isOwnerId(p.user_id)
       )
@@ -79,11 +84,14 @@ export async function getSongAccess(songIds: string[], viewer: { id: string | nu
         id,
         {
           is_paid: paidMemberIds.length > 0,
+          requires_login: requiresLogin,
+          login_required: viewer.id === null && requiresLogin,
           can_play:
             viewer.isOwner ||
             ownsSong ||
-            hasFreeMembership ||
-            paidMemberIds.some(playlistId => purchases.has(playlistId) || ownedPlaylists.has(playlistId)),
+            ((!requiresLogin || viewer.id !== null) && (
+              hasFreeMembership || paidMemberIds.some(playlistId => purchases.has(playlistId) || ownedPlaylists.has(playlistId))
+            )),
           unlock_slug: source?.slug ?? null,
         },
       ]
@@ -96,7 +104,7 @@ function redactLockedPaidSong(song: Song): Song {
   if (!song.is_paid || !playbackBlocked) return song
   return {
     ...song,
-    title: "Please pay instead of trying to hack",
+    title: song.login_required ? "Sign in to listen" : "Please pay instead of trying to hack",
     author: "",
     song_path: "",
     image_path: "",
@@ -140,24 +148,29 @@ export async function applyPlaylistSongAccess(
   if (!songs.length) return songs
   const ids = songs.map(song => Number(song.id))
   const [settings, purchases, songOwners] = await Promise.all([
-    admin.from("19_song_access").select("song_id,is_paid").eq("playlist_id", playlistId).in("song_id", ids),
+    admin.from("19_song_access").select("playlist_id,song_id,is_paid,requires_login").in("song_id", ids),
     purchasedPlaylists(viewer.id),
     admin.from("19_songs").select("id,user_id").in("id", ids),
   ])
   if (settings.error) throw settings.error
   if (songOwners.error) throw songOwners.error
-  const rows = new Map((settings.data ?? []).map(row => [String(row.song_id), Boolean(row.is_paid)]))
+  const rows = new Map((settings.data ?? []).filter(row => row.playlist_id === playlistId).map(row => [String(row.song_id), row]))
+  const loginSongIds = new Set((settings.data ?? []).filter(row => row.requires_login).map(row => String(row.song_id)))
   const songOwnerById = new Map((songOwners.data ?? []).map(song => [String(song.id), song.user_id]))
   const purchased = viewer.isOwner || canManage || purchases.has(playlistId)
   return songs.map(song => {
     const songId = String(song.id)
-    const paid = rows.get(songId) ?? false
+    const setting = rows.get(songId)
+    const paid = Boolean(setting?.is_paid)
+    const requiresLogin = loginSongIds.has(songId)
     const songOwner = songOwnerById.get(songId)
     const ownsSong = viewer.id !== null && songOwner === viewer.id
     return {
       ...song,
       is_paid: paid,
-      can_play: viewer.isOwner || canManage || ownsSong || !paid || purchased,
+      requires_login: Boolean(setting?.requires_login),
+      login_required: requiresLogin && viewer.id === null,
+      can_play: viewer.isOwner || canManage || ownsSong || ((!requiresLogin || viewer.id !== null) && (!paid || purchased)),
       unlock_slug: paid && !purchased ? null : song.unlock_slug,
     }
   })

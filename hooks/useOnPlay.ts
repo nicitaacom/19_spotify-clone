@@ -3,12 +3,14 @@ import toast from "react-hot-toast"
 import { Song } from "@/types"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import usePlayer from "./usePlayer"
+import useAuthModal from "./useAuthModal"
 
 let playbackRequest = 0
 
 const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, playlistId?: string) => {
   const player = usePlayer()
   const router = useRouter()
+  const authModal = useAuthModal()
 
   return async (id: string) => {
     id = String(id)
@@ -18,7 +20,7 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
     }
     const request = ++playbackRequest
     try {
-      const access: Record<string, Pick<Song, "can_play" | "is_paid" | "unlock_slug">> = {}
+      const access: Record<string, Pick<Song, "can_play" | "is_paid" | "requires_login" | "login_required" | "unlock_slug">> = {}
       for (let start = 0; start < songs.length; start += 500) {
         const response = await fetch("/api/songs/access", {
           method: "POST",
@@ -44,6 +46,11 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
       }
       if (request !== playbackRequest) return
       if (!access[id]?.can_play) {
+        if (access[id]?.login_required) {
+          toast("Sign in to listen to this song.")
+          authModal.onOpen()
+          return
+        }
         if (onLocked) {
           const handled = onLocked(id)
           const notHandled = handled === false

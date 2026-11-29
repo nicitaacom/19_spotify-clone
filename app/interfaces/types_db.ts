@@ -18,9 +18,9 @@ export type Database = {
         Relationships: []
       }
       "19_song_access": {
-        Row: { playlist_id: string; song_id: number; is_paid: boolean }
-        Insert: { playlist_id: string; song_id: number; is_paid: boolean }
-        Update: { is_paid?: boolean }
+        Row: { playlist_id: string; song_id: number; is_paid: boolean; requires_login: boolean }
+        Insert: { playlist_id: string; song_id: number; is_paid: boolean; requires_login?: boolean }
+        Update: { is_paid?: boolean; requires_login?: boolean }
         Relationships: []
       }
       "19_playlist_orders": {

@@ -18,10 +18,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const {
       data: { user },
     } = await client.auth.getUser()
-    const access = (await getSongAccess([id], { id: user?.id ?? null, isOwner: isOwnerId(user?.id) })).get(id)
+    const userId = user?.is_anonymous ? null : user?.id ?? null
+    const access = (await getSongAccess([id], { id: userId, isOwner: isOwnerId(userId) })).get(id)
     if (!access?.can_play)
       return NextResponse.json(
-        { error: "Purchase a playlist containing this song to listen.", unlock_slug: access?.unlock_slug },
+        { error: access?.login_required ? "Sign in to listen to this song." : "Purchase a playlist containing this song to listen.", unlock_slug: access?.unlock_slug },
         { status: 403 }
       )
 

@@ -9,6 +9,8 @@ export interface Song {
   song_path: string
   image_path: string
   is_paid?: boolean
+  requires_login?: boolean
+  login_required?: boolean
   can_play?: boolean
   unlock_slug?: string | null
   access_unavailable?: boolean

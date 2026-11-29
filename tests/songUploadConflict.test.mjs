@@ -130,7 +130,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
   }
   const route = await load("../app/api/songs/route.ts", dependencies)
   const status = await load("../app/api/songs/upload-status/route.ts", dependencies)
-  async function post({ replaceSongId, title = "Server room", size = 5, name = "audio.mp3", type = "audio/mpeg" } = {}) {
+  async function post({ replaceSongId, title = "Server room", size = 5, name = "audio.mp3", type = "audio/mpeg", requiresLogin = false } = {}) {
     const data = new FormData()
     data.set("song", new File([new Uint8Array(size)], name, { type }))
     data.set("image", new File(["cover"], "cover.png", { type: "image/png" }))
@@ -138,6 +138,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     data.set("author", "unknown")
     data.set("playlistId", "playlist-1")
     data.set("isPaid", "false")
+    data.set("requiresLogin", String(requiresLogin))
     data.set("uploadId", uploadId)
     if (replaceSongId !== undefined) data.set("replaceSongId", String(replaceSongId))
     return route.POST(new Request("https://music.example/api/songs", { method: "POST", body: data }))
@@ -297,4 +298,24 @@ test("only structured conflicts with a valid song ID open the replacement dialog
   assert.equal(guard.readSongUploadConflict(JSON.stringify({ code: "song_exists", song: { id: -1, title: "Song" } })), null)
   assert.equal(guard.isUploadId("../old.mp3"), false)
   assert.equal(guard.isUploadId(uploadId), true)
+})
+
+
+test("new and replacement uploads save the login setting independently of payment", async () => {
+  const created = await setup()
+  assert.equal((await created.post({ title: "New song", requiresLogin: true })).status, 200)
+  assert.equal(created.tables["19_song_access"].find(row => row.song_id === 8).requires_login, true)
+  assert.equal(created.tables["19_song_access"].find(row => row.song_id === 8).is_paid, false)
+  const replaced = await setup()
+  assert.equal((await replaced.post({ replaceSongId: 7, requiresLogin: true })).status, 200)
+  assert.equal(replaced.tables["19_song_access"][0].requires_login, true)
+  assert.equal(replaced.tables["19_song_access"][0].is_paid, false)
+})
+
+
+test("a failed replacement restores the login requirement", async () => {
+  const state = await setup({ fail: event => event.table === "19_songs" && event.operation === "update" ? "Database unavailable" : null })
+  state.tables["19_song_access"][0].requires_login = true
+  assert.equal((await state.post({ replaceSongId: 7, requiresLogin: false })).status, 500)
+  assert.equal(state.tables["19_song_access"][0].requires_login, true)
 })

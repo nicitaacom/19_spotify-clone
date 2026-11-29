@@ -19,7 +19,7 @@ While `Inserting song in DB…` shows, the modal asks `GET /api/songs/upload-sta
 A duplicate (same account, title, author, and prepared audio byte size) opens `components/DuplicateSongModal.tsx` with three choices:
 
 - **Upload with new name:** edit the suggested `<title> (copy)` and upload a separate song. Empty or unchanged titles stay in the dialog with an explanation.
-- **Replace existing song:** upload the selected audio, cover, and details into the existing song row. Its ID, likes, and playlist positions stay intact. The selected playlist's paid setting is applied; other playlists keep their access settings. If needed, the song is also added to the selected playlist.
+- **Replace existing song:** upload the selected audio, cover, and details into the existing song row. Its ID, likes, and playlist positions stay intact. The selected playlist's paid and login settings are applied; other playlists keep their access settings. If needed, the song is also added to the selected playlist.
 - **Don’t upload:** close the choice dialog without another request. The original upload form stays filled in. Escape and the dialog's close button do the same.
 
 `POST /api/songs` returns a structured `song_exists` conflict with the existing song ID. A replacement explicitly sends `replaceSongId`; the server verifies ownership, stores new files, then updates the existing row. Update failures restore playlist/access changes and remove the new files. Old audio and cover files are removed only after the row update succeeds. A replacement lock and a comparison against the original audio path prevent a stale upload from overwriting a newer replacement.
@@ -38,7 +38,7 @@ The song picker uses `accept="audio/*"`. That hint is not a check. The change ha
 
 ## After an upload
 
-A successful upload leaves the modal open. Title, author, song file, cover, paid box, tags, and the tag draft are cleared. The selected playlist stays. The title field is focused. The human check is rolled again. Top tags are read again because the new song can change them. Closing right after that upload does not ask to discard changes while the playlist is still the one just used.
+A successful upload leaves the modal open. Title, author, song file, cover, access boxes, tags, and the tag draft are cleared. The selected playlist stays. The title field is focused. The human check is rolled again. Top tags are read again because the new song can change them. Closing right after that upload does not ask to discard changes while the playlist is still the one just used.
 
 ## Tag autofill
 
@@ -47,3 +47,5 @@ The modal ranks tags across all songs in the selected playlist, suggests up to e
 ## Tags box scroll
 
 `components/SongTagsInput.tsx` caps the tag field at `max-h-[4.5rem]` and scrolls inside that field (`overflow-y-auto overscroll-contain`). Extra tags stay in the field. They do not make the dialog taller.
+
+Paid and login access are independent. Paid access applies to the selected playlist. Login-only songs require an account but no payment. A login requirement set in any playlist applies wherever the song appears; clear it from every playlist to allow guests again. The songs storage bucket must be private and playback uses temporary signed URLs.

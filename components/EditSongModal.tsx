@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { FieldValues, SubmitHandler, useForm } from "react-hook-form"
+import { FieldValues, SubmitHandler, useForm, useWatch } from "react-hook-form"
 import toast from "react-hot-toast"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
@@ -21,6 +21,7 @@ import { useCurrentPlaylist } from "@/hooks/useCurrentPlaylist"
 import { getSimilarSongPlaylists } from "@/actions/songPlaylists"
 import type { Song } from "@/types"
 
+import AccessCheckbox from "./AccessCheckbox"
 import Modal from "./Modal"
 import Input from "./Input"
 import Button from "./Button"
@@ -142,12 +143,15 @@ const EditSongModal = () => {
     onKeyPressFn: () => formRef.current?.requestSubmit(),
   })
 
-  const { register, handleSubmit, reset } = useForm<FieldValues>({
-    defaultValues: { title: "", author: "", image: null, isPaid: false },
+  const { register, handleSubmit, reset, control, setValue } = useForm<FieldValues>({
+    defaultValues: { title: "", author: "", image: null, isPaid: false, requiresLogin: false },
   })
 
+  const isPaid = Boolean(useWatch({ control, name: "isPaid" }))
+  const requiresLogin = Boolean(useWatch({ control, name: "requiresLogin" }))
+
   useEffect(() => {
-    if (song) reset({ title: song.title, author: song.author, image: null, isPaid: Boolean(song.is_paid) })
+    if (song) reset({ title: song.title, author: song.author, image: null, isPaid: Boolean(song.is_paid), requiresLogin: Boolean(song.requires_login) })
   }, [song, reset])
 
   useSongDetails(isOpen, isOwner, canEditTags, song, playlistNonce, setSongPlaylistRows, setPlaylistError, setTagDraft)
@@ -199,6 +203,7 @@ const EditSongModal = () => {
       if (playlistId) {
         formData.append("playlistId", playlistId)
         formData.append("isPaid", values.isPaid ? "true" : "false")
+        formData.append("requiresLogin", values.requiresLogin ? "true" : "false")
       }
       const response = await fetch(`/api/songs/${song.id}`, { method: "PATCH", body: formData })
       const bodyText = await response.text()
@@ -220,7 +225,7 @@ const EditSongModal = () => {
     } finally { submitGuard.current = false; setIsLoading(false) }
 
     toast.success("Song updated.")
-    onUpdate?.({ ...song, title, author, image_path: imagePath, ...(canEditTags ? { tags: submittedTags } : {}), is_paid: playlistId ? Boolean(values.isPaid) : song.is_paid })
+    onUpdate?.({ ...song, title, author, image_path: imagePath, ...(canEditTags ? { tags: submittedTags } : {}), is_paid: playlistId ? Boolean(values.isPaid) : song.is_paid, requires_login: playlistId ? Boolean(values.requiresLogin) : song.requires_login })
     router.refresh()
     onChange(false)
   }
@@ -301,10 +306,11 @@ const EditSongModal = () => {
           <Input id="image" type="file" accept="image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif" disabled={isLoading} {...register("image")} />
         </label>
         {playlistId && (
-          <label className="flex items-center gap-3 text-sm text-neutral-300">
-            <input type="checkbox" disabled={isLoading} className="accent-green-400" {...register("isPaid")} />
-            Paid in this playlist
-          </label>
+          <div className="space-y-2">
+            <AccessCheckbox checked={isPaid} disabled={isLoading} onChange={checked => setValue("isPaid", checked)} label="This is paid song" description="Listeners must purchase this playlist." />
+            <AccessCheckbox checked={requiresLogin} disabled={isLoading} onChange={checked => setValue("requiresLogin", checked)} label="Require login to listen" description="Listeners must sign in; no payment required unless paid is also selected." />
+            <p className="text-xs text-neutral-500">Paid applies to this playlist. Login applies wherever this song appears.</p>
+          </div>
         )}
         <Button disabled={isSaveDisabled} type="submit" className="rounded-md">
           {isLoading ? "Saving..." : (

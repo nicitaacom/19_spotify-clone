@@ -396,7 +396,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
     songAccess = songAccessSeeds.map(song => ({ ...song, can_play: false, access_unavailable: true }))
   }
 
-  const visibleSongIds = Array.from(new Set(songAccess.filter(song => song.can_play === true).map(song => song.id)))
+  const visibleSongIds = Array.from(new Set(songAccess.filter(song => song.can_play === true || (song.login_required && !song.is_paid)).map(song => song.id)))
   const { data: songRows, error: songError } = visibleSongIds.length
     ? await commerceAdmin
         .from("19_songs")
@@ -421,14 +421,14 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
       }
     }
     const canPlay = song.can_play === true
-    if (!canPlay) {
+    if (!canPlay && !(song.login_required && !song.is_paid)) {
       return {
         ...song,
-        title: "Please pay instead of trying to hack",
+        title: song.login_required ? "Sign in to listen" : "Please pay instead of trying to hack",
         author: "",
         song_path: "",
         image_path: "",
-        is_paid: true,
+        is_paid: song.is_paid,
         can_play: false,
         unlock_slug: null,
       }

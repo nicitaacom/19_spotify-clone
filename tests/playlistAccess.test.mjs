@@ -9,6 +9,8 @@ const tables = {
     { id: 2, user_id: "bob" },
     { id: 3, user_id: "bob" },
     { id: 4, user_id: "bob" },
+    { id: 5, user_id: "bob" },
+    { id: 6, user_id: "bob" },
   ],
   "19_playlists": [
     { id: "paid", user_id: "bob", visibility: "public", slug: "paid" },
@@ -20,10 +22,15 @@ const tables = {
     { playlist_id: "paid", song_id: 2 },
     { playlist_id: "private", song_id: 3 },
     { playlist_id: "unlisted", song_id: 4 },
+    { playlist_id: "paid", song_id: 5 },
+    { playlist_id: "unlisted", song_id: 5 },
+    { playlist_id: "paid", song_id: 6 },
   ],
   "19_song_access": [
     { playlist_id: "paid", song_id: 1, is_paid: true },
     { playlist_id: "paid", song_id: 2, is_paid: true },
+    { playlist_id: "paid", song_id: 5, is_paid: false, requires_login: true },
+    { playlist_id: "paid", song_id: 6, is_paid: true, requires_login: true },
   ],
   "19_playlist_orders": [{ playlist_id: "paid", user_id: "buyer", status: "paid" }],
 }
@@ -85,4 +92,22 @@ test("playlist access preserves owner and purchase entitlements", async () => {
   assert.deepEqual(buyer.map(song => song.can_play), [true, true])
   const manager = await applyPlaylistSongAccess("paid", songs, { id: "manager", isOwner: false }, true)
   assert.deepEqual(manager.map(song => song.can_play), [true, true])
+})
+
+
+test("login-only songs require authentication in every playlist without requiring payment", async () => {
+  const guest = await getSongAccess(["5", "6"], { id: null, isOwner: false })
+  assert.equal(guest.get("5").can_play, false)
+  assert.equal(guest.get("5").login_required, true)
+  assert.equal(guest.get("6").can_play, false)
+  const listener = await getSongAccess(["5", "6"], { id: "listener", isOwner: false })
+  assert.equal(listener.get("5").can_play, true)
+  assert.equal(listener.get("6").can_play, false)
+  assert.equal((await getSongAccess(["6"], { id: "buyer", isOwner: false })).get("6").can_play, true)
+  const guestFromOtherPlaylist = await applyPlaylistSongAccess("unlisted", [{ id: "5" }], { id: null, isOwner: false })
+  assert.equal(guestFromOtherPlaylist[0].can_play, false)
+  assert.equal(guestFromOtherPlaylist[0].login_required, true)
+  assert.equal(guestFromOtherPlaylist[0].requires_login, false)
+  const loggedIn = await applyPlaylistSongAccess("unlisted", [{ id: "5" }], { id: "listener", isOwner: false })
+  assert.equal(loggedIn[0].can_play, true)
 })

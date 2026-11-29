@@ -413,6 +413,7 @@ CREATE TABLE IF NOT EXISTS public."19_song_access" (
     playlist_id UUID NOT NULL,
     song_id BIGINT NOT NULL,
     is_paid BOOLEAN NOT NULL DEFAULT false,
+    requires_login BOOLEAN NOT NULL DEFAULT false,
     CONSTRAINT "19_song_access_pkey" PRIMARY KEY (playlist_id, song_id),
     CONSTRAINT "19_song_access_playlist_song_fkey" FOREIGN KEY (playlist_id, song_id) REFERENCES public."19_playlist_songs" (playlist_id, song_id) ON DELETE CASCADE
 ) TABLESPACE pg_default;
@@ -527,12 +528,14 @@ WHERE NOT EXISTS (
   SELECT 1 FROM storage.buckets WHERE name = 'images'
 );
 
--- 📦 Bucket: songs (public) with allowed MIME type
+-- 📦 Bucket: songs (private); playback uses authorized signed URLs
 INSERT INTO storage.buckets (id, name, public)
-SELECT 'songs', 'songs', true
+SELECT 'songs', 'songs', false
 WHERE NOT EXISTS (
   SELECT 1 FROM storage.buckets WHERE name = 'songs'
 );
+
+UPDATE storage.buckets SET public = false WHERE id = 'songs';
 
 -- 🎵 Allow MP3 and M4A uploads in the songs bucket
 UPDATE storage.buckets
@@ -621,19 +624,14 @@ END $$;
 -- =====================================================
 -- 🎵 OBJECT-LEVEL POLICIES FOR BUCKET: songs
 -- =====================================================
--- SELECT: everyone
+-- SELECT: authorized playback uses signed URLs, not a public read policy
 -- INSERT: only owner(s) (MIME type enforced by bucket)
 -- UPDATE: only owner (auth.uid() = owner)
 -- DELETE: only owner
+DROP POLICY IF EXISTS "Allow public read on songs" ON storage.objects;
 
 DO $$
 BEGIN
-  -- SELECT
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'objects' AND policyname = 'Allow public read on songs') THEN
-    CREATE POLICY "Allow public read on songs" ON storage.objects
-      FOR SELECT USING (bucket_id = 'songs');
-  END IF;
-
   -- INSERT: only owner(s)
   DROP POLICY IF EXISTS "Allow authenticated insert on songs" ON storage.objects;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'objects' AND policyname = 'Allow owner insert on songs') THEN

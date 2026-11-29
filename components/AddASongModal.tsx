@@ -33,6 +33,7 @@ import {
 } from "@/libs/uploadProgress"
 import { getPlaylistSlug, getPlaylistSlugPreservingCase } from "@/libs/helpers"
 
+import AccessCheckbox from "./AccessCheckbox"
 import Modal from "./Modal"
 import Input from "./Input"
 import Button from "./Button"
@@ -189,7 +190,7 @@ const AddASongModal = () => {
   const isCreateBlocked = isLoading || (requiresChallenge && isHumanGateEnabled && !isVerified)
 
   const { register, handleSubmit, reset, resetField, control, getValues, setValue } = useForm<FieldValues>({
-    defaultValues: { author: "", title: "", song: null, image: null, isPaid: false },
+    defaultValues: { author: "", title: "", song: null, image: null, isPaid: false, requiresLogin: false },
   })
   const playlistQuery = playlistSearch.trim().toLocaleLowerCase()
   const filteredPlaylists = playlists.filter(playlist => playlist.title.toLocaleLowerCase().includes(playlistQuery))
@@ -252,6 +253,8 @@ const AddASongModal = () => {
 
   const songInput = register("song", { required: true })
   const imageInput = register("image")
+  const isPaid = Boolean(useWatch({ control, name: "isPaid" }))
+  const requiresLogin = Boolean(useWatch({ control, name: "requiresLogin" }))
   const selectedImage = (useWatch({ control, name: "image" }) as FileList | null)?.[0]
   const previewTitle = (useWatch({ control, name: "title" }) as string) || "Song title"
   const previewAuthor = (useWatch({ control, name: "author" }) as string) || "Song author"
@@ -393,6 +396,7 @@ const AddASongModal = () => {
       || values.image?.[0]
       || embeddedImage
       || values.isPaid
+      || values.requiresLogin
       || tagsCustomized
       || draftTag
       || playlistChanged
@@ -932,6 +936,7 @@ const AddASongModal = () => {
       formData.append("title", values.title)
       formData.append("author", values.author)
       formData.append("isPaid", values.isPaid ? "true" : "false")
+      formData.append("requiresLogin", values.requiresLogin ? "true" : "false")
       formData.append("tags", JSON.stringify(submittedTags))
       if (selectedPlaylist) {
         formData.append("playlistId", selectedPlaylist.id)
@@ -1279,10 +1284,11 @@ const AddASongModal = () => {
               </div>
             </div>
 
-            <label className="mt-4 flex items-center gap-3 text-sm text-neutral-300">
-              <input type="checkbox" disabled={isLoading} className="accent-green-400" {...register("isPaid", { onChange: () => setUploadError("") })} />
-              Paid in selected playlist
-            </label>
+            <div className="mt-4 space-y-2">
+              <AccessCheckbox checked={isPaid} disabled={isLoading} onChange={checked => { setValue("isPaid", checked); setUploadError("") }} label="This is paid song" description="Listeners must purchase this playlist." />
+              <AccessCheckbox checked={requiresLogin} disabled={isLoading} onChange={checked => { setValue("requiresLogin", checked); setUploadError("") }} label="Require login to listen" description="Listeners must sign in; no payment required unless paid is also selected." />
+              <p className="text-xs text-neutral-500">Paid applies to this playlist. Login applies wherever this song appears.</p>
+            </div>
             {!selectedPlaylist && (
               <p className="mt-2 text-xs text-neutral-400">Select a playlist before uploading.</p>
             )}

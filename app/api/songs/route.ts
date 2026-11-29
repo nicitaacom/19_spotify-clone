@@ -85,6 +85,7 @@ export async function POST(request: Request) {
     const author = formData.get("author") as string | null
     const playlistId = formData.get("playlistId") as string | null
     const isPaid = formData.get("isPaid") === "true"
+    const requiresLogin = formData.get("requiresLogin") === "true"
     const replaceValue = formData.get("replaceSongId")
     const replaceSongId = replaceValue === null ? null : Number(replaceValue)
     const uploadId = formData.get("uploadId")
@@ -231,7 +232,7 @@ export async function POST(request: Request) {
       // Store the new files first and update the same row last. A failed replacement keeps the old audio playable.
       let addedPlaylistLink = false
       let accessChanged = false
-      let previousAccess: { is_paid: boolean } | null = null
+      let previousAccess: { is_paid: boolean; requires_login: boolean } | null = null
       try {
         const [{ data: membership, error: membershipError }, access] = await Promise.all([
           supabaseAdmin
@@ -242,7 +243,7 @@ export async function POST(request: Request) {
             .maybeSingle(),
           supabaseAdmin
             .from("19_song_access")
-            .select("is_paid")
+            .select("is_paid,requires_login")
             .eq("playlist_id", playlistId)
             .eq("song_id", replacement.id)
             .maybeSingle(),
@@ -270,6 +271,7 @@ export async function POST(request: Request) {
             playlist_id: playlistId,
             song_id: replacement.id,
             is_paid: isPaid,
+            requires_login: requiresLogin,
           },
           { onConflict: "playlist_id,song_id" },
         )
@@ -303,6 +305,7 @@ export async function POST(request: Request) {
                 playlist_id: playlistId,
                 song_id: replacement.id,
                 is_paid: previousAccess.is_paid,
+                requires_login: previousAccess.requires_login,
               },
               { onConflict: "playlist_id,song_id" },
             )
@@ -411,6 +414,7 @@ export async function POST(request: Request) {
           playlist_id: playlistId,
           song_id: songRecord.id,
           is_paid: isPaid,
+          requires_login: requiresLogin,
         },
         { onConflict: "playlist_id,song_id" },
       )

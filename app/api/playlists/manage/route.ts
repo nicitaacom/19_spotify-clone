@@ -70,7 +70,10 @@ export async function POST(request: Request) {
     const { error: detailsError } = await admin.from("19_playlists").update({ title: body.title.trim(), description: body.description?.trim() || null, visibility: body.visibility, updated_at: new Date().toISOString() }).eq("id", playlistId)
     if (detailsError) throw detailsError
     if (songs.length) {
-      const { error: accessError } = await admin.from("19_song_access").upsert(songs.map(song => ({ playlist_id: playlistId!, song_id: Number(song.id), is_paid: song.is_paid })), { onConflict: "playlist_id,song_id" })
+      const { data: currentAccess, error: currentAccessError } = await admin.from("19_song_access").select("song_id,requires_login").eq("playlist_id", playlistId)
+      if (currentAccessError) throw currentAccessError
+      const loginBySong = new Map((currentAccess ?? []).map(row => [String(row.song_id), row.requires_login]))
+      const { error: accessError } = await admin.from("19_song_access").upsert(songs.map(song => ({ playlist_id: playlistId!, song_id: Number(song.id), is_paid: song.is_paid, requires_login: loginBySong.get(String(song.id)) ?? false })), { onConflict: "playlist_id,song_id" })
       if (accessError) throw accessError
       const { error: positionError } = await admin.from("19_playlist_songs").upsert(songs.map((song, position) => ({ playlist_id: playlistId!, song_id: Number(song.id), position })), { onConflict: "playlist_id,song_id" })
       if (positionError) throw positionError

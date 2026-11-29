@@ -52,6 +52,7 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   const adminUnlock = isAdminUnlocked(song, canManage)
   let label = "Free"
   if (song.access_unavailable) label = "Unavailable"
+  else if (locked && song.login_required) label = "Sign in"
   else if (locked && song.is_paid) label = "Paid"
   else if (locked) label = "Unavailable"
   else if (adminUnlock) label = "UNLOCKED - ADMIN"
