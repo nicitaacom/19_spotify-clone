@@ -25,7 +25,7 @@ export const getViewer = cache(async () => {
   return { id: userId, isOwner: isOwnerId(userId) }
 })
 
-export async function purchasedPlaylists(userId: string | null) {
+export const purchasedPlaylists = cache(async (userId: string | null) => {
   if (!userId) return new Set<string>()
   const { data, error } = await admin
     .from("19_playlist_orders")
@@ -34,7 +34,7 @@ export async function purchasedPlaylists(userId: string | null) {
     .eq("status", "paid")
   if (error) throw error
   return new Set((data ?? []).map(order => order.playlist_id))
-}
+})
 
 export async function getSongAccess(songIds: string[], viewer: { id: string | null; isOwner: boolean }) {
   if (!songIds.length) return new Map<string, Pick<Song, "is_paid" | "requires_login" | "login_restricted" | "login_required" | "can_play" | "unlock_slug">>()
@@ -58,27 +58,46 @@ export async function getSongAccess(songIds: string[], viewer: { id: string | nu
     (playlists.data ?? []).filter(playlist => viewer.id !== null && playlist.user_id === viewer.id).map(playlist => playlist.id),
   )
   const playlistVisibility = new Map((playlists.data ?? []).map(playlist => [playlist.id, playlist.visibility]))
+  const membershipsBySong = new Map<string, string[]>()
+  for (const membership of memberships.data ?? []) {
+    const id = String(membership.song_id)
+    const items = membershipsBySong.get(id) ?? []
+    items.push(membership.playlist_id)
+    membershipsBySong.set(id, items)
+  }
+  const paidBySong = new Map<string, Set<string>>()
+  const loginSongs = new Set<string>()
+  for (const setting of settings.data ?? []) {
+    const id = String(setting.song_id)
+    if (setting.requires_login) loginSongs.add(id)
+    if (!setting.is_paid) continue
+    const paid = paidBySong.get(id) ?? new Set<string>()
+    paid.add(setting.playlist_id)
+    paidBySong.set(id, paid)
+  }
+  const eligiblePlaylists = new Map((playlists.data ?? [])
+    .filter(playlist => playlist.visibility !== "private" && isOwnerId(playlist.user_id))
+    .map((playlist, index) => [playlist.id, { slug: playlist.slug, index }]))
   return new Map(
     songIds.map(id => {
-      const memberIds = (memberships.data ?? []).filter(m => String(m.song_id) === id).map(m => m.playlist_id)
-      const paidMemberIds = memberIds.filter(playlistId =>
-        (settings.data ?? []).some(setting => {
-          const settingSongId = String(setting.song_id)
-          return setting.playlist_id === playlistId && settingSongId === id && setting.is_paid
-        }),
-      )
+      const memberIds = membershipsBySong.get(id) ?? []
+      const paidMemberships = paidBySong.get(id) ?? new Set<string>()
+      const paidMemberIds = memberIds.filter(playlistId => paidMemberships.has(playlistId))
       const visibleMemberships = memberIds.filter(playlistId => {
         const visibility = playlistVisibility.get(playlistId)
         return visibility === "public" || visibility === "unlisted" || ownedPlaylists.has(playlistId)
       })
-      const requiresLogin = (settings.data ?? []).some(setting => {
-        const settingSongId = String(setting.song_id)
-        return settingSongId === id && setting.requires_login
-      })
-      const hasFreeMembership = visibleMemberships.some(playlistId => !paidMemberIds.includes(playlistId))
-      const source = (playlists.data ?? []).find(
-        p => paidMemberIds.includes(p.id) && p.visibility !== "private" && isOwnerId(p.user_id)
-      )
+      const requiresLogin = loginSongs.has(id)
+      const hasFreeMembership = visibleMemberships.some(playlistId => !paidMemberships.has(playlistId))
+      let sourceIndex = Infinity
+      let sourceSlug: string | null = null
+      for (const playlistId of paidMemberIds) {
+        const candidate = eligiblePlaylists.get(playlistId)
+        if (candidate && candidate.index < sourceIndex) {
+          sourceIndex = candidate.index
+          sourceSlug = candidate.slug
+        }
+      }
       const songOwner = songOwnerById.get(id)
       const ownsSong = viewer.id !== null && songOwner === viewer.id
       return [
@@ -94,7 +113,7 @@ export async function getSongAccess(songIds: string[], viewer: { id: string | nu
             ((!requiresLogin || viewer.id !== null) && (
               hasFreeMembership || paidMemberIds.some(playlistId => purchases.has(playlistId) || ownedPlaylists.has(playlistId))
             )),
-          unlock_slug: source?.slug ?? null,
+          unlock_slug: sourceSlug,
         },
       ]
     })
@@ -219,14 +238,24 @@ async function loadPlaylistCommerce(playlists: Playlist[]): Promise<Map<string, 
     ? await admin.from("19_song_access").select("playlist_id,song_id").eq("is_paid", true).in("playlist_id", ids).in("song_id", songIds)
     : { data: [], error: null }
   if (access.error) throw access.error
+  const settingsByPlaylist = new Map((settings.data ?? []).map(setting => [setting.playlist_id, setting]))
+  const paidByPlaylist = new Map<string, Set<number>>()
+  for (const item of access.data ?? []) {
+    const songs = paidByPlaylist.get(item.playlist_id) ?? new Set<number>()
+    songs.add(item.song_id)
+    paidByPlaylist.set(item.playlist_id, songs)
+  }
+  const paidCounts = new Map<string, number>()
+  for (const membership of memberships.data ?? []) {
+    if (!paidByPlaylist.get(membership.playlist_id)?.has(membership.song_id)) continue
+    paidCounts.set(membership.playlist_id, (paidCounts.get(membership.playlist_id) ?? 0) + 1)
+  }
   return new Map(
     playlists.map(p => {
-      const config = settings.data?.find(s => s.playlist_id === p.id)
+      const config = settingsByPlaylist.get(p.id)
       const canManage = viewer.isOwner && isOwnerId(p.user_id)
       const purchased = purchases.has(p.id)
-      const paidSongCount = (memberships.data ?? []).filter(
-        m => m.playlist_id === p.id && (access.data ?? []).some(a => a.playlist_id === p.id && a.song_id === m.song_id),
-      ).length
+      const paidSongCount = paidCounts.get(p.id) ?? 0
       return [
         p.id,
         {
