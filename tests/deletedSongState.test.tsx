@@ -4,14 +4,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import type { PlaylistDetail, Song } from '@/types'
 
-const fixtures = vi.hoisted(() => ({ search: vi.fn(), confirm: vi.fn(), refresh: vi.fn(), add: vi.fn(), currentPlaylist: null as { id: string; title: string; slug: string } | null }))
+const fixtures = vi.hoisted(() => ({ search: vi.fn(), confirm: vi.fn(), refresh: vi.fn(), add: vi.fn(), play: vi.fn(), currentPlaylist: null as { id: string; title: string; slug: string } | null }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fixtures.refresh }), usePathname: () => '/'  }))
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/actions/searchSongsAndPlaylistsAction', () => ({ default: fixtures.search }))
 vi.mock('@/hooks/useSearchModal', () => ({ default: () => ({ isOpen: true, onClose() {} }) }))
 vi.mock('@/hooks/useDebounce', () => ({ default: (value: string) => value }))
-vi.mock('@/hooks/useOnPlay', () => ({ default: () => () => {} }))
+vi.mock('@/hooks/useOnPlay', () => ({ default: () => fixtures.play }))
 vi.mock('@/hooks/useOwnerStore', () => ({ default: () => ({ isOwner: true }) }))
 vi.mock('@/libs/addSongToPlaylist', () => ({ addSongToPlaylist: fixtures.add }))
 vi.mock('@/hooks/useCurrentPlaylist', () => ({ useCurrentPlaylist: () => fixtures.currentPlaylist }))
@@ -110,6 +110,20 @@ test('playlist permanent delete uses the song confirmation and permanent deletio
   await waitFor(() => expect(request).toHaveBeenCalledWith('/api/songs/17/delete', { method: 'DELETE' }))
   await waitFor(() => expect(screen.queryByText('Target song')).toBeNull())
   expect(useDeletedSongs.getState().ids.has('17')).toBe(true)
+})
+
+test('paid playlist tracks have a play control that invokes the existing access-aware handler', async () => {
+  const paidSong = { ...other, is_paid: true, can_play: false }
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
+    { song_id: song.id, song, position: 0 },
+    { song_id: paidSong.id, song: paidSong, position: 1 },
+  ] } as unknown as PlaylistDetail
+  render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
+  expect(screen.queryByRole('button', { name: 'Play Target song' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Play Other song' }))
+  expect(fixtures.play).toHaveBeenCalledWith('18')
+  act(() => { usePlayer.setState({ activeId: '18', isPlaying: true }) })
+  expect(screen.getByRole('button', { name: 'Pause Other song' })).toBeTruthy()
 })
 
 test('a successful deletion removes a song from the sidebar and ignores an older in-flight search', async () => {

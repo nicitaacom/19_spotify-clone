@@ -6,6 +6,7 @@ import { BsPauseFill, BsPlayFill, BsSkipStartFill } from "react-icons/bs"
 import { HiSpeakerWave, HiSpeakerXMark } from "react-icons/hi2"
 import { AiFillStepBackward, AiFillStepForward, AiOutlineLoading3Quarters } from "react-icons/ai"
 import { FiRepeat } from "react-icons/fi"
+import { RiGooglePlayLine } from "react-icons/ri"
 
 import { Song } from "@/types"
 import { useHotkey } from "@/hooks/useHotkey"
@@ -82,7 +83,8 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
 
-  const Icon = isLoading || isBuffering ? AiOutlineLoading3Quarters : isPlaying ? BsPauseFill : BsPlayFill
+  const PlayIcon = song.is_paid ? RiGooglePlayLine : BsPlayFill
+  const Icon = isLoading || isBuffering ? AiOutlineLoading3Quarters : isPlaying ? BsPauseFill : PlayIcon
   const VolumeIcon = volume === 0 ? HiSpeakerXMark : HiSpeakerWave
   const repeatsThisSong = repeatMode === "one"
   const repeatLabel = repeatsThisSong ? "This song repeats" : "Next song will play"

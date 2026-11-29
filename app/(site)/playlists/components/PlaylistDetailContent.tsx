@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 import { IconContext } from "react-icons"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
-import { FiEdit2, FiLock, FiMenu, FiPlay, FiSearch, FiShuffle, FiUnlock } from "react-icons/fi"
+import { FiEdit2, FiLock, FiMenu, FiPause, FiPlay, FiSearch, FiShuffle, FiUnlock } from "react-icons/fi"
 import { MdLogin } from "react-icons/md"
+import { RiGooglePlayLine } from "react-icons/ri"
 import { TbPlaylistX } from "react-icons/tb"
 import { PlaylistDetail, PlaylistSongWithSong, Song } from "@/types"
 import useOnPlay from "@/hooks/useOnPlay"
@@ -36,16 +37,16 @@ const iconButtonClass = "grid h-10 w-10 place-items-center rounded text-neutral-
 const trackActionIconSize = 20
 const actionIconContext = { className: "h-[15px] w-5", attr: { preserveAspectRatio: "none" } }
 
-function trackColumns(canManage: boolean) {
+function trackColumns(canManage: boolean, hasPaidSongs: boolean) {
   return canManage
-    ? "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-1 px-1 sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_13.25rem] sm:gap-x-3 sm:px-3"
-    : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-1 sm:grid-cols-[1.5rem_minmax(0,1fr)_auto_6.5rem] sm:gap-x-3 sm:px-3"
+    ? `grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-1 px-1 ${hasPaidSongs ? "sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_15.5rem]" : "sm:grid-cols-[2rem_1.5rem_minmax(0,1fr)_auto_13.25rem]"} sm:gap-x-3 sm:px-3`
+    : `grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 px-1 ${hasPaidSongs ? "sm:grid-cols-[1.5rem_minmax(0,1fr)_auto_8.75rem]" : "sm:grid-cols-[1.5rem_minmax(0,1fr)_auto_6.5rem]"} sm:gap-x-3 sm:px-3`
 }
 
-const actionColumnClass = (canManage: boolean) =>
+const actionColumnClass = (canManage: boolean, hasPaidSongs: boolean) =>
   canManage
-    ? "col-span-2 col-start-2 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto sm:w-[13.25rem] sm:flex-nowrap sm:justify-center sm:gap-1"
-    : "col-span-2 col-start-1 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto sm:w-[6.5rem] sm:flex-nowrap sm:justify-center sm:gap-1"
+    ? `col-span-2 col-start-2 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto ${hasPaidSongs ? "sm:w-[15.5rem]" : "sm:w-[13.25rem]"} sm:flex-nowrap sm:justify-end sm:gap-1`
+    : `col-span-2 col-start-1 row-start-2 flex flex-wrap items-center justify-start sm:col-auto sm:row-auto ${hasPaidSongs ? "sm:w-[8.75rem]" : "sm:w-[6.5rem]"} sm:flex-nowrap sm:justify-end sm:gap-1`
 
 function isAdminUnlocked(song: Song, canManage: boolean) {
   const playbackBlocked = song.can_play === false
@@ -78,7 +79,7 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   )
 }
 
-function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canDeleteSong, canEditSong, canReorder, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onDeleted, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
+function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage, canDeleteSong, canEditSong, canReorder, hasPaidSongs, removing, dropEdge, isDragging, onPlay, onEdit, onSuggest, onRemove, onDeleted, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onMove }: {
   item: PlaylistSongWithSong
   index: number
   playlistTitle: string
@@ -87,6 +88,7 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   canDeleteSong: boolean
   canEditSong: boolean
   canReorder: boolean
+  hasPaidSongs: boolean
   removing: boolean
   dropEdge: "top" | "bottom" | null
   isDragging: boolean
@@ -102,13 +104,14 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   onMove: (songId: string, direction: number) => void
 }) {
   const adminUnlock = isAdminUnlocked(item.song, canManage)
+  const isPlaying = usePlayer(state => state.activeId === item.song.id && state.isPlaying)
   const rowTone = isDragging
     ? "border-white/20 bg-elevated"
     : adminUnlock
       ? "border-sky-400/30 bg-sky-500/10 hover:border-sky-300/50 hover:bg-sky-500/15"
       : "border-transparent hover:border-white/5 hover:bg-elevated"
   return (
-    <div className={`group relative rounded-md border py-0.5 ${trackColumns(canManage)} ${rowTone}`}>
+    <div className={`group relative rounded-md border py-0.5 ${trackColumns(canManage, hasPaidSongs)} ${rowTone}`}>
       {dropEdge && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-neon ${dropEdge === "top" ? "-top-px" : "-bottom-px"}`} />}
       {canManage && (
         <button type="button" disabled={!canReorder} aria-label={`Reorder ${item.song.title}`}
@@ -142,8 +145,15 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
           </span>
         )}
       </div>
-      <div className={actionColumnClass(canManage)}>
+      <div className={actionColumnClass(canManage, hasPaidSongs)}>
         <IconContext.Provider value={actionIconContext}>
+        {item.song.is_paid && !item.song.access_unavailable && (
+          <button type="button" onClick={() => onPlay(item.song.id)}
+            aria-label={`${isPlaying ? "Pause" : "Play"} ${item.song.title}`} title={isPlaying ? "Pause song" : "Play paid song"}
+            className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon`}>
+            {isPlaying ? <FiPause size={trackActionIconSize} /> : <RiGooglePlayLine size={trackActionIconSize} />}
+          </button>
+        )}
         {canEditSong && (
           <button type="button" onClick={() => onEdit(item.song)} aria-label={`Edit ${item.song.title}`}
             className={`${iconButtonClass} hover:bg-white/10 hover:text-white`}>
@@ -303,6 +313,7 @@ export default function PlaylistDetailContent({
   const sourcePlaylistId = usePlayer(state => state.sourcePlaylistId)
   usePlaylistSongQuery(activeId, sourcePlaylistId, playlist.id, queue, songId, deletedIds, onPlay)
   const playable = queue.filter(song => song.can_play)
+  const hasPaidSongs = queue.some(song => song.is_paid)
   const hasAccess = Boolean(commerce?.purchased || commerce?.can_manage)
   const commerceUnavailable = commerce?.ready === false
   const showPurchase =
@@ -551,6 +562,7 @@ export default function PlaylistDetailContent({
               <PlaylistTrackRow key={item.song_id} item={item} index={orderedSongs.indexOf(item)} playlistTitle={playlist.title} playlistSlug={playlist.slug}
                 canManage={canManage} canDeleteSong={isOwner} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
                 canReorder={canManage && !savingOrder && !query.trim()}
+                hasPaidSongs={hasPaidSongs}
                 removing={savingOrder || removingSongId !== null}
                 isDragging={dragPreview?.songId === item.song_id}
                 dropEdge={dropMarker?.songId === item.song_id ? dropMarker.edge : null}

@@ -107,6 +107,7 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
             <PlayButton
               onClick={handlePlay}
               isPlaying={isPlaying}
+              isPaid={Boolean(data.is_paid)}
               size={isPlaying ? 28 : 18}
               className="pointer-events-auto h-12 w-12 p-0"
             />

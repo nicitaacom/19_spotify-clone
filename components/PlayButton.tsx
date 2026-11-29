@@ -1,6 +1,7 @@
 import { MouseEvent } from "react"
 import { BsPauseFill } from "react-icons/bs"
 import { FaPlay } from "react-icons/fa"
+import { RiGooglePlayLine } from "react-icons/ri"
 import { twMerge } from "tailwind-merge"
 
 interface PlayButtonProps {
@@ -9,16 +10,17 @@ interface PlayButtonProps {
   size?: number
   ariaLabel?: string
   isPlaying?: boolean
+  isPaid?: boolean
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void
 }
 
-const PlayButton: React.FC<PlayButtonProps> = ({ className, iconClassName, size = 14, ariaLabel, isPlaying = false, onClick }) => {
+const PlayButton: React.FC<PlayButtonProps> = ({ className, iconClassName, size = 14, ariaLabel, isPlaying = false, isPaid = false, onClick }) => {
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     onClick?.(event)
   }
 
-  const Icon = isPlaying ? BsPauseFill : FaPlay
+  const Icon = isPlaying ? BsPauseFill : isPaid ? RiGooglePlayLine : FaPlay
   const resolvedAriaLabel = ariaLabel ?? (isPlaying ? "Pause song" : "Play song")
 
   return (
