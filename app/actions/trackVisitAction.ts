@@ -147,29 +147,20 @@ async function syncDeviceIdLayers({
   })
 }
 
-async function insertDBUTMVisitAction(
-  userId: string,
-  utmParams: UTMParams,
-  userAgent: string | null,
-  pageUrl: string | null,
-) {
-  try {
-    const { error } = await supabaseAdmin.from("utm_stats").insert({
-      user_id: userId,
-      source: utmParams.source,
-      medium: utmParams.medium,
-      campaign: utmParams.campaign,
-      url: pageUrl,
-      user_agent: userAgent,
-    })
-    if (error && isSupabaseGatewayUnauthorized(error)) {
-      logSupabaseServiceRoleRejected()
-      return "Error tracking UTM visit: SUPABASE_SERVICE_ROLE_KEY was rejected"
-    }
-    if (error) throw error
-  } catch (error) {
-    return `UTM visit insert failed. ${errorText(error)}`
+let warnedMissingVisitTable = false
+
+function warnTrackingFailure(error: { code?: string; message: string }) {
+  if (isSupabaseGatewayUnauthorized(error)) {
+    logSupabaseServiceRoleRejected()
+    return
   }
+  if (["PGRST205", "42P01"].includes(error.code ?? "") && error.message.includes("utm_stats")) {
+    if (warnedMissingVisitTable) return
+    warnedMissingVisitTable = true
+    console.warn("Visit analytics are unavailable because the utm_stats table is missing.")
+    return
+  }
+  console.warn("Could not record the visit.", errorText(error))
 }
 
 /** One row per deviceId per visitor day - a second visit inside the same day adds nothing. */
@@ -182,7 +173,7 @@ async function insertDBVisitOncePerDay(
   const utmParams = extractUTMParams(searchParams)
   const hasUTMParams = Object.values(utmParams).some(param => param !== undefined)
 
-  const { data: recentVisit } = await supabaseAdmin
+  const { data: recentVisit, error: readError } = await supabaseAdmin
     .from("utm_stats")
     .select("id, created_at")
     .eq("user_id", deviceId)
@@ -191,12 +182,22 @@ async function insertDBVisitOncePerDay(
     .limit(1)
     .maybeSingle()
 
+  if (readError) {
+    warnTrackingFailure(readError)
+    return
+  }
   if (recentVisit) return
 
   const finalParams = hasUTMParams ? utmParams : { source: "organic", medium: "direct", campaign: undefined }
-  const userAgent = (await headers()).get("user-agent")
-  const insertDBUTMVisitActionResp = await insertDBUTMVisitAction(deviceId, finalParams, userAgent, pageUrl || null)
-  if (typeof insertDBUTMVisitActionResp === "string") console.error("UTM insert failed:", insertDBUTMVisitActionResp)
+  const { error } = await supabaseAdmin.from("utm_stats").insert({
+    user_id: deviceId,
+    source: finalParams.source,
+    medium: finalParams.medium,
+    campaign: finalParams.campaign,
+    url: pageUrl || null,
+    user_agent: (await headers()).get("user-agent"),
+  })
+  if (error) warnTrackingFailure(error)
 }
 
 /**
