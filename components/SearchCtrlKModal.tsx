@@ -151,14 +151,14 @@ const SearchCtrlKModal = () => {
         {errorMessage && <p className="shrink-0 text-sm text-red-400">{errorMessage}</p>}
 
         {showResultList && (
-          <div className="scrollbar flex min-h-0 flex-1 flex-col gap-y-4 overflow-x-hidden overflow-y-auto overscroll-contain pr-1">
+          <div className="scrollbar flex min-h-0 flex-1 flex-col gap-y-4 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:auto]">
             {visibleSongs.length > 0 && (
               <div className="flex flex-col gap-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Songs</p>
                 {visibleSongs.map(song => (
                   <div
                     key={song.id}
-                    className="flex min-w-0 items-center rounded-md border border-transparent pr-0 sm:pr-2 transition hover:border-neon/40 hover:bg-elevated hover:shadow-neon-sm">
+                    className="flex min-w-0 items-center rounded-md border border-transparent transition hover:border-neon/40 hover:bg-elevated hover:shadow-neon-sm">
                     <div className="min-w-0 flex-1">
                       <MediaItem
                         onClick={id => onPlay(id)}
