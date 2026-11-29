@@ -6,6 +6,9 @@ import usePlayer from "./usePlayer"
 import useAuthModal from "./useAuthModal"
 
 let playbackRequest = 0
+let pendingPlayback: AbortController | null = null
+const ACCESS_BATCH_SIZE = 500
+const ACCESS_CONCURRENCY = 3
 
 const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, playlistId?: string) => {
   const player = usePlayer()
@@ -14,36 +17,48 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
 
   return async (id: string) => {
     id = String(id)
+    const request = ++playbackRequest
+    pendingPlayback?.abort()
+    pendingPlayback = null
     if (player.activeId === id) {
       if (!player.isLoading) player.requestPlaybackCommand(player.isPlaying ? "pause" : "play")
       return
     }
-    const request = ++playbackRequest
+    const controller = new AbortController()
+    pendingPlayback = controller
     try {
       const access: Record<string, Pick<Song, "can_play" | "is_paid" | "requires_login" | "login_required" | "unlock_slug">> = {}
-      for (let start = 0; start < songs.length; start += 500) {
-        const response = await fetch("/api/songs/access", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ids: songs.slice(start, start + 500).map(s => String(s.id)),
-            ...(playlistId ? { playlist_id: playlistId } : {}),
-          }),
-        })
-        const bodyText = await response.text()
-        if (!response.ok) {
-          throw new Error(httpErrorMessage({
-            action: "Song access",
-            status: response.status,
-            statusText: response.statusText,
-            url: response.url,
-            bodyText,
-            contentType: response.headers.get("content-type") ?? "",
-          }))
+      let nextStart = 0
+      const loadBatch = async () => {
+        while (nextStart < songs.length && !controller.signal.aborted) {
+          const start = nextStart
+          nextStart += ACCESS_BATCH_SIZE
+          const response = await fetch("/api/songs/access", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ids: songs.slice(start, start + ACCESS_BATCH_SIZE).map(s => String(s.id)),
+              ...(playlistId ? { playlist_id: playlistId } : {}),
+            }),
+            signal: controller.signal,
+          })
+          const bodyText = await response.text()
+          if (!response.ok) {
+            throw new Error(httpErrorMessage({
+              action: "Song access",
+              status: response.status,
+              statusText: response.statusText,
+              url: response.url,
+              bodyText,
+              contentType: response.headers.get("content-type") ?? "",
+            }))
+          }
+          const body = bodyText ? JSON.parse(bodyText) as { access?: typeof access } : {}
+          Object.assign(access, body.access)
         }
-        const body = bodyText ? JSON.parse(bodyText) as { access?: typeof access } : {}
-        Object.assign(access, body.access)
       }
+      const workers = Math.min(ACCESS_CONCURRENCY, Math.ceil(songs.length / ACCESS_BATCH_SIZE))
+      await Promise.all(Array.from({ length: workers }, loadBatch))
       if (request !== playbackRequest) return
       if (!access[id]?.can_play) {
         if (access[id]?.login_required) {
@@ -63,7 +78,11 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
       const queue = songs.map(s => ({ ...s, id: String(s.id), ...access[String(s.id)] })).filter(s => s.can_play)
       player.startPlayback(id, queue, playlistId)
     } catch (error) {
+      if (request !== playbackRequest) return
+      controller.abort()
       toast.error(errorText(error))
+    } finally {
+      if (request === playbackRequest) pendingPlayback = null
     }
   }
 }

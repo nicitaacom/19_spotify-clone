@@ -23,9 +23,10 @@ async function play(user, canPlay) {
     "@/libs/playlistAccess": { getSongAccess: async (_ids, v) => { viewer = v; return new Map([["1", { can_play: canPlay && Boolean(v.id), login_required: !v.id }]]) } },
     "@/libs/commerceHttp": { commerceError: error => { throw error } },
   }
-  const module = { exports: {} }
-  new Function("require", "module", "exports", compiled)(name => dependencies[name], module, module.exports)
-  const response = await module.exports.GET(new Request("https://example.invalid/api/songs/1/play"), { params: Promise.resolve({ id: "1" }) })
+  const loadedModule = { exports: {} }
+  const executeModule = new Function("require", "module", "exports", compiled)
+  executeModule(name => dependencies[name], loadedModule, loadedModule.exports)
+  const response = await loadedModule.exports.GET(new Request("https://example.invalid/api/songs/1/play"), { params: Promise.resolve({ id: "1" }) })
   return { response, signed, viewer }
 }
 
