@@ -116,7 +116,9 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
 
       {/* Info */}
       <div className="px-2 py-1.5">
-        <p className={twMerge("truncate text-[11px] font-semibold text-white", isPlaying && "text-neon", lockedPaid && "blur-sm")}>{data.title}</p>
+        <p className={twMerge("truncate text-[11px] font-semibold text-white", isPlaying && "text-neon")}>
+          {lockedPaid ? <span className="inline-block max-w-full truncate pr-3 align-bottom blur-sm">{data.title}</span> : data.title}
+        </p>
         <p className="truncate text-[10px] text-neutral-500">{lockedPaid ? "Paid track" : data.author}</p>
       </div>
     </div>

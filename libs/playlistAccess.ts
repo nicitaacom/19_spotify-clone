@@ -5,6 +5,7 @@ import { isSupabaseGatewayUnauthorized, logSupabaseServiceRoleRejected } from "@
 import { createServerComponentClient } from "@/libs/supabaseServer"
 import { isOwnerId } from "@/libs/getOwnerIds"
 import { DEFAULT_PLAYLIST_PRICE, isPlaylistPurchaseAvailable } from "@/libs/commerceRules"
+import { lockedSongTitle } from "@/libs/lockedSongTitle"
 import type { Playlist, PlaylistCommerce, Song } from "@/types"
 
 export function isCommerceSchemaMissing(error: unknown) {
@@ -104,7 +105,7 @@ function redactLockedPaidSong(song: Song): Song {
   if (!song.is_paid || !playbackBlocked) return song
   return {
     ...song,
-    title: song.login_required ? "Sign in to listen" : "Please pay instead of trying to hack",
+    title: song.login_required ? "Sign in to listen" : lockedSongTitle(song.id),
     author: "",
     song_path: "",
     image_path: "",

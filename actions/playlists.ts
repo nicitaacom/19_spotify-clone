@@ -10,6 +10,7 @@ import {
 import { createServerComponentClient } from "@/libs/supabaseServer"
 import { commerceAdmin } from "@/libs/commerceAdmin"
 import { choosePlaylistRow } from "@/libs/playlistLookup"
+import { lockedSongTitle } from "@/libs/lockedSongTitle"
 import { isOwnerId } from "@/libs/getOwnerIds"
 import { isSupabaseGatewayUnauthorized, logSupabaseServiceRoleRejected } from "@/libs/supabaseGatewayError"
 import {
@@ -424,7 +425,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
     if (!canPlay && !(song.login_required && !song.is_paid)) {
       return {
         ...song,
-        title: song.login_required ? "Sign in to listen" : "Please pay instead of trying to hack",
+        title: song.login_required ? "Sign in to listen" : lockedSongTitle(song.id),
         author: "",
         song_path: "",
         image_path: "",

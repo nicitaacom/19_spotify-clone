@@ -55,7 +55,11 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
   const href = songHref || (playlists[0]
     ? `/playlists/${encodeURIComponent(playlists[0].slug)}?songId=${encodeURIComponent(data.id)}`
     : "")
-  const titleClass = twMerge("truncate text-white", player.activeId === data.id && "text-neon", lockedPaid && "blur-sm", titleClassName)
+  const titleClass = twMerge("truncate text-white", player.activeId === data.id && "text-neon", titleClassName)
+
+  const title = lockedPaid
+    ? <span className="inline-block max-w-full truncate pr-3 align-bottom blur-sm">{data.title}</span>
+    : data.title
 
   return (
     <div
@@ -93,10 +97,10 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
       <div className="flex min-w-0 flex-col gap-y-1 overflow-hidden">
         {href ? (
           <a href={href} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()} className={twMerge(titleClass, "hover:underline")}>
-            {data.title}
+            {title}
           </a>
         ) : (
-          <p className={titleClass}>{data.title}</p>
+          <p className={titleClass}>{title}</p>
         )}
         <div className="flex w-full min-w-0 items-center gap-x-2 text-sm">
           <p className="flex min-w-0 shrink items-center gap-1 text-neutral-400">

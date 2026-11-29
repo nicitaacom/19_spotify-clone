@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
 import ts from "typescript"
+import { lockedSongTitle } from "../libs/lockedSongTitle.ts"
 
 const tables = {
   "19_songs": [
@@ -60,6 +61,7 @@ const dependencies = {
   "@/libs/supabaseServer": {},
   "@/libs/getOwnerIds": { isOwnerId: id => id === "site-owner" },
   "@/libs/commerceRules": {},
+  "@/libs/lockedSongTitle": { lockedSongTitle },
 }
 const loaded = { exports: {} }
 const executeModule = new Function("require", "module", "exports", compiled)
