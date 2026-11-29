@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { TbPlaylistAdd } from "react-icons/tb"
-import { FiSearch } from "react-icons/fi"
+import { FiLoader, FiSearch } from "react-icons/fi"
 
 import useSearchModal from "@/hooks/useSearchModal"
 import useDebounce from "@/hooks/useDebounce"
@@ -19,75 +19,69 @@ import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import searchSongsAndPlaylistsAction from "@/actions/searchSongsAndPlaylistsAction"
 import { errorText } from "@/libs/errorText"
 import { matchedSongTags } from "@/libs/songTags"
-import { Playlist, PlaylistOption, Song } from "@/types"
+import type { Song } from "@/types"
 
 import Input from "./Input"
 import Modal from "./Modal"
 import MediaItem from "./MediaItem"
 import DeleteSongButton from "./DeleteSongButton"
 
-function useSearchResults(isOpen: boolean, debouncedSearchValue: string, editingSong: boolean) {
-  const [songs, setSongs] = useState<Song[]>([])
-  const [playlists, setPlaylists] = useState<Playlist[]>([])
-  const [songPlaylists, setSongPlaylists] = useState<Record<string, Pick<PlaylistOption, "id" | "slug" | "title">[]>>({})
-  const [errorMessage, setErrorMessage] = useState("")
-  const resetKey = `${isOpen}:${debouncedSearchValue}`
+type SearchResponse = Awaited<ReturnType<typeof searchSongsAndPlaylistsAction>>
+const emptyResults: Exclude<SearchResponse, string> = { songs: [], playlists: [], songPlaylists: {} }
+type SearchOutcome = { status: "success" } | { status: "error"; message: string }
+
+function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string, editingSong: boolean) {
+  const [results, setResults] = useState(emptyResults)
+  const [outcome, setOutcome] = useState<SearchOutcome | null>(null)
+  const resetKey = `${isOpen}:${editingSong}:${query}`
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
   if (resetKey !== prevResetKey) {
     setPrevResetKey(resetKey)
-    if (!isOpen || !debouncedSearchValue) {
-      setSongs([])
-      setPlaylists([])
-      setSongPlaylists({})
-    }
+    setOutcome(null)
+    if (!isOpen || !query) setResults(emptyResults)
   }
 
   useEffect(() => {
-    if (!isOpen || !debouncedSearchValue || editingSong) return
+    if (!isOpen || !query || query !== debouncedQuery || editingSong) return
 
     let isCancelled = false
 
-    const fetchFn = async () => {
-      setErrorMessage("")
+    const fetchResults = async () => {
+      let result: SearchResponse
       try {
-        const result = await searchSongsAndPlaylistsAction(debouncedSearchValue)
-        if (isCancelled) return
-
-        if (typeof result === "string") {
-          setSongs([])
-          setPlaylists([])
-          setSongPlaylists({})
-          setErrorMessage(result)
-          return
-        }
-
-        setSongs(result.songs)
-        setPlaylists(result.playlists)
-        setSongPlaylists(result.songPlaylists)
+        result = await searchSongsAndPlaylistsAction(query)
       } catch (error) {
-        if (isCancelled) return
-        setSongs([])
-        setPlaylists([])
-        setSongPlaylists({})
-        setErrorMessage(errorText(error))
+        result = errorText(error)
+      }
+      if (isCancelled) return
+
+      if (typeof result === "string") {
+        setResults(emptyResults)
+        setOutcome({ status: "error", message: result })
+      } else {
+        setResults(result)
+        setOutcome({ status: "success" })
       }
     }
 
-    fetchFn()
+    void fetchResults()
     return () => {
       isCancelled = true
     }
-  }, [isOpen, debouncedSearchValue, editingSong])
-  return { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage }
+  }, [isOpen, query, debouncedQuery, editingSong])
+  const isSearching = isOpen && Boolean(query) && !editingSong && outcome === null
+  return { results, setResults, outcome, isSearching }
 }
 
 const SearchCtrlKModal = () => {
   const { isOpen, onClose } = useSearchModal()
 
   const [searchValue, setSearchValue] = useState("")
-  const debouncedSearchValue = useDebounce(searchValue, 500)
+  const query = searchValue.trim()
+  const debouncedQuery = useDebounce(query, 500)
   const editSongModal = useEditSongModal()
-  const { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage } = useSearchResults(isOpen, debouncedSearchValue, editSongModal.isOpen)
+  const { results, setResults, outcome, isSearching } = useSearchResults(isOpen, query, debouncedQuery, editSongModal.isOpen)
+  const { songs, playlists, songPlaylists } = results
   const deletedIds = useDeletedSongs(state => state.ids)
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
   const onPlay = useOnPlay(visibleSongs)
@@ -101,15 +95,20 @@ const SearchCtrlKModal = () => {
 
   const addToCurrentPlaylist = async (song: Song) => {
     if (!currentPlaylist || addingSongId) return
-    setAddingSongId(String(song.id))
+    const songId = String(song.id)
+    const recordMembership = () => setResults(previous => ({
+      ...previous,
+      songPlaylists: { ...previous.songPlaylists, [songId]: [...(previous.songPlaylists[songId] ?? []), currentPlaylist] },
+    }))
+    setAddingSongId(songId)
     try {
-      await addSongToPlaylist(currentPlaylist.id, String(song.id))
-      setSongPlaylists(previous => ({ ...previous, [String(song.id)]: [...(previous[String(song.id)] ?? []), currentPlaylist] }))
+      await addSongToPlaylist(currentPlaylist.id, songId)
+      recordMembership()
       toast.success("Added to playlist!")
       router.refresh()
     } catch (error) {
       if ((error as { code?: string })?.code === "23505") {
-        setSongPlaylists(previous => ({ ...previous, [String(song.id)]: [...(previous[String(song.id)] ?? []), currentPlaylist] }))
+        recordMembership()
         toast.error("This song is already in this playlist. Choose another song.")
       } else toast.error(errorText(error))
     } finally {
@@ -121,8 +120,8 @@ const SearchCtrlKModal = () => {
     if (!open) onClose()
   }
 
-  const showEmptyState = Boolean(debouncedSearchValue) && !errorMessage && visibleSongs.length === 0 && playlists.length === 0
-  const showResultList = visibleSongs.length > 0 || playlists.length > 0 || showEmptyState
+  const showResultList = visibleSongs.length > 0 || playlists.length > 0
+  const showEmptyState = outcome?.status === "success" && !showResultList
 
   return (
     <Modal
@@ -148,7 +147,14 @@ const SearchCtrlKModal = () => {
           />
         </div>
 
-        {errorMessage && <p className="shrink-0 text-sm text-red-400">{errorMessage}</p>}
+        {isSearching && (
+          <p className="flex shrink-0 items-center gap-2 text-sm text-neutral-400" role="status">
+            <FiLoader size={15} aria-hidden="true" className="text-neon motion-safe:animate-spin" />
+            Searching…
+          </p>
+        )}
+        {outcome?.status === "error" && <p className="shrink-0 text-sm text-red-400" role="alert">{outcome.message}</p>}
+        {showEmptyState && <p className="text-sm text-neutral-400" role="status">No results found.</p>}
 
         {showResultList && (
           <div className="scrollbar flex min-h-0 flex-1 flex-col gap-y-4 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-gutter:auto]">
@@ -164,12 +170,15 @@ const SearchCtrlKModal = () => {
                         onClick={id => onPlay(id)}
                         data={song}
                         playlists={songPlaylists[String(song.id)] ?? []}
-                        matchedTags={matchedSongTags(song.tags, debouncedSearchValue)}
+                        matchedTags={matchedSongTags(song.tags, debouncedQuery)}
                         onPlaylistClick={() => onChange(false)}
                         showMetadataIcons
                         editIconSize={15}
                         compactOnMobile
-                        onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setSongs(prev => prev.map(item => item.id === updated.id ? updated : item)), undefined, currentPlaylist ? { ...currentPlaylist, canRemove: true } : null) : undefined}
+                        onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setResults(previous => ({
+                          ...previous,
+                          songs: previous.songs.map(item => item.id === updated.id ? updated : item),
+                        })), undefined, currentPlaylist ? { ...currentPlaylist, canRemove: true } : null) : undefined}
                       />
                     </div>
                     {currentPlaylist && !songPlaylists[String(song.id)]?.some(playlist => playlist.id === currentPlaylist.id) && (
@@ -181,7 +190,10 @@ const SearchCtrlKModal = () => {
                       </button>
                     )}
                     {isOwner && (
-                      <DeleteSongButton nativeConfirmation className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-white/10" song={song} onDeleted={() => setSongs(prev => prev.filter(item => item.id !== song.id))} />
+                      <DeleteSongButton nativeConfirmation className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-white/10" song={song} onDeleted={() => setResults(previous => ({
+                        ...previous,
+                        songs: previous.songs.filter(item => item.id !== song.id),
+                      }))} />
                     )}
                   </div>
                 ))}
@@ -203,8 +215,6 @@ const SearchCtrlKModal = () => {
                 ))}
               </div>
             )}
-
-            {showEmptyState && <p className="text-sm text-neutral-400">No results found.</p>}
           </div>
         )}
       </div>
