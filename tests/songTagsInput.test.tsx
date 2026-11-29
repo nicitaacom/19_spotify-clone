@@ -38,3 +38,16 @@ test('keeps invalid pasted text available for correction', () => {
   expect(input.value).toBe('good,bad<script>')
   expect(screen.getByRole('alert')).toBeTruthy()
 })
+
+test('allows 64 pasted tags and rejects a 65th tag', () => {
+  render(<Editor />)
+  const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
+  const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
+  fireEvent.paste(input, { clipboardData: { getData: () => [...tags, 'tag64'].join('\n') } })
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual([])
+  expect(screen.getByRole('alert').textContent).toContain('64')
+  fireEvent.change(input, { target: { value: '' } })
+  fireEvent.paste(input, { clipboardData: { getData: () => tags.join('\n') } })
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(tags)
+  expect(input.disabled).toBe(true)
+})

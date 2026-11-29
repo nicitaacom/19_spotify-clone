@@ -2,7 +2,7 @@
 
 Open [supabase/song-tags-follow-up.sql](supabase/song-tags-follow-up.sql), copy the **entire file**, paste it into your music project's Supabase SQL Editor, and run it. `Success. No rows returned` is normal. Reapply the library permissions migration after rerunning the tags SQL to retain the catalog's sign-in checks.
 
-This adds up to **32 tags per song**, title/artist/tag search and public music search/recommendations for Jokik images. If an earlier tags update ran, run this latest standalone file again. It includes the genre and environment matching changes.
+This adds up to **64 tags per song**, title/artist/tag search and public music search/recommendations for Jokik images. If an earlier tags update ran, run this latest standalone file again. It includes the genre and environment matching changes.
 
 Add tags with the removable badges in **Tags (image that comes with music)**. Examples include `day`, `night`, `midday`, `evening`, `sunset`, `winter`, `autumn`, `spring`, `summer`, `rainy`, `cold`, `hot`, `sad`, `happy`, `energy`, `dark`, `lazy`, `love`, `vibe`, `candle`, and `fireplace`. Suggestions also include music genres. Enter or comma adds a tag.
 
@@ -797,7 +797,7 @@ AS $function$
     );
 $function$;
 
--- 2. Up to 32 labels for overlapping time/season/weather/vibe/genres.
+-- 2. Up to 64 labels for overlapping time/season/weather/vibe/genres.
 ALTER TABLE public."19_songs" ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
 CREATE OR REPLACE FUNCTION public.valid_music_song_tags(song_tags TEXT[])
 RETURNS BOOLEAN LANGUAGE SQL IMMUTABLE SET search_path = pg_catalog, public
@@ -805,7 +805,7 @@ AS $function$
     SELECT song_tags IS NOT NULL
        AND COALESCE(array_ndims(song_tags), 1) = 1
        AND COALESCE(array_lower(song_tags, 1), 1) = 1
-       AND cardinality(song_tags) <= 32
+       AND cardinality(song_tags) <= 64
        AND NOT EXISTS (
            SELECT 1 FROM unnest(song_tags) AS entry(tag)
            WHERE tag IS NULL OR char_length(tag) NOT BETWEEN 1 AND 32

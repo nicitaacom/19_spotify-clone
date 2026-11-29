@@ -29,8 +29,8 @@ test("merged tags keep the originals and drop duplicates and invalid text", () =
   )
 })
 
-test("a full tag list does not grow past 32", () => {
-  const tags = Array.from({ length: 32 }, (_, index) => `tag${index}`)
+test("a full tag list does not grow past 64", () => {
+  const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
   assert.deepEqual(mergeBilingualTags(tags, ["ещё"], acceptTag, MAX_SONG_TAGS), tags)
 })
 

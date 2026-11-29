@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { filterDismissedPlaylistTags, matchedSongTags, normalizeSongTags, parseSongTags, recentPlaylistTags, removedPlaylistTags, songTagSearchValues, songTagsWithDraft } from "./songTags.ts"
+import { filterDismissedPlaylistTags, matchedSongTags, parseSongTags, recentPlaylistTags, removedPlaylistTags, songTagSearchValues, songTagsWithDraft } from "./songTags.ts"
 
 test("song tags survive an API payload with normalized case, Unicode, spacing, and duplicates", () => {
   assert.deepEqual(parseSongTags(JSON.stringify([" HAPPY ", "happy", "lo-fi", " Sa\u0303o  Paulo ", "", "slow"])),
@@ -10,9 +10,9 @@ test("song tags survive an API payload with normalized case, Unicode, spacing, a
 })
 test("malformed or oversized tags are rejected before song upload or update", () => {
   for (const value of ["happy,slow", '"happy"', '{}', '[null]', '[2]', '["<script>"]', JSON.stringify(["a".repeat(33)]),
-    JSON.stringify(Array.from({ length: 33 }, (_, i) => `tag${i}`))]) assert.throws(() => parseSongTags(value))
-  assert.deepEqual(normalizeSongTags(Array.from({ length: 32 }, (_, i) => `tag${i}`)),
-    Array.from({ length: 32 }, (_, i) => `tag${i}`))
+    JSON.stringify(Array.from({ length: 65 }, (_, i) => `tag${i}`))]) assert.throws(() => parseSongTags(value))
+  assert.deepEqual(parseSongTags(JSON.stringify(Array.from({ length: 64 }, (_, i) => `tag${i}`))),
+    Array.from({ length: 64 }, (_, i) => `tag${i}`))
 })
 test("playlist tags fill the labels shared by its songs", () => {
   const result = recentPlaylistTags([
@@ -113,7 +113,7 @@ test("search highlights the tag that matched, including an alias", () => {
 
 test("the last typed tag is saved without requiring Enter, including when all badge slots are occupied", () => {
   assert.deepEqual(songTagsWithDraft(["happy"], " Slow, rainy "), ["happy", "slow", "rainy"])
-  assert.deepEqual(songTagsWithDraft(Array.from({ length: 32 }, (_, i) => `tag${i}`), ""),
-    Array.from({ length: 32 }, (_, i) => `tag${i}`))
+  assert.deepEqual(songTagsWithDraft(Array.from({ length: 64 }, (_, i) => `tag${i}`), ""),
+    Array.from({ length: 64 }, (_, i) => `tag${i}`))
   assert.throws(() => songTagsWithDraft(["happy"], "bad<script>"))
 })
