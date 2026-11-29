@@ -11,6 +11,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(({ className, type, disab
         `
         flex
         w-full
+        min-w-0
         rounded-md
         bg-elevated
         border

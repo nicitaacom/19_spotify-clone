@@ -1,15 +1,24 @@
 "use server"
 
 import { getUserSongPlaylists } from "@/actions/playlists"
+import { createServerComponentClient } from "@/libs/supabaseServer"
+import { isOwnerId } from "@/libs/getOwnerIds"
 
 export async function getSongPlaylists(songId: string) {
   const bySong = await getUserSongPlaylists([songId])
-  return bySong[String(songId)] ?? []
+  const playlists = bySong[String(songId)] ?? []
+  if (!playlists.length) return []
+  const supabase = await createServerComponentClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return playlists.map(playlist => ({ ...playlist, canRemove: false }))
+  const { data, error } = await supabase.from("19_playlists").select("id, user_id").in("id", playlists.map(playlist => playlist.id))
+  if (error) throw new Error("Could not load playlist permissions.")
+  const manageableIds = new Set((data ?? []).filter(playlist => playlist.user_id === user.id || (isOwnerId(user.id) && isOwnerId(playlist.user_id))).map(playlist => String(playlist.id)))
+  return playlists.map(playlist => ({ ...playlist, canRemove: manageableIds.has(playlist.id) }))
 }
 
 // Similar metadata can indicate duplicate uploads, but does not prove the audio is identical.
 export async function getSimilarSongPlaylists(songId: string) {
-  const { createServerComponentClient } = await import("@/libs/supabaseServer")
   const supabase = await createServerComponentClient()
   const id = Number(songId)
   if (!Number.isSafeInteger(id)) return []

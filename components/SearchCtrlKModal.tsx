@@ -26,7 +26,7 @@ import Modal from "./Modal"
 import MediaItem from "./MediaItem"
 import DeleteSongButton from "./DeleteSongButton"
 
-function useSearchResults(isOpen: boolean, debouncedSearchValue: string) {
+function useSearchResults(isOpen: boolean, debouncedSearchValue: string, editingSong: boolean) {
   const [songs, setSongs] = useState<Song[]>([])
   const [playlists, setPlaylists] = useState<Playlist[]>([])
   const [songPlaylists, setSongPlaylists] = useState<Record<string, Pick<PlaylistOption, "id" | "slug" | "title">[]>>({})
@@ -43,7 +43,7 @@ function useSearchResults(isOpen: boolean, debouncedSearchValue: string) {
   }
 
   useEffect(() => {
-    if (!isOpen || !debouncedSearchValue) return
+    if (!isOpen || !debouncedSearchValue || editingSong) return
 
     let isCancelled = false
 
@@ -77,7 +77,7 @@ function useSearchResults(isOpen: boolean, debouncedSearchValue: string) {
     return () => {
       isCancelled = true
     }
-  }, [isOpen, debouncedSearchValue])
+  }, [isOpen, debouncedSearchValue, editingSong])
   return { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage }
 }
 
@@ -86,12 +86,12 @@ const SearchCtrlKModal = () => {
 
   const [searchValue, setSearchValue] = useState("")
   const debouncedSearchValue = useDebounce(searchValue, 500)
-  const { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage } = useSearchResults(isOpen, debouncedSearchValue)
+  const editSongModal = useEditSongModal()
+  const { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage } = useSearchResults(isOpen, debouncedSearchValue, editSongModal.isOpen)
   const deletedIds = useDeletedSongs(state => state.ids)
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
   const onPlay = useOnPlay(visibleSongs)
   const { isOwner } = useOwnerStore()
-  const editSongModal = useEditSongModal()
   const pathname = usePathname()
   const router = useRouter()
   const { user } = useUser()
@@ -158,7 +158,7 @@ const SearchCtrlKModal = () => {
                 {visibleSongs.map(song => (
                   <div
                     key={song.id}
-                    className="flex items-center rounded-md border border-transparent pr-2 transition hover:border-neon/40 hover:bg-elevated hover:shadow-neon-sm">
+                    className="flex min-w-0 items-center rounded-md border border-transparent pr-0 sm:pr-2 transition hover:border-neon/40 hover:bg-elevated hover:shadow-neon-sm">
                     <div className="min-w-0 flex-1">
                       <MediaItem
                         onClick={id => onPlay(id)}
@@ -168,6 +168,7 @@ const SearchCtrlKModal = () => {
                         onPlaylistClick={() => onChange(false)}
                         showMetadataIcons
                         editIconSize={15}
+                        compactOnMobile
                         onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setSongs(prev => prev.map(item => item.id === updated.id ? updated : item))) : undefined}
                       />
                     </div>

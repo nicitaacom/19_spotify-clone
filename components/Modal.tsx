@@ -48,6 +48,7 @@ const Modal: React.FC<ModalProps> = ({
         hideHeader
           ? "sr-only"
           : `
+              break-words
               text-xl
               text-center
               font-bold
@@ -94,25 +95,29 @@ const Modal: React.FC<ModalProps> = ({
             drop-shadow-md
             top-[50%]
             left-[50%]
-            max-h-full
-            h-full
-            md:h-auto
-            md:max-h-[85vh]
-            w-full
+            max-h-[calc(100dvh-1rem)]
+            h-auto
+            w-[calc(100vw-1rem)]
+            overflow-x-hidden
+            overflow-y-auto
+            overscroll-contain
+            sm:max-h-[calc(100dvh-2rem)]
+            sm:w-[calc(100vw-2rem)]
             md:w-[90vw]
             md:max-w-[450px]
             rounded-md
             bg-surface
             border
             border-white/10
-            p-[25px]
+            p-4
+            sm:p-[25px]
             focus:outline-none
             z-50
           `,
             contentClassName,
           )}>
           {titleAside ? (
-            <div className="mb-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 pr-8">
+            <div className="mb-2 grid min-w-0 grid-cols-1 items-center gap-2 pr-10 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-3">
               {titleElement}
               <div className="flex min-h-10 min-w-0 items-center">{titleAside}</div>
             </div>
@@ -125,7 +130,8 @@ const Modal: React.FC<ModalProps> = ({
                 hideHeader
                   ? "sr-only"
                   : `
-              mb-5 
+              mb-5
+              break-words
               text-sm 
               leading-normal 
               text-center
@@ -135,7 +141,7 @@ const Modal: React.FC<ModalProps> = ({
               {description}
             </Dialog.Description>
           ) : null}
-          <div className={twMerge("h-full", bodyClassName)}>{children}</div>
+          <div className={twMerge("min-w-0", bodyClassName)}>{children}</div>
           {isShowCloseButton && (
             <Dialog.Close asChild>
               <button
@@ -146,8 +152,8 @@ const Modal: React.FC<ModalProps> = ({
                   top-[10px]
                   right-[10px]
                   inline-flex
-                  h-[25px]
-                  w-[25px]
+                  h-10
+                  w-10
                   appearance-none
                   items-center
                   justify-center
