@@ -1055,8 +1055,8 @@ const AddASongModal = () => {
       )}
       contentClassName="flex h-auto max-h-[calc(100dvh-1rem)] w-[min(960px,calc(100vw-1.5rem))] max-w-[min(960px,calc(100vw-1.5rem))] flex-col overflow-x-hidden overflow-y-auto p-3 sm:p-5 md:max-h-[calc(100dvh-1rem)] md:w-[min(960px,calc(100vw-2rem))] md:max-w-[min(960px,calc(100vw-2rem))] md:p-7"
       bodyClassName="min-h-0"
-      titleClassName="mb-0 text-left text-2xl"
-      descriptionClassName="mb-6 text-left text-neutral-300"
+      titleClassName="mb-0 text-left text-xl sm:text-2xl"
+      descriptionClassName="mb-4 break-words text-left text-neutral-300 sm:mb-6"
       isShowCloseButton={!confirmDiscard}
       onEscapeKeyDown={handleEscapeKeyDown}>
       <>
@@ -1352,7 +1352,7 @@ const AddASongModal = () => {
             <p id="discard-add-song-description" className="mb-5 mt-2 text-center text-sm text-neutral-300">
               The song details you entered will be lost.
             </p>
-            <div className="flex gap-x-3">
+            <div className="flex flex-col gap-2 min-[360px]:flex-row">
               <button
                 type="button"
                 autoFocus

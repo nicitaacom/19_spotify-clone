@@ -81,10 +81,8 @@ export function DbBackupModal() {
           })}
         </div>
 
-        {/* The selected card. A fixed min-height keeps the modal the same size on both tabs (the
-            Files card is a checkbox-row taller than Tables), and a bounded max-height makes it
-            scroll INSIDE the modal instead of pushing content past the modal border. */}
-        <div className="flex flex-col overflow-y-auto pr-1 min-h-[420px] max-h-[60dvh] md:max-h-[calc(85vh-230px)]">
+        {/* Keep the selected card scrollable on short screens. */}
+        <div className="flex flex-col overflow-y-auto pr-1 max-h-[60dvh] md:max-h-[calc(85vh-230px)]">
           {/* ═══ Tables (rows / CSV) ═══ */}
           {mode === "tables" && (
             <section className="flex flex-col gap-y-4 rounded-xl border border-white/10 bg-elevated/30 p-4">

@@ -72,7 +72,7 @@ export function ModalContainer({
           }}>
           <motion.div
             className={twMerge(
-              "relative flex max-h-[85vh] w-full max-w-[520px] flex-col rounded-lg border border-white/10 bg-surface p-6 shadow-2xl focus:outline-none",
+              "relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[520px] flex-col overflow-y-auto overscroll-contain rounded-lg border border-white/10 bg-surface p-4 shadow-2xl sm:p-6 focus:outline-none",
               classNamePanel,
             )}
             initial={{ scale: 0.96, opacity: 0 }}
@@ -84,7 +84,7 @@ export function ModalContainer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute right-3 top-3 inline-flex h-6 w-6 items-center justify-center rounded-full text-neutral-400 transition hover:text-white focus:outline-none">
+                className="absolute right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-full text-neutral-400 transition hover:text-white focus:outline-none">
                 <IoMdClose size={18} />
               </button>
             )}

@@ -4,7 +4,7 @@ import { FiChevronRight, FiPlus, FiX } from "react-icons/fi"
 import { errorText } from "@/libs/errorText"
 import { normalizeSongTags, MAX_SONG_TAGS, MAX_SONG_TAG_LENGTH, SONG_TAG_SUGGESTIONS } from "@/libs/songTags"
 
-export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true }: {
+export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false }: {
   value: string[]
   onChange: (tags: string[]) => void
   disabled?: boolean
@@ -14,6 +14,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   playlistLabel?: string
   playlistNote?: string
   showGeneralSuggestions?: boolean
+  compact?: boolean
 }) {
   const [draft, setDraft] = useState(""), [error, setError] = useState("")
   const suggestionsRef = useRef<HTMLDivElement>(null)
@@ -78,9 +79,9 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   }
 
   return (
-    <div className="min-w-0 space-y-2">
+    <div className={compact ? "min-w-0 space-y-1" : "min-w-0 space-y-2"}>
       <label htmlFor={id} className="block text-sm text-neutral-300">Tags (image that comes with music)</label>
-      <div className="flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-1.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 py-1.5 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30">
+      <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-1.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
         {value.map(tag => (
           <span key={tag} className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-neon/30 bg-neon/10 py-0.5 pl-2 pr-0.5 text-[11px] text-neon">
             <span className="min-w-0 break-words">{tag}</span>
@@ -99,7 +100,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
             if (event.key === "Enter" || event.key === ",") { event.preventDefault(); event.stopPropagation(); add() }
             else if (event.key === "Backspace" && !draft && value.length) { event.preventDefault(); remove(value[value.length - 1]) }
           }}
-          className="w-0 min-w-[7rem] flex-1 border-0 bg-transparent py-1.5 text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50" />
+          className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
         <button type="button" disabled={disabled || !draft.trim() || value.length >= MAX_SONG_TAGS}
           onClick={() => add()} aria-label="Add tag" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neon hover:bg-neon/10 disabled:opacity-40"><FiPlus size={16} /></button>
       </div>

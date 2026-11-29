@@ -1,13 +1,13 @@
 "use client"
 
-import { MouseEvent } from "react"
+import { MouseEvent, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { FiTrash2 } from "react-icons/fi"
 import { twMerge } from "tailwind-merge"
 
 import { Song } from "@/types"
-import { readHttpError } from "@/libs/errorText"
+import { errorText, readHttpError } from "@/libs/errorText"
 import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
 import useDeletedSongs from "@/hooks/useDeletedSongs"
 
@@ -18,29 +18,42 @@ interface DeleteSongButtonProps {
   size?: number
   disabled?: boolean
   onDeleted?: (songId: string) => void
+  nativeConfirmation?: boolean
 }
 
-const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted }) => {
+const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted, nativeConfirmation = false }) => {
   const router = useRouter()
   const { openModal } = useAreYouSureModals()
+  const [isDeleting, setIsDeleting] = useState(false)
+  const deleteGuard = useRef(false)
 
   const handleDelete = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
 
-    const confirmed = await openModal("areYouSureDeleteSong", { title: song.title })
-    if (!confirmed) return
+    if (deleteGuard.current) return
+    deleteGuard.current = true
+    setIsDeleting(true)
+    try {
+      if (nativeConfirmation) {
+        if (!window.confirm(`Permanently delete "${song.title}"? It will be removed from all playlists.`)) return
+      } else {
+        const confirmed = await openModal("areYouSureDeleteSong", { title: song.title })
+        if (!confirmed) return
+      }
 
-    const response = await fetch(`/api/songs/${song.id}/delete`, { method: "DELETE" })
+      const response = await fetch(`/api/songs/${song.id}/delete`, { method: "DELETE" })
+      if (!response.ok) throw new Error(await readHttpError(response, `Delete song ${song.id}`))
 
-    if (!response.ok) {
-      toast.error(await readHttpError(response, `Delete song ${song.id}`))
-      return
+      useDeletedSongs.getState().markDeleted(String(song.id))
+      onDeleted?.(song.id)
+      router.refresh()
+      toast.success(`"${song.title}" deleted.`)
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      deleteGuard.current = false
+      setIsDeleting(false)
     }
-
-    useDeletedSongs.getState().markDeleted(String(song.id))
-    toast.success(`"${song.title}" deleted.`)
-    onDeleted?.(song.id)
-    router.refresh()
   }
 
   return (
@@ -48,7 +61,7 @@ const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, ic
       type="button"
       aria-label={`Delete ${song.title}`}
       title="Delete song permanently"
-      disabled={disabled}
+      disabled={disabled || isDeleting}
       className={twMerge("cursor-pointer transition hover:text-red-400", className)}
       onClick={handleDelete}>
       <FiTrash2 className={iconClassName} size={size} />

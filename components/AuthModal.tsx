@@ -138,7 +138,7 @@ const AuthModal = () => {
 
   return (
     <Modal
-      contentClassName="h-[calc(100%-32px)] max-h-[calc(100%-32px)] w-[calc(100%-32px)] border-0 bg-transparent p-0 rounded-[28px] overflow-hidden shadow-none drop-shadow-none md:h-auto md:max-h-[92vh] md:max-w-[960px]"
+      contentClassName="h-[calc(100%-32px)] max-h-[calc(100%-32px)] w-[calc(100%-32px)] border-0 bg-transparent p-0 rounded-[28px] overflow-y-auto overscroll-contain shadow-none drop-shadow-none md:h-auto md:max-h-[92vh] md:max-w-[960px]"
       isShowCloseButton={false}
       hideHeader
       isOpen={isOpen}

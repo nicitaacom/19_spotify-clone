@@ -88,6 +88,39 @@ test('a failed deletion keeps the song in the sidebar', async () => {
   expect(useDeletedSongs.getState().ids.size).toBe(0)
 })
 
+test('search asks for native confirmation and deletes only after OK', async () => {
+  fixtures.search.mockResolvedValue({ songs: [song, other], playlists: [], songPlaylists: {} })
+  const request = vi.fn(async () => new Response('{}', { status: 200 }))
+  const confirm = vi.fn().mockReturnValue(false)
+  vi.stubGlobal('fetch', request)
+  vi.stubGlobal('confirm', confirm)
+  render(<SearchCtrlKModal />)
+  fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete Target song' }))
+  expect(confirm).toHaveBeenCalledWith('Permanently delete "Target song"? It will be removed from all playlists.')
+  expect(request).not.toHaveBeenCalled()
+  expect(screen.getByText('Target song')).toBeTruthy()
+  confirm.mockReturnValue(true)
+  await userEvent.click(screen.getByRole('button', { name: 'Delete Target song' }))
+  await waitFor(() => expect(screen.queryByText('Target song')).toBeNull())
+  expect(fixtures.confirm).not.toHaveBeenCalled()
+  expect(request).toHaveBeenCalledWith('/api/songs/17/delete', { method: 'DELETE' })
+  expect(screen.queryByText('Target song')).toBeNull()
+  expect(screen.getByText('Other song')).toBeTruthy()
+})
+
+test('search keeps the song if deletion fails after confirmation', async () => {
+  fixtures.search.mockResolvedValue({ songs: [song], playlists: [], songPlaylists: {} })
+  vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('failed', { status: 500 })))
+  render(<SearchCtrlKModal />)
+  fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete Target song' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Delete Target song' }).hasAttribute('disabled')).toBe(false))
+  expect(fixtures.confirm).not.toHaveBeenCalled()
+  expect(screen.getByText('Target song')).toBeTruthy()
+})
+
 
 test('adds a search result to the current playlist and hides the action once added', async () => {
   fixtures.currentPlaylist = { id: 'p1', title: 'Current playlist', slug: 'current' }
