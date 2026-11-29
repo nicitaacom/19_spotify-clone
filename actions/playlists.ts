@@ -294,7 +294,7 @@ export const getUserSongPlaylists = async (songIds: string[]): Promise<Record<st
 
     if (error) {
       console.log("getUserSongPlaylists error - ", error.message)
-      return {}
+      throw new Error("Could not load song playlists.")
     }
     memberships.push(...(data ?? []))
   }
@@ -308,7 +308,7 @@ export const getUserSongPlaylists = async (songIds: string[]): Promise<Record<st
 
   if (error || !playlists) {
     if (error) console.log("getUserSongPlaylists playlists error - ", error.message)
-    return {}
+    throw new Error("Could not load song playlists.")
   }
 
   const playlistsById = new Map(playlists.map(playlist => [String(playlist.id), playlist]))

@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import type { PlaylistDetail, Song } from '@/types'
 
-const fixtures = vi.hoisted(() => ({ search: vi.fn(), confirm: vi.fn(), refresh: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fixtures.refresh }) }))
+const fixtures = vi.hoisted(() => ({ search: vi.fn(), confirm: vi.fn(), refresh: vi.fn(), add: vi.fn(), currentPlaylist: null as { id: string; title: string; slug: string } | null }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: fixtures.refresh }), usePathname: () => '/'  }))
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/actions/searchSongsAndPlaylistsAction', () => ({ default: fixtures.search }))
@@ -13,6 +13,8 @@ vi.mock('@/hooks/useSearchModal', () => ({ default: () => ({ isOpen: true, onClo
 vi.mock('@/hooks/useDebounce', () => ({ default: (value: string) => value }))
 vi.mock('@/hooks/useOnPlay', () => ({ default: () => () => {} }))
 vi.mock('@/hooks/useOwnerStore', () => ({ default: () => ({ isOwner: true }) }))
+vi.mock('@/libs/addSongToPlaylist', () => ({ addSongToPlaylist: fixtures.add }))
+vi.mock('@/hooks/useCurrentPlaylist', () => ({ useCurrentPlaylist: () => fixtures.currentPlaylist }))
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'owner' } }) }))
 vi.mock('@/hooks/useIsIframeAuth', () => ({ default: () => false }))
 vi.mock('@/store/modals/useAreYouSureModals', () => ({ useAreYouSureModals: () => ({ openModal: fixtures.confirm }) }))
@@ -36,7 +38,7 @@ import PlaylistDetailContent from '@/app/(site)/playlists/components/PlaylistDet
 const song = { id: '17', title: 'Target song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '', tags: [] } as Song
 const other = { id: '18', title: 'Other song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '', tags: [] } as Song
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); useDeletedSongs.setState({ ids: new Set() }); usePlayer.getState().reset() })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); fixtures.currentPlaylist = null; useDeletedSongs.setState({ ids: new Set() }); usePlayer.getState().reset() })
 
 test('playlist trash permanently deletes the song and updates playlist, search, sidebar, and player', async () => {
   fixtures.confirm.mockResolvedValue(true)
@@ -84,4 +86,18 @@ test('a failed deletion keeps the song in the sidebar', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Delete Target song' }))
   expect(within(screen.getByRole('complementary')).getByText('Target song')).toBeTruthy()
   expect(useDeletedSongs.getState().ids.size).toBe(0)
+})
+
+
+test('adds a search result to the current playlist and hides the action once added', async () => {
+  fixtures.currentPlaylist = { id: 'p1', title: 'Current playlist', slug: 'current' }
+  fixtures.search.mockResolvedValue({ songs: [song], playlists: [], songPlaylists: {} })
+  fixtures.add.mockResolvedValue(undefined)
+  render(<SearchCtrlKModal />)
+  fireEvent.change(screen.getByPlaceholderText('Search songs, tags and playlists...'), { target: { value: 'target' } })
+  const button = await screen.findByRole('button', { name: 'Add Target song to Current playlist' })
+  await userEvent.click(button)
+  expect(fixtures.add).toHaveBeenCalledWith('p1', '17')
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Add Target song to Current playlist' })).toBeNull())
+  expect(fixtures.refresh).toHaveBeenCalled()
 })

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { twMerge } from "tailwind-merge"
@@ -16,6 +16,7 @@ import usePlayer from "@/hooks/usePlayer"
 import { getProductionAuthUrl, handleAuthAction, shouldUseExternalAuth } from "@/app/utils/handleAuthAction"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
 import useSearchModal from "@/hooks/useSearchModal"
+import { useHotkey } from "@/hooks/useHotkey"
 import { errorText } from "@/libs/errorText"
 import supabaseClient from "@/libs/supabaseClient"
 
@@ -26,20 +27,8 @@ interface HeaderProps {
 
 const emptySubscribe = () => () => {}
 
-function useSearchShortcut(searchModal: { onOpen: () => void }) {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const key = event.key.toLowerCase()
-      if ((event.metaKey || event.ctrlKey) && key === "k") {
-        event.preventDefault()
-        searchModal.onOpen()
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [searchModal])
-}
+const CTRL_MODIFIER: Array<"ctrl"> = ["ctrl"]
+const META_MODIFIER: Array<"meta"> = ["meta"]
 
 const Header: React.FC<HeaderProps> = ({ children, className }) => {
   const player = usePlayer()
@@ -53,7 +42,8 @@ const Header: React.FC<HeaderProps> = ({ children, className }) => {
   const shouldOpenExternalAuth = useSyncExternalStore(emptySubscribe, () => shouldUseExternalAuth({ isIframe }), () => false)
   const searchModal = useSearchModal()
 
-  useSearchShortcut(searchModal)
+  useHotkey({ hotkey: "k", modifiers: CTRL_MODIFIER, ignoreRepeat: true, onKeyPressFn: searchModal.onOpen })
+  useHotkey({ hotkey: "k", modifiers: META_MODIFIER, ignoreRepeat: true, onKeyPressFn: searchModal.onOpen })
 
   const handleLogout = async () => {
     const { error } = await supabaseClient.auth.signOut()

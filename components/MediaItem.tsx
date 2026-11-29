@@ -129,7 +129,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
         <button
           type="button"
           aria-label={`Edit ${data.title}`}
-          className="ml-auto shrink-0 text-neutral-400 transition hover:text-white"
+          className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-neutral-400 transition hover:bg-white/10 hover:text-white"
           onClick={event => {
             event.stopPropagation()
             onEdit()

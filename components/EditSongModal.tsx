@@ -17,7 +17,8 @@ import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import { errorText, httpErrorMessage, readJsonBody } from "@/libs/errorText"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
 import { normalizeSongTags, songTagsWithDraft } from "@/libs/songTags"
-import supabaseClient from "@/libs/supabaseClient"
+import { useCurrentPlaylist } from "@/hooks/useCurrentPlaylist"
+import { getSimilarSongPlaylists } from "@/actions/songPlaylists"
 import type { Song } from "@/types"
 
 import Modal from "./Modal"
@@ -27,22 +28,6 @@ import { SongTagsInput } from "./SongTagsInput"
 
 const SAVE_SONG_HOTKEY_MODIFIERS: Array<"ctrl"> = ["ctrl"]
 
-function useCurrentPlaylist(isOpen: boolean, isOwner: boolean, userId: string | undefined, routeSlug: string | undefined) {
-  const [result, setResult] = useState<{ key: string; playlist: { id: string; slug: string; title: string } | null } | null>(null)
-  const key = `${userId ?? ""}:${routeSlug ?? ""}`
-  useEffect(() => {
-    let ignore = false
-    if (!isOpen || !isOwner || !userId || !routeSlug) return
-    void supabaseClient.from("19_playlists").select("id, slug, title")
-      .eq("user_id", userId).eq("slug", decodeURIComponent(routeSlug)).maybeSingle()
-      .then(({ data, error }) => {
-        if (!ignore) setResult({ key, playlist: !error && data ? { ...data, id: String(data.id) } : null })
-      })
-    return () => { ignore = true }
-  }, [isOpen, isOwner, userId, routeSlug, key])
-  return isOpen && isOwner && result?.key === key ? result.playlist : null
-}
-
 function useSongDetails(
   isOpen: boolean,
   isOwner: boolean,
@@ -50,17 +35,21 @@ function useSongDetails(
   song: Song | null,
   playlistNonce: number,
   setSongPlaylistRows: React.Dispatch<React.SetStateAction<{ songId: string; items: { id: string; slug: string; title: string }[] } | null>>,
+  setPlaylistError: React.Dispatch<React.SetStateAction<string>>,
   setTagDraft: React.Dispatch<React.SetStateAction<{ songId: string; tags: string[] } | null>>,
 ) {
   useEffect(() => {
     if (!isOpen || !song || !isOwner) return
     let ignore = false
     const songId = song.id
+    setPlaylistError("")
     void getSongPlaylists(songId).then(items => {
       if (!ignore) setSongPlaylistRows({ songId, items })
+    }).catch(error => {
+      if (!ignore) { setSongPlaylistRows(null); setPlaylistError(errorText(error)) }
     })
     return () => { ignore = true }
-  }, [isOpen, isOwner, song, playlistNonce, setSongPlaylistRows])
+  }, [isOpen, isOwner, song, playlistNonce, setSongPlaylistRows, setPlaylistError])
 
   useEffect(() => {
     if (!isOpen || !song || !canEditTags) return
@@ -79,6 +68,20 @@ function useSongDetails(
   }, [isOpen, canEditTags, song, setTagDraft])
 }
 
+function useSimilarSongPlaylists(
+  isOpen: boolean, isOwner: boolean, song: Song | null, playlistNonce: number,
+  setSimilarSongs: React.Dispatch<React.SetStateAction<{ songId: string; items: Awaited<ReturnType<typeof getSimilarSongPlaylists>> } | null>>,
+) {
+  useEffect(() => {
+    if (!isOpen || !isOwner || !song) return
+    let ignore = false
+    void getSimilarSongPlaylists(String(song.id)).then(items => {
+      if (!ignore) setSimilarSongs({ songId: String(song.id), items })
+    }).catch(() => { if (!ignore) setSimilarSongs(null) })
+    return () => { ignore = true }
+  }, [isOpen, isOwner, song, playlistNonce, setSimilarSongs])
+}
+
 const EditSongModal = () => {
   const { isOpen, song, playlistId, onUpdate, onClose } = useEditSongModal()
 
@@ -92,10 +95,12 @@ const EditSongModal = () => {
   const formRef = useRef<HTMLFormElement>(null)
   const submitGuard = useRef(false)
   const [playlistNonce, setPlaylistNonce] = useState(0)
+  const [playlistError, setPlaylistError] = useState("")
   const [songPlaylistRows, setSongPlaylistRows] = useState<{ songId: string; items: { id: string; slug: string; title: string }[] } | null>(null)
+  const [similarSongs, setSimilarSongs] = useState<{ songId: string; items: Awaited<ReturnType<typeof getSimilarSongPlaylists>> } | null>(null)
   const [tagDraft, setTagDraft] = useState<{ songId: string; tags: string[] } | null>(null)
   const { isOwner } = useOwnerStore()
-  const currentPlaylist = useCurrentPlaylist(isOpen, isOwner, userId, routeSlug)
+  const currentPlaylist = useCurrentPlaylist(isOpen && isOwner, userId, routeSlug)
   const addToPlaylistModal = useAddToPlaylistModal()
   const canEditTags = isOwner
   const addToPlaylistOpen = addToPlaylistModal.isOpen
@@ -104,6 +109,7 @@ const EditSongModal = () => {
     setSeenAddToPlaylistOpen(addToPlaylistOpen)
     if (!addToPlaylistOpen) setPlaylistNonce(value => value + 1)
   }
+  const currentSongId = song ? String(song.id) : null
   const tags = tagDraft && tagDraft.songId === song?.id ? tagDraft.tags : song?.tags ?? []
   const knownPlaylists = songPlaylistRows && songPlaylistRows.songId === song?.id ? songPlaylistRows.items : []
   const playlistsReady = Boolean(song && songPlaylistRows?.songId === song.id)
@@ -144,7 +150,17 @@ const EditSongModal = () => {
     if (song) reset({ title: song.title, author: song.author, image: null, isPaid: Boolean(song.is_paid) })
   }, [song, reset])
 
-  useSongDetails(isOpen, isOwner, canEditTags, song, playlistNonce, setSongPlaylistRows, setTagDraft)
+  useSongDetails(isOpen, isOwner, canEditTags, song, playlistNonce, setSongPlaylistRows, setPlaylistError, setTagDraft)
+
+  useSimilarSongPlaylists(isOpen, isOwner, song, playlistNonce, setSimilarSongs)
+
+  const resetEditState = () => {
+    reset()
+    setTagDraft(null)
+    setSongPlaylistRows(null)
+    setSimilarSongs(null)
+    setPlaylistError("")
+  }
 
   const onChange = (open: boolean) => {
     if (!open) onClose()
@@ -216,10 +232,7 @@ const EditSongModal = () => {
       isOpen={isOpen}
       onChange={onChange}
       onExitComplete={() => {
-        if (isOpen) return
-        reset()
-        setTagDraft(null)
-        setSongPlaylistRows(null)
+        if (!isOpen) resetEditState()
       }}>
       <form
         ref={formRef}
@@ -244,7 +257,8 @@ const EditSongModal = () => {
         {isOwner && song && (
           <div className="space-y-2 text-sm text-neutral-300">
             <p>
-              In playlists:{" "}
+              In playlists (song #{song.id}):{" "}
+              {!playlistsReady ? (playlistError ? "Unavailable" : "Loading...") : knownPlaylists.length === 0 ? "None" : null}
               {knownPlaylists.map((playlist, index) => (
                 <span key={playlist.id}>
                   {index > 0 && ", "}
@@ -252,6 +266,20 @@ const EditSongModal = () => {
                 </span>
               ))}
             </p>
+            {playlistError && <p role="alert" className="text-xs text-red-300">{playlistError}</p>}
+            {similarSongs?.songId === currentSongId && similarSongs.items.length > 0 && (
+              <div>
+                <p>Other songs with the same title and artist:</p>
+                {similarSongs.items.map(item => (
+                  <p key={item.id}>
+                    Song #{item.id}: {item.playlists.length === 0 ? "No visible playlists" : item.playlists.map((playlist, index) => (
+                      <span key={playlist.id}>{index > 0 && ", "}<Link href={`/playlists/${encodeURIComponent(playlist.slug)}`} prefetch={false} className="text-neon hover:underline">{playlist.title}</Link></span>
+                    ))}
+                  </p>
+                ))}
+                <p className="text-xs text-neutral-400">These are separate song records; matching titles do not confirm matching audio.</p>
+              </div>
+            )}
             {currentPlaylist && playlistsReady && !knownPlaylists.some(playlist => playlist.id === currentPlaylist.id) && (
               <button type="button" disabled={addingCurrentPlaylist} className="block text-neon hover:underline disabled:opacity-50" onClick={addToCurrentPlaylist}>
                 {addingCurrentPlaylist ? "Adding..." : `+ Add to this playlist (${currentPlaylist.title})`}

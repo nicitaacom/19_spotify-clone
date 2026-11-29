@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import toast from "react-hot-toast"
+import { TbPlaylistAdd } from "react-icons/tb"
 import { FiSearch } from "react-icons/fi"
 
 import useSearchModal from "@/hooks/useSearchModal"
@@ -10,6 +13,9 @@ import useOnPlay from "@/hooks/useOnPlay"
 import useOwnerStore from "@/hooks/useOwnerStore"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useDeletedSongs from "@/hooks/useDeletedSongs"
+import { useCurrentPlaylist } from "@/hooks/useCurrentPlaylist"
+import { useUser } from "@/hooks/useUser"
+import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import searchSongsAndPlaylistsAction from "@/actions/searchSongsAndPlaylistsAction"
 import { errorText } from "@/libs/errorText"
 import { matchedSongTags } from "@/libs/songTags"
@@ -72,7 +78,7 @@ function useSearchResults(isOpen: boolean, debouncedSearchValue: string) {
       isCancelled = true
     }
   }, [isOpen, debouncedSearchValue])
-  return { songs, setSongs, playlists, songPlaylists, errorMessage }
+  return { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage }
 }
 
 const SearchCtrlKModal = () => {
@@ -80,12 +86,36 @@ const SearchCtrlKModal = () => {
 
   const [searchValue, setSearchValue] = useState("")
   const debouncedSearchValue = useDebounce(searchValue, 500)
-  const { songs, setSongs, playlists, songPlaylists, errorMessage } = useSearchResults(isOpen, debouncedSearchValue)
+  const { songs, setSongs, playlists, songPlaylists, setSongPlaylists, errorMessage } = useSearchResults(isOpen, debouncedSearchValue)
   const deletedIds = useDeletedSongs(state => state.ids)
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
   const onPlay = useOnPlay(visibleSongs)
   const { isOwner } = useOwnerStore()
   const editSongModal = useEditSongModal()
+  const pathname = usePathname()
+  const router = useRouter()
+  const { user } = useUser()
+  const routeSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
+  const currentPlaylist = useCurrentPlaylist(isOpen && isOwner, user?.id, routeSlug)
+  const [addingSongId, setAddingSongId] = useState<string | null>(null)
+
+  const addToCurrentPlaylist = async (song: Song) => {
+    if (!currentPlaylist || addingSongId) return
+    setAddingSongId(String(song.id))
+    try {
+      await addSongToPlaylist(currentPlaylist.id, String(song.id))
+      setSongPlaylists(previous => ({ ...previous, [String(song.id)]: [...(previous[String(song.id)] ?? []), currentPlaylist] }))
+      toast.success("Added to playlist!")
+      router.refresh()
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") {
+        setSongPlaylists(previous => ({ ...previous, [String(song.id)]: [...(previous[String(song.id)] ?? []), currentPlaylist] }))
+        toast.error("This song is already in this playlist. Choose another song.")
+      } else toast.error(errorText(error))
+    } finally {
+      setAddingSongId(null)
+    }
+  }
 
   const onChange = (open: boolean) => {
     if (!open) onClose()
@@ -141,8 +171,16 @@ const SearchCtrlKModal = () => {
                         onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setSongs(prev => prev.map(item => item.id === updated.id ? updated : item))) : undefined}
                       />
                     </div>
+                    {currentPlaylist && !songPlaylists[String(song.id)]?.some(playlist => playlist.id === currentPlaylist.id) && (
+                      <button type="button" aria-label={`Add ${song.title} to ${currentPlaylist.title}`}
+                        title={`Add to ${currentPlaylist.title}`} disabled={addingSongId !== null}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-neutral-400 transition hover:bg-white/10 hover:text-neon disabled:opacity-50"
+                        onClick={() => addToCurrentPlaylist(song)}>
+                        <TbPlaylistAdd size={19} />
+                      </button>
+                    )}
                     {isOwner && (
-                      <DeleteSongButton className="shrink-0 p-2" song={song} onDeleted={() => setSongs(prev => prev.filter(item => item.id !== song.id))} />
+                      <DeleteSongButton className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-white/10" song={song} onDeleted={() => setSongs(prev => prev.filter(item => item.id !== song.id))} />
                     )}
                   </div>
                 ))}
