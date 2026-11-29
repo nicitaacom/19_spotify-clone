@@ -13,10 +13,14 @@ export function otherScript(tag, translation) {
 export function translationsFromModel(body, tags) {
   const pairs = body && typeof body === "object" && Array.isArray(body.pairs) ? body.pairs : []
   const known = new Set(tags)
+  const translated = new Set()
   const added = []
   for (const pair of pairs) {
     if (!pair || typeof pair.tag !== "string" || typeof pair.translation !== "string") continue
-    if (!known.has(pair.tag) || !otherScript(pair.tag, pair.translation)) continue
+    const candidate = pair.translation.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ")
+    if (!known.has(pair.tag) || translated.has(pair.tag) || !otherScript(pair.tag, candidate)) continue
+    if (candidate.length > 32 || !/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(candidate)) continue
+    translated.add(pair.tag)
     added.push(pair.translation)
   }
   return added
@@ -25,9 +29,10 @@ export function translationsFromModel(body, tags) {
 export function mergeBilingualTags(tags, added, acceptTag, maximum = 32) {
   const next = [...tags]
   for (const item of added) {
-    if (next.length >= maximum) break
     const tag = acceptTag(item)
-    if (typeof tag === "string" && tag && !next.includes(tag)) next.push(tag)
+    if (typeof tag !== "string" || !tag || next.includes(tag)) continue
+    if (next.length >= maximum) break
+    next.push(tag)
   }
   return next
 }

@@ -7,9 +7,9 @@ import { songTagsWithDraft } from '@/libs/songTags'
 
 afterEach(cleanup)
 
-function Editor({ initial = [] }: { initial?: string[] }) {
+function Editor({ initial = [], maxTags }: { initial?: string[]; maxTags?: number }) {
   const [tags, setTags] = useState(initial)
-  return <><SongTagsInput value={tags} onChange={setTags} showGeneralSuggestions={false} /><output>{JSON.stringify(tags)}</output></>
+  return <><SongTagsInput value={tags} onChange={setTags} showGeneralSuggestions={false} maxTags={maxTags} /><output>{JSON.stringify(tags)}</output></>
 }
 
 test('pastes blank-line-separated tags in order', () => {
@@ -76,4 +76,16 @@ test('allows 64 pasted tags and rejects a 65th tag', () => {
   fireEvent.paste(input, { clipboardData: { getData: () => tags.join('\n') } })
   expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(tags)
   expect(input.disabled).toBe(true)
+})
+
+test('editing allows a saved list containing entered tags and translations', async () => {
+  const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
+  const user = userEvent.setup()
+  render(<Editor initial={tags} maxTags={64} />)
+  expect(screen.getByText(/64\/64 tags including translations/)).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Remove tag tag0' }))
+  const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
+  await user.click(input)
+  await user.paste('replacement')
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual([...tags.slice(1), 'replacement'])
 })

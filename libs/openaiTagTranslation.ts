@@ -1,9 +1,10 @@
 import { mergeBilingualTags } from "./bilingualSongTags"
 import { requestTagTranslations } from "./requestTagTranslations.mjs"
-import { normalizeSongTags } from "./songTags"
+import { MAX_SONG_TAGS, normalizeSongTags } from "./songTags"
 
 export async function bilingualSongTags(tags: string[]): Promise<string[]> {
   const current = normalizeSongTags(tags)
-  if (current.length === 0) return []
-  return mergeBilingualTags(current, await requestTagTranslations(current) as string[])
+  const available = MAX_SONG_TAGS - current.length
+  if (current.length === 0 || available <= 0) return current
+  return mergeBilingualTags(current, await requestTagTranslations(current, available) as string[])
 }

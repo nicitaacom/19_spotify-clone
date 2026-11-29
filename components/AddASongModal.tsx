@@ -40,7 +40,7 @@ import Button from "./Button"
 import DuplicateSongModal from "./DuplicateSongModal"
 import TurnstileChallenge from "./turnstile/TurnstileChallenge"
 import { SongTagsInput } from "./SongTagsInput"
-import { filterDismissedPlaylistTags, removedPlaylistTags, songTagsWithDraft } from "@/libs/songTags"
+import { filterDismissedPlaylistTags, MAX_ENTERED_SONG_TAGS, removedPlaylistTags, songTagsWithDraft } from "@/libs/songTags"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
 import { usePlaylistRecentTags } from "@/hooks/usePlaylistRecentTags"
 import { useDocumentDrag } from "@/app/(site)/slow-and-reverb/hooks/useDocumentDrag"
@@ -837,7 +837,7 @@ const AddASongModal = () => {
     try {
       const form = formRef.current
       const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
-      const typedTags = songTagsWithDraft(visibleTags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? visibleTags.length))
+      const typedTags = songTagsWithDraft(visibleTags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? visibleTags.length), MAX_ENTERED_SONG_TAGS)
       setIsLoading(true)
       setUploadError("")
       setUploadProgress(0)
@@ -940,8 +940,6 @@ const AddASongModal = () => {
       setUploadProgress(0)
 
       const submittedTags = await fetchBilingualSongTags(typedTags)
-      setTags(submittedTags)
-      setTagsCustomized(true)
 
       const formData = new FormData()
       const uploadId = crypto.randomUUID()
@@ -1063,7 +1061,7 @@ const AddASongModal = () => {
       titleAside={(
         <div className="flex w-full min-w-0 items-center">
           {uploadError && (
-            <p role="alert" title={uploadError} className="line-clamp-2 w-full min-w-0 overflow-hidden break-words rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs leading-4 text-red-200">
+            <p role="alert" title={uploadError} className="max-h-32 w-full min-w-0 overflow-y-auto break-words rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs leading-4 text-red-200">
               {uploadError}
             </p>
           )}

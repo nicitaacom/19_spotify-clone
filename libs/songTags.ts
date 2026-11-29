@@ -1,12 +1,19 @@
 import { canonicalTag, normalizeTagList, tagGroups, inferPlaylistGenreTags } from "../config/music-tags.mjs"
 export { inferPlaylistGenreTags }
 export const MAX_SONG_TAGS = 64
+export const MAX_ENTERED_SONG_TAGS = MAX_SONG_TAGS
 export const MAX_MUSIC_QUERY_TAGS = 32
 export const MAX_SONG_TAG_LENGTH = 32
 export const SONG_TAG_SUGGESTIONS = Array.from(new Set(["sad", "happy", "energy", "slow", "fast", ...Object.values(tagGroups).flat()]))
 
 export function normalizeSongTags(value: unknown): string[] {
   return normalizeTagList(value, MAX_SONG_TAGS)
+}
+export function songTagDatabaseError(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null
+  const issue = error as { code?: unknown; message?: unknown }
+  if (issue.code !== "23514" || typeof issue.message !== "string" || !issue.message.includes("19_songs_tags_valid")) return null
+  return "The database rejected the song tags, so the song was not saved. Your tags remain in the form. The server database may still have an older tag limit."
 }
 export function parseSongTags(value: unknown): string[] {
   if (value === null || value === undefined) return []
@@ -16,9 +23,11 @@ export function parseSongTags(value: unknown): string[] {
   }
   return normalizeSongTags(value)
 }
-export function songTagsWithDraft(tags: string[], draft: string, index = tags.length): string[] {
+export function songTagsWithDraft(tags: string[], draft: string, index = tags.length, maximum = MAX_SONG_TAGS): string[] {
   const position = Number.isInteger(index) ? Math.max(0, Math.min(index, tags.length)) : tags.length
-  return normalizeSongTags([...tags.slice(0, position), ...draft.split(/[,\r\n]+/).filter(tag => tag.trim()), ...tags.slice(position)])
+  const result = normalizeSongTags([...tags.slice(0, position), ...draft.split(/[,\r\n]+/).filter(tag => tag.trim()), ...tags.slice(position)])
+  if (result.length > maximum) throw new Error(`Use up to ${maximum} tags.`)
+  return result
 }
 
 const PLAYLIST_SUGGESTION_LIMIT = 8

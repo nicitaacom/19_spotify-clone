@@ -2,9 +2,9 @@
 import { Fragment, useRef, useState } from "react"
 import { FiChevronRight, FiPlus, FiX } from "react-icons/fi"
 import { errorText } from "@/libs/errorText"
-import { normalizeSongTags, songTagsWithDraft, MAX_SONG_TAGS, MAX_SONG_TAG_LENGTH, SONG_TAG_SUGGESTIONS } from "@/libs/songTags"
+import { normalizeSongTags, songTagsWithDraft, MAX_ENTERED_SONG_TAGS, MAX_SONG_TAG_LENGTH, SONG_TAG_SUGGESTIONS } from "@/libs/songTags"
 
-export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false }: {
+export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS }: {
   value: string[]
   onChange: (tags: string[]) => void
   disabled?: boolean
@@ -15,6 +15,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   playlistNote?: string
   showGeneralSuggestions?: boolean
   compact?: boolean
+  maxTags?: number
 }) {
   const [draft, setDraft] = useState(""), [error, setError] = useState("")
   const [insertAfter, setInsertAfter] = useState<string | null>(null)
@@ -40,7 +41,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   const add = (candidate = draft) => {
     if (!candidate.trim() || disabled) return
     try {
-      const next = songTagsWithDraft(value, candidate, insertIndex)
+      const next = songTagsWithDraft(value, candidate, insertIndex, maxTags)
       const prefix = normalizeSongTags([...value.slice(0, insertIndex), ...candidate.split(/[,\r\n]+/)])
       onChange(next)
       setInsertAfter(prefix.at(-1) ?? null)
@@ -57,7 +58,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     const input = event.currentTarget
     const combined = draft.slice(0, input.selectionStart ?? draft.length) + pasted + draft.slice(input.selectionEnd ?? draft.length)
     try {
-      const next = songTagsWithDraft(value, combined, insertIndex)
+      const next = songTagsWithDraft(value, combined, insertIndex, maxTags)
       const prefix = normalizeSongTags([...value.slice(0, insertIndex), ...combined.split(/[,\r\n]+/)])
       onChange(next)
       setInsertAfter(prefix.at(-1) ?? null)
@@ -110,8 +111,8 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
         <button type="button" disabled={disabled} aria-label={`Remove tag ${tag}`} onClick={() => remove(tag)}
           className="grid h-5 w-5 shrink-0 place-items-center rounded-full hover:bg-neon/20 disabled:opacity-50"><FiX size={12} /></button>
       </span>
-      {index + 1 !== insertIndex && (
-        <button type="button" disabled={disabled || value.length >= MAX_SONG_TAGS} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
+      {index + 1 !== insertIndex && !disabled && value.length < maxTags && (
+        <button type="button" disabled={disabled || value.length >= maxTags} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
           onClick={() => { setInsertAfter(tag); inputRef.current?.focus() }}
           className="grid h-6 w-4 shrink-0 place-items-center rounded-full text-neon opacity-0 hover:bg-neon/20 hover:opacity-100 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"><FiPlus size={14} /></button>
       )}
@@ -123,9 +124,9 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       <label htmlFor={id} className="block text-sm text-neutral-300">Tags (image that comes with music)</label>
       <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-0.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
         {value.slice(0, insertIndex).map(renderTag)}
-        <input ref={inputRef} id={id} name="songTagDraft" data-song-tags-input data-insert-index={insertIndex} value={draft} disabled={disabled || value.length >= MAX_SONG_TAGS}
+        <input ref={inputRef} id={id} name="songTagDraft" data-song-tags-input data-insert-index={insertIndex} value={draft} disabled={disabled || value.length >= maxTags}
           size={1}
-          placeholder="Add a tag (Enter or comma)" title="Add a tag (Enter or comma)" maxLength={MAX_SONG_TAG_LENGTH * MAX_SONG_TAGS}
+          placeholder="Add a tag (Enter or comma)" title="Add a tag (Enter or comma)" maxLength={MAX_SONG_TAG_LENGTH * maxTags}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`} aria-invalid={Boolean(error)}
           onChange={event => { setDraft(event.target.value); setError("") }}
           onPaste={handlePaste}
@@ -136,13 +137,13 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
             else if (event.key === "Backspace" && !draft && insertIndex > 0) { event.preventDefault(); const previous = value[insertIndex - 2] ?? null; remove(value[insertIndex - 1]); setInsertAfter(previous) }
           }}
           className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
-        <button type="button" disabled={disabled || !draft.trim() || value.length >= MAX_SONG_TAGS}
+        <button type="button" disabled={disabled || !draft.trim() || value.length >= maxTags}
           onClick={() => add()} aria-label="Add tag" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neon hover:bg-neon/10 disabled:opacity-40"><FiPlus size={16} /></button>
         {value.slice(insertIndex).map((tag, index) => renderTag(tag, insertIndex + index))}
       </div>
       <div id={`${id}-help`} className="flex min-w-0 items-center justify-between gap-2">
         <p className="min-w-0 truncate text-xs text-neutral-400">
-          {value.length}/{MAX_SONG_TAGS} · Use + between tags to insert; paste lines to add multiple tags{(playlistNote || playlistLabel) ? ` · ${playlistNote || playlistLabel}` : ""}
+          {value.length}/{maxTags} tags including translations · Use + between tags to insert; paste lines to add multiple tags{(playlistNote || playlistLabel) ? ` · ${playlistNote || playlistLabel}` : ""}
         </p>
       </div>
       {error && <p id={`${id}-error`} role="alert" className="text-xs text-red-300">{error}</p>}
@@ -157,11 +158,11 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
             onClickCapture={handleSuggestionsClickCapture}
             className="flex min-h-8 min-w-0 cursor-grab touch-pan-y select-none items-center gap-1.5 overflow-x-auto whitespace-nowrap pr-8 active:cursor-grabbing [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {playlistSuggestions.map(tag => (
-              <button key={`playlist-${tag}`} type="button" disabled={disabled || value.length >= MAX_SONG_TAGS} onClick={() => add(tag)}
+              <button key={`playlist-${tag}`} type="button" disabled={disabled || value.length >= maxTags} onClick={() => add(tag)}
                 className="shrink-0 rounded-full border border-neon/40 bg-neon/10 px-2 py-0.5 text-[11px] text-neon hover:bg-neon/20 disabled:opacity-40">+ {tag}</button>
             ))}
             {suggestions.map(tag => (
-              <button key={tag} type="button" disabled={disabled || value.length >= MAX_SONG_TAGS} onClick={() => add(tag)}
+              <button key={tag} type="button" disabled={disabled || value.length >= maxTags} onClick={() => add(tag)}
                 className="shrink-0 rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-neutral-400 hover:border-neon/40 hover:text-neon disabled:opacity-40">+ {tag}</button>
             ))}
           </div>

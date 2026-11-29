@@ -5,7 +5,7 @@ import { getSafeStoragePath } from "@/libs/helpers"
 import { isOwnerId } from "@/libs/getOwnerIds"
 import { createRouteHandlerClient } from "@/libs/supabaseServer"
 import { getSongAccess } from "@/libs/playlistAccess"
-import { parseSongTags } from "@/libs/songTags"
+import { parseSongTags, songTagDatabaseError } from "@/libs/songTags"
 import { imageFileError } from "@/libs/imageFiles"
 import { isStorageObjectPath } from "@/libs/storageObjectPath"
 
@@ -170,6 +170,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       ...(!restrictionError ? { login_restricted: Boolean(restrictedRows?.length) } : {}),
     })
   } catch (error) {
-    return commerceError(error)
+    const tagError = songTagDatabaseError(error)
+    return tagError ? NextResponse.json({ error: tagError }, { status: 400 }) : commerceError(error)
   }
 }

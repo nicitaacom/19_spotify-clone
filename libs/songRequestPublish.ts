@@ -4,6 +4,7 @@ import type { Database } from "@/app/interfaces/types_db"
 import { commerceAdmin } from "@/libs/commerceAdmin"
 import { songRequestError, songRequestJson } from "@/libs/songRequestHttp"
 import { cleanupSongRequestMedia } from "@/libs/songRequestMedia"
+import { songTagDatabaseError } from "@/libs/songTags"
 
 type PublicationArgs = Database["public"]["Functions"]["publish_requested_song"]["Args"]
 
@@ -28,6 +29,8 @@ export async function publishSongRequestUpload(args: PublicationArgs, previousCo
 
   if (result.error) {
     if (hasDatabaseOutcome(result.error.code)) await removeCatalogFiles(args.p_song_path, args.p_image_path)
+    const tagError = songTagDatabaseError(result.error)
+    if (tagError) return songRequestJson({ error: tagError }, 400)
     return songRequestError(result.error)
   }
 

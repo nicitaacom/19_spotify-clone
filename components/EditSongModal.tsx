@@ -14,7 +14,7 @@ import { useHotkey } from "@/hooks/useHotkey"
 import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
-import { songTagsWithDraft } from "@/libs/songTags"
+import { MAX_SONG_TAGS, songTagsWithDraft } from "@/libs/songTags"
 import { getSupabasePublicUrl } from "@/libs/helpers"
 import type { Song } from "@/types"
 
@@ -159,8 +159,9 @@ const EditSongModal = () => {
       const form = event?.target instanceof HTMLFormElement ? event.target : null
       if (canEditTags) {
         const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
-        submittedTags = await fetchBilingualSongTags(songTagsWithDraft(tags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? tags.length)))
-        setTagDraft({ songId: song.id, tags: submittedTags })
+        const editedTags = songTagsWithDraft(tags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? tags.length))
+        const unchanged = editedTags.length === song.tags?.length && editedTags.every((tag, index) => tag === song.tags?.[index])
+        submittedTags = unchanged ? editedTags : await fetchBilingualSongTags(editedTags)
       }
       const formData = new FormData()
       formData.append("title", title)
@@ -237,7 +238,7 @@ const EditSongModal = () => {
                 <span>Artist</span>
                 <Input id="author" className="py-2" disabled={isLoading} {...register("author", { required: true })} placeholder="Song author" />
               </label>
-              {canEditTags && <SongTagsInput key={song?.id} id="edit-song-tags" value={tags} onChange={handleTagsChange} disabled={isLoading} compact />}
+              {canEditTags && <SongTagsInput key={song?.id} id="edit-song-tags" value={tags} onChange={handleTagsChange} disabled={isLoading} maxTags={MAX_SONG_TAGS} compact />}
               {isOwner && song && !canEditTags && <p className="text-xs text-neutral-400">Tags are unavailable. Refresh the page to load them.</p>}
               <label className="block min-w-0 space-y-1 text-sm text-neutral-300">
                 <span>Replace cover image (optional)</span>

@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import type { Song } from '@/types'
 
-const mocks = vi.hoisted(() => ({ pathname: '/', currentPlaylist: null as { id: string; slug: string; title: string } | null, add: vi.fn(), similar: [] as { id: string; playlists: { id: string; title: string; slug: string }[] }[], memberships: [{ id: 'p1', title: 'Playlist', slug: 'playlist', canRemove: true }] }))
+const mocks = vi.hoisted(() => ({ pathname: '/', currentPlaylist: null as { id: string; slug: string; title: string } | null, add: vi.fn(), translate: vi.fn(async (tags: string[]) => tags), similar: [] as { id: string; playlists: { id: string; title: string; slug: string }[] }[], memberships: [{ id: 'p1', title: 'Playlist', slug: 'playlist', canRemove: true }] }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {} }), usePathname: () => mocks.pathname }))
 vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }))
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }))
@@ -13,7 +13,7 @@ vi.mock('@/actions/songPlaylists', () => ({ getSongPlaylists: async () => mocks.
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'user1' } }) }))
 vi.mock('@/libs/addSongToPlaylist', () => ({ addSongToPlaylist: mocks.add }))
 vi.mock('@/libs/supabaseClient', () => ({ default: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.currentPlaylist, error: null }) }) }) }) }) } }))
-vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[]) => tags }))
+vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: mocks.translate }))
 vi.mock('@/components/Modal', () => ({ default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? <div>{children}</div> : null }))
 
 import EditSongModal from '@/components/EditSongModal'
@@ -25,7 +25,21 @@ function openSong(song: Song, onUpdate: (updated: Song) => void, playlistId?: st
     mocks.currentPlaylist ? { ...mocks.currentPlaylist, canRemove: true } : null)
 }
 
-afterEach(() => { cleanup(); useEditSongModal.getState().onClose(); useAddToPlaylistModal.getState().onClose(); vi.unstubAllGlobals(); vi.restoreAllMocks(); mocks.pathname = '/'; mocks.currentPlaylist = null; mocks.similar = []; mocks.memberships = [{ id: 'p1', title: 'Playlist', slug: 'playlist', canRemove: true }]; mocks.add.mockReset() })
+afterEach(() => { cleanup(); useEditSongModal.getState().onClose(); useAddToPlaylistModal.getState().onClose(); vi.unstubAllGlobals(); vi.restoreAllMocks(); mocks.pathname = '/'; mocks.currentPlaylist = null; mocks.similar = []; mocks.memberships = [{ id: 'p1', title: 'Playlist', slug: 'playlist', canRemove: true }]; mocks.add.mockReset(); mocks.translate.mockClear() })
+
+test('saving an unchanged full list does not translate the tags again', async () => {
+  const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
+  const patch = vi.fn(async (_url: string, _options?: RequestInit) => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', patch)
+  const update = vi.fn()
+  openSong({ id: '1', title: 'Song', author: 'Artist', tags, image_path: '', user_id: 'user1', song_path: '' }, update)
+  render(<EditSongModal />)
+  await userEvent.click(screen.getByRole('button', { name: /Save/ }))
+  await waitFor(() => expect(update).toHaveBeenCalledOnce())
+  expect(mocks.translate).not.toHaveBeenCalled()
+  const form = patch.mock.calls[0][1]!.body as FormData
+  expect(JSON.parse(String(form.get('tags')))).toEqual(tags)
+})
 
 test('opens with known playlist access and tags without fetching', async () => {
   const request = vi.fn()

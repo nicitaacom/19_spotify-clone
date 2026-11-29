@@ -12,6 +12,7 @@ test("model pairs keep a translation only when the alphabet changes", () => {
   assert.deepEqual(translationsFromModel({
     pairs: [
       { tag: "visualization", translation: "визуализация" },
+      { tag: "visualization", translation: "представление" },
       { tag: "hard", translation: "hardcore" },
       { tag: "жоско", translation: "hard" },
       { tag: "missing", translation: "вайб" },
@@ -29,9 +30,18 @@ test("merged tags keep the originals and drop duplicates and invalid text", () =
   )
 })
 
-test("a full tag list does not grow past 64", () => {
+test("50 entered tags retain at most 14 valid new translations", () => {
+  const tags = Array.from({ length: 50 }, (_, index) => `tag${index}`)
+  const translations = ["<script>", "tag0", ...Array.from({ length: 30 }, (_, index) => `метка${index}`)]
+  const merged = mergeBilingualTags(tags, translations, acceptTag, MAX_SONG_TAGS)
+  assert.deepEqual(merged, [...tags, ...translations.slice(2, 16)])
+  assert.deepEqual(normalizeSongTags(merged), merged)
+})
+
+test("a full 64-tag list stays unchanged when translations are offered", () => {
   const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
   assert.deepEqual(mergeBilingualTags(tags, ["ещё"], acceptTag, MAX_SONG_TAGS), tags)
+  assert.deepEqual(mergeBilingualTags(tags, ["tag0", "<script>"], acceptTag, MAX_SONG_TAGS), tags)
 })
 
 test("a message can be a string or a list of text parts", () => {

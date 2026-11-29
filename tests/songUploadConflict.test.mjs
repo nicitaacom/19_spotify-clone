@@ -4,6 +4,7 @@ import test from "node:test"
 import ts from "typescript"
 import * as guard from "../libs/songCreateGuard.ts"
 import * as limits from "../libs/songUploadLimits.mjs"
+import * as songTags from "../libs/songTags.ts"
 
 async function load(modulePath, dependencies) {
   const source = await readFile(new URL(modulePath, import.meta.url), "utf8")
@@ -69,7 +70,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
       const event = { table, operation, values, filters }
       events.push(event)
       const error = fail(event)
-      if (error) return { data: null, error: { message: error } }
+      if (error) return { data: null, error: typeof error === "string" ? { message: error } : error }
       let rows = tables[table].filter(row => filters.every(([key, value]) => row[key] === value))
       if (operation === "insert" || operation === "upsert") {
         const existing = operation === "upsert" && tables[table].find(row => row.song_id === values.song_id && row.playlist_id === values.playlist_id)
@@ -124,7 +125,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     "@/libs/errorText": { errorText: error => error.message ?? String(error) },
     "@/libs/songCreateGuard": guard,
     "@/libs/imageFiles": { imageFileError: () => "" },
-    "@/libs/songTags": { parseSongTags: () => ["ambient"], normalizeSongTags: tags => tags, inferPlaylistGenreTags: () => simulateGenreTrigger ? ["chill", "hip-hop"] : [] },
+    "@/libs/songTags": { ...songTags, inferPlaylistGenreTags: () => simulateGenreTrigger ? ["chill", "hip-hop"] : [] },
     "@/libs/songUploadRow": row,
     "@/libs/songUploadLimits.mjs": limits,
     "@/libs/songRequests": {},
@@ -136,7 +137,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
   }
   const route = await load("../app/api/songs/route.ts", dependencies)
   const status = await load("../app/api/songs/upload-status/route.ts", dependencies)
-  async function post({ replaceSongId, title = "Server room", size = 5, name = "audio.mp3", type = "audio/mpeg", requiresLogin = false } = {}) {
+  async function post({ replaceSongId, title = "Server room", size = 5, name = "audio.mp3", type = "audio/mpeg", requiresLogin = false, tags = ["ambient"] } = {}) {
     const data = new FormData()
     data.set("song", new File([new Uint8Array(size)], name, { type }))
     data.set("image", new File(["cover"], "cover.png", { type: "image/png" }))
@@ -145,6 +146,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     data.set("playlistId", "playlist-1")
     data.set("isPaid", "false")
     data.set("requiresLogin", String(requiresLogin))
+    data.set("tags", JSON.stringify(tags))
     data.set("uploadId", uploadId)
     if (replaceSongId !== undefined) data.set("replaceSongId", String(replaceSongId))
     return route.POST(new Request("https://music.example/api/songs", { method: "POST", body: data }))
@@ -197,6 +199,26 @@ test("new uploads retain submitted tags even when an old playlist trigger adds g
   const response = await state.post({ title: "New song" })
   assert.equal(response.status, 200)
   assert.deepEqual(state.tables["19_songs"].find(song => song.id === 8).tags, ["ambient"])
+})
+
+test("upload stores 50 entered tags and 14 translations", async () => {
+  const state = await setup()
+  const tags = [...Array.from({ length: 50 }, (_, index) => `tag${index}`), ...Array.from({ length: 14 }, (_, index) => `метка${index}`)]
+  const response = await state.post({ title: "Translated song", tags })
+  assert.equal(response.status, 200)
+  assert.deepEqual(state.tables["19_songs"].find(song => song.id === 8).tags, tags)
+})
+
+test("a tag database constraint failure explains the update and cleans up files", async () => {
+  const state = await setup({ fail: event => event.table === "19_songs" && event.operation === "insert" ? { code: "23514", message: 'violates check constraint "19_songs_tags_valid"', details: "sensitive row" } : null })
+  const response = await state.post({ title: "New song" })
+  assert.equal(response.status, 400)
+  const body = await response.json()
+  assert.match(body.error, /database.*song tags/i)
+  assert.doesNotMatch(body.error, /sensitive row/)
+  assert.equal(state.tables["19_songs"].length, 1)
+  assert.equal(state.files.songs.size, 1)
+  assert.equal(state.files.images.size, 1)
 })
 
 test("replacement preserves submitted tags after an old playlist trigger runs", async () => {

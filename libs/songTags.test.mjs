@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { filterDismissedPlaylistTags, matchedSongTags, parseSongTags, recentPlaylistTags, removedPlaylistTags, songTagSearchValues, songTagsWithDraft } from "./songTags.ts"
+import { filterDismissedPlaylistTags, matchedSongTags, parseSongTags, recentPlaylistTags, removedPlaylistTags, songTagDatabaseError, songTagSearchValues, songTagsWithDraft } from "./songTags.ts"
 
 test("song tags survive an API payload with normalized case, Unicode, spacing, and duplicates", () => {
   assert.deepEqual(parseSongTags(JSON.stringify([" HAPPY ", "happy", "lo-fi", " Sa\u0303o  Paulo ", "", "slow"])),
@@ -13,6 +13,13 @@ test("malformed or oversized tags are rejected before song upload or update", ()
     JSON.stringify(Array.from({ length: 65 }, (_, i) => `tag${i}`))]) assert.throws(() => parseSongTags(value))
   assert.deepEqual(parseSongTags(JSON.stringify(Array.from({ length: 64 }, (_, i) => `tag${i}`))),
     Array.from({ length: 64 }, (_, i) => `tag${i}`))
+})
+test("tag constraint errors explain the database update without exposing the failed row", () => {
+  const message = songTagDatabaseError({ code: "23514", message: 'new row violates check constraint "19_songs_tags_valid"', details: "private row" })
+  assert.match(message, /database.*song tags/i)
+  assert.doesNotMatch(message, /private row/)
+  assert.equal(songTagDatabaseError({ code: "23514", message: 'violates check constraint "other_constraint"' }), null)
+  assert.equal(songTagDatabaseError({ code: "23505", message: '19_songs_tags_valid' }), null)
 })
 test("invalid tags identify the value and how to fix it", () => {
   assert.throws(() => parseSongTags(JSON.stringify(["valid", "word@home"])), { message: 'Tag "word@home" contains "@" at character 5. Remove it or use a letter, number, space, hyphen or underscore.' })
@@ -121,4 +128,5 @@ test("the last typed tag is saved without requiring Enter, including when all ba
   assert.deepEqual(songTagsWithDraft(Array.from({ length: 64 }, (_, i) => `tag${i}`), ""),
     Array.from({ length: 64 }, (_, i) => `tag${i}`))
   assert.throws(() => songTagsWithDraft(["happy"], "bad<script>"))
+  assert.throws(() => songTagsWithDraft([], Array.from({ length: 65 }, (_, i) => `tag${i}`).join(","), 0, 64), /64/)
 })

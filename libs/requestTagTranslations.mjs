@@ -10,9 +10,10 @@ export const TAG_TRANSLATION_PROMPT = [
   "Translate slang to the ordinary word. Do not invent a music genre.",
   "Lowercase. Letters, numbers, spaces, hyphens, and underscores. 32 characters at most.",
   "Skip a translation that is already in the list.",
+  "Return no more than max_translations pairs in total.",
 ].join(" ")
 
-export async function requestTagTranslations(tags) {
+export async function requestTagTranslations(tags, maxTranslations) {
   const key = process.env.OPENAI_API_KEY
   if (!key) throw new Error("OPENAI_API_KEY is missing.")
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -27,7 +28,7 @@ export async function requestTagTranslations(tags) {
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: TAG_TRANSLATION_PROMPT },
-        { role: "user", content: JSON.stringify({ tags }) },
+        { role: "user", content: JSON.stringify({ tags, max_translations: maxTranslations }) },
       ],
     }),
   })
