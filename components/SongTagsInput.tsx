@@ -113,7 +113,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       {index + 1 !== insertIndex && (
         <button type="button" disabled={disabled || value.length >= MAX_SONG_TAGS} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
           onClick={() => { setInsertAfter(tag); inputRef.current?.focus() }}
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-neon/30 text-neon hover:bg-neon/20 focus-visible:bg-neon/20 disabled:opacity-50"><FiPlus size={14} /></button>
+          className="grid h-6 w-4 shrink-0 place-items-center rounded-full text-neon opacity-0 hover:bg-neon/20 hover:opacity-100 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"><FiPlus size={14} /></button>
       )}
     </Fragment>
   )
@@ -121,7 +121,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   return (
     <div className={compact ? "min-w-0 space-y-1" : "min-w-0 space-y-2"}>
       <label htmlFor={id} className="block text-sm text-neutral-300">Tags (image that comes with music)</label>
-      <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-1.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
+      <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-0.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
         {value.slice(0, insertIndex).map(renderTag)}
         <input ref={inputRef} id={id} name="songTagDraft" data-song-tags-input data-insert-index={insertIndex} value={draft} disabled={disabled || value.length >= MAX_SONG_TAGS}
           size={1}

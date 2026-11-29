@@ -44,6 +44,18 @@ test('clicking between tags focuses the input and pastes a single tag there', as
   expect(input.value).toBe('')
 })
 
+test('keyboard users can focus the insertion control and add a tag', async () => {
+  const user = userEvent.setup()
+  render(<Editor initial={['first', 'last']} />)
+  await user.tab()
+  await user.tab()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Insert tag after first' }))
+  await user.keyboard('{Enter}')
+  expect(document.activeElement).toBe(screen.getByLabelText('Tags (image that comes with music)'))
+  await user.paste('middle')
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['first', 'middle', 'last'])
+})
+
 test('keeps invalid pasted text available for correction', () => {
   render(<Editor initial={['first']} />)
   const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
