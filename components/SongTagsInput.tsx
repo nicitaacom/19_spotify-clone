@@ -1,5 +1,5 @@
 "use client"
-import { Fragment, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { FiChevronRight, FiPlus, FiX } from "react-icons/fi"
 import { errorText } from "@/libs/errorText"
 import { normalizeSongTags, songTagsWithDraft, MAX_ENTERED_SONG_TAGS, MAX_SONG_TAG_LENGTH, SONG_TAG_SUGGESTIONS } from "@/libs/songTags"
@@ -105,7 +105,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   }
 
   const renderTag = (tag: string, index: number) => (
-    <Fragment key={tag}>
+    <span key={tag} className="inline-flex max-w-full items-center">
       <span className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-neon/30 bg-neon/10 py-0.5 pl-2 pr-0.5 text-[11px] text-neon">
         <span className="min-w-0 break-words">{tag}</span>
         <button type="button" disabled={disabled} aria-label={`Remove tag ${tag}`} onClick={() => remove(tag)}
@@ -114,15 +114,15 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       {index + 1 !== insertIndex && !disabled && value.length < maxTags && (
         <button type="button" disabled={disabled || value.length >= maxTags} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
           onClick={() => { setInsertAfter(tag); inputRef.current?.focus() }}
-          className="grid h-6 w-4 shrink-0 place-items-center rounded-full text-neon opacity-0 hover:bg-neon/20 hover:opacity-100 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"><FiPlus size={14} /></button>
+          className="group relative z-10 h-6 w-0 shrink-0 rounded-full text-neon outline-none before:absolute before:-left-1 before:inset-y-0 before:w-3 before:content-[''] hover:w-5 focus-visible:w-5"><FiPlus size={14} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" /></button>
       )}
-    </Fragment>
+    </span>
   )
 
   return (
     <div className={compact ? "min-w-0 space-y-1" : "min-w-0 space-y-2"}>
       <label htmlFor={id} className="block text-sm text-neutral-300">Tags (image that comes with music)</label>
-      <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-0.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
+      <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-1.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
         {value.slice(0, insertIndex).map(renderTag)}
         <input ref={inputRef} id={id} name="songTagDraft" data-song-tags-input data-insert-index={insertIndex} value={draft} disabled={disabled || value.length >= maxTags}
           size={1}
