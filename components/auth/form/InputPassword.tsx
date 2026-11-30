@@ -53,8 +53,11 @@ export function InputPassword() {
     <div>
       <div className="relative">
         <input
+          aria-label="Password"
+          autoComplete={authMode === "register" ? "new-password" : "current-password"}
           className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 pr-11 text-sm text-white placeholder:text-white/35 focus:border-white/25 focus:outline-none disabled:opacity-50"
           disabled={isLoading}
+          name="password"
           onChange={handleChange}
           placeholder={placeholder}
           type={showPassword ? "text" : "password"}

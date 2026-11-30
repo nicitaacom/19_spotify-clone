@@ -24,7 +24,7 @@ import Input from "./Input"
 import Modal from "./Modal"
 import MediaItem from "./MediaItem"
 import DeleteSongButton from "./DeleteSongButton"
-import SuggestSongLink from "./SuggestSongLink"
+import SongRequestLink from "./SongRequestLink"
 
 type SearchResponse = Awaited<ReturnType<typeof searchSongsAndPlaylistsAction>>
 const emptyResults: Exclude<SearchResponse, string> = { songs: [], playlists: [], songPlaylists: {} }
@@ -146,7 +146,7 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
           />
         </div>
 
-        <SuggestSongLink isOwner={isOwner} onClick={onClose} />
+        <SongRequestLink isOwner={isOwner} onClick={onClose} />
         {isSearching && (
           <p className="flex shrink-0 items-center gap-2 text-sm text-neutral-400" role="status">
             <FiLoader size={15} aria-hidden="true" className="text-neon motion-safe:animate-spin" />

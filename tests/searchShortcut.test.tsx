@@ -48,9 +48,15 @@ function openSearch(isOwner = false) {
   return screen.getByPlaceholderText('Search songs, tags and playlists...')
 }
 
-test('hides the mobile suggestion link when an admin opens search', () => {
+test('shows the review link in mobile search for admins', () => {
   openSearch(true)
   expect(screen.queryByRole('link', { name: 'Suggest a song' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Song Suggestions' }).getAttribute('href')).toBe('/song-suggestions')
+})
+
+test('shows the sign-in entry point in mobile search for signed-out visitors', () => {
+  openSearch()
+  expect(screen.getByRole('link', { name: 'Song Suggestions' }).getAttribute('href')).toBe('/song-suggestions')
 })
 
 test('shows loading throughout the debounce and request before rendering matching songs', async () => {

@@ -33,9 +33,9 @@ afterEach(() => {
   fixture.readSongs.mockClear()
 })
 
-const testRoles = test.each(["guest", "listener", "admin"])
+const testRoles = test.each(["guest", "anonymous", "listener", "admin"])
 testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async role => {
-  fixture.user = role === "guest" ? null : { id: role }
+  fixture.user = role === "guest" ? null : { id: role, is_anonymous: role === "anonymous" }
   fixture.admin = role === "admin"
   const page = await PlaylistsPage()
   render(
@@ -54,7 +54,7 @@ testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async 
   expect(Boolean(screen.queryByRole("link", { name: "My Songs" }))).toBe(fixture.admin)
   expect(Boolean(screen.queryByRole("link", { name: "Suggest a song" }))).toBe(role === "listener")
   const suggestionLinks = screen.queryAllByRole("link", { name: "Song Suggestions" })
-  expect(suggestionLinks).toHaveLength(fixture.admin ? 2 : 0)
+  expect(suggestionLinks).toHaveLength(fixture.admin ? 2 : Number(role !== "listener"))
   for (const link of suggestionLinks) expect(link.getAttribute("href")).toBe("/song-suggestions")
   if (fixture.admin) {
     await expect(SuggestASongPage()).rejects.toThrow("Redirect /my-songs")

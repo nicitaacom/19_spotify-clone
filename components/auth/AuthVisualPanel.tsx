@@ -46,7 +46,7 @@ const slides: Slide[] = [
   },
 ]
 
-export const AuthVisualPanel = () => {
+export const AuthVisualPanel = ({ className }: { className?: string }) => {
   const [currentSlide, setCurrentSlide] = useState(0)
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export const AuthVisualPanel = () => {
   const ActiveIcon = activeSlide.icon
 
   return (
-    <div className="relative flex h-full flex-col justify-between overflow-hidden border-b border-white/10 bg-white/5 p-4 backdrop-blur-md md:min-h-[480px] md:border-b-0 md:border-r">
+    <div className={twMerge("relative flex h-full min-w-0 flex-col justify-between overflow-hidden border-b border-white/10 bg-white/5 p-4 backdrop-blur-md", className)}>
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.12),_transparent_45%),radial-gradient(circle_at_bottom_right,_rgba(255,255,255,0.08),_transparent_28%)]" />
       <div className="relative z-10 space-y-3">
         <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-white/70">

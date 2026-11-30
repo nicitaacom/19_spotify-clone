@@ -12,12 +12,12 @@ import { twMerge } from "tailwind-merge"
 import Box from "./Box"
 import SidebarItem from "./SidebarItem"
 import Library from "./Library"
-import { suggestSongLink } from "./SuggestSongLink"
 import { Song } from "@/types"
 import usePlayer from "@/hooks/usePlayer"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
 import { useSyncOwnerStore } from "@/hooks/useSyncOwnerStore"
 import { useUser } from "@/hooks/useUser"
+import { getSongRequestLink, suggestSongLink } from "@/libs/songRequestLinks"
 
 interface SidebarProps {
   children: React.ReactNode
@@ -29,7 +29,7 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
   const pathname = usePathname()
   const hasActiveSong = usePlayer(state => Boolean(state.activeId))
   const { user } = useUser()
-  const canSuggest = !isOwner && Boolean(user && !user.is_anonymous)
+  const songRequestLink = getSongRequestLink(isOwner, user)
   // inside another site's iframe (outreach-tool's music panel, 24rem wide) the frame itself is the card:
   // no gap above / below / beside the content, no rounded corner - see TODO 2026-11-02_at_16-45
   const isIframe = useIsIframeAuth()
@@ -50,33 +50,23 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
         active: pathname.startsWith("/search"),
         href: "/search",
       },
-      ...(canSuggest ? [{
-        icon: FiPlusCircle,
-        ...suggestSongLink,
-        active: pathname === suggestSongLink.href,
-      }] : []),
       {
         icon: TbPlaylist,
         label: "Playlists",
         active: pathname.startsWith("/playlists"),
         href: "/playlists",
       },
-      ...(isOwner
-        ? [
-            {
-              icon: MdMusicNote,
-              label: "My Songs",
-              active: pathname.startsWith("/my-songs"),
-              href: "/my-songs",
-            },
-            {
-              icon: FiInbox,
-              label: "Song Suggestions",
-              active: pathname === "/song-suggestions",
-              href: "/song-suggestions",
-            },
-          ]
-        : []),
+      ...(isOwner ? [{
+        icon: MdMusicNote,
+        label: "My Songs",
+        active: pathname.startsWith("/my-songs"),
+        href: "/my-songs",
+      }] : []),
+      {
+        icon: songRequestLink === suggestSongLink ? FiPlusCircle : FiInbox,
+        ...songRequestLink,
+        active: pathname === songRequestLink.href,
+      },
       {
         icon: TbWaveSine,
         label: "Slow & Reverb",
@@ -96,7 +86,7 @@ const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
         href: "/compress-file",
       },
     ],
-    [pathname, isOwner, canSuggest],
+    [pathname, isOwner, songRequestLink],
   )
 
   return (

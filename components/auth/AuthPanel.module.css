@@ -1,0 +1,31 @@
+.panel {
+  container-type: inline-size;
+}
+
+.layout {
+  display: grid;
+}
+
+.layout[data-inline] .visual {
+  display: none;
+}
+
+@container (min-width: 43rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  }
+
+  .visual {
+    min-height: 30rem;
+    border-bottom-width: 0;
+    border-right-width: 1px;
+  }
+
+  .layout[data-inline] {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+
+  .layout[data-inline] .visual {
+    display: flex;
+  }
+}

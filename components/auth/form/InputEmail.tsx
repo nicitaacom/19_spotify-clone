@@ -27,7 +27,10 @@ export function InputEmail() {
   return (
     <div>
       <Input
+        aria-label="Email"
+        autoComplete="email"
         className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder:text-white/35"
+        name="email"
         onChange={handleChange}
         placeholder="Email"
         type="email"

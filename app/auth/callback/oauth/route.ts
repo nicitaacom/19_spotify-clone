@@ -2,17 +2,8 @@ import { NextResponse } from "next/server"
 import { errorText } from "@/libs/errorText"
 
 import { createRouteHandlerClient } from "@/libs/supabaseServer"
+import { songSuggestionsLink } from "@/libs/songRequestLinks"
 import { upsertSpotifyUserFn } from "../functions/upsertSpotifyUserFn"
-
-const createRedirectUrl = (origin: string, authError?: string) => {
-  const redirectUrl = new URL(origin)
-
-  if (authError) {
-    redirectUrl.searchParams.set("auth_error", authError)
-  }
-
-  return redirectUrl
-}
 
 // The origin the browser sees, not the one the server listens on. Inside the VPS image (Coolify + Traefik,
 // Next standalone) request.url is built from the container's own HOSTNAME + PORT - https://0.0.0.0:3019 -
@@ -33,14 +24,16 @@ export async function GET(request: Request) {
   const code = url.searchParams.get("code")
   const provider = url.searchParams.get("provider") ?? "github"
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error")
-
-  if (providerError) {
-    return NextResponse.redirect(createRedirectUrl(origin, providerError))
+  const requestedPath = url.searchParams.get("next")
+  const returnTo = requestedPath === songSuggestionsLink.href ? songSuggestionsLink.href : "/"
+  const redirectToSite = (authError?: string) => {
+    const destination = new URL(returnTo, origin)
+    if (authError) destination.searchParams.set("auth_error", authError)
+    return NextResponse.redirect(destination)
   }
 
-  if (!code) {
-    return NextResponse.redirect(createRedirectUrl(origin, "Missing OAuth code."))
-  }
+  if (providerError) return redirectToSite(providerError)
+  if (!code) return redirectToSite("Missing OAuth code.")
 
   try {
     const supabase = await createRouteHandlerClient()
@@ -49,24 +42,12 @@ export async function GET(request: Request) {
       error,
     } = await supabase.auth.exchangeCodeForSession(code)
 
-    if (error) {
-      return NextResponse.redirect(createRedirectUrl(origin, errorText(error)))
-    }
-
-    if (!user) {
-      return NextResponse.redirect(createRedirectUrl(origin, "OAuth code exchange returned no user."))
-    }
+    if (error) return redirectToSite(errorText(error))
+    if (!user) return redirectToSite("OAuth code exchange returned no user.")
 
     const upsertUserResp = await upsertSpotifyUserFn(user, provider)
-
-    if (typeof upsertUserResp === "string") {
-      return NextResponse.redirect(createRedirectUrl(origin, upsertUserResp))
-    }
-
-    return NextResponse.redirect(createRedirectUrl(origin))
+    return redirectToSite(typeof upsertUserResp === "string" ? upsertUserResp : undefined)
   } catch (error) {
-    return NextResponse.redirect(
-      createRedirectUrl(origin, errorText(error)),
-    )
+    return redirectToSite(errorText(error))
   }
 }

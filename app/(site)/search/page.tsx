@@ -1,7 +1,7 @@
 import getSongsByTitle from "@/actions/getSongsByTitle"
 import Header from "@/components/Header"
 import SearchInput from "@/components/SearchInput"
-import SuggestSongLink from "@/components/SuggestSongLink"
+import SongRequestLink from "@/components/SongRequestLink"
 import { getIsOwner } from "@/libs/getIsOwner"
 import SearchContent from "./components/SearchContent"
 
@@ -21,7 +21,7 @@ export default async function Search({ searchParams }: SearchProps) {
         <div className="mb-2 flex flex-col gap-y-6">
           <h1 className="text-white text-3xl font-semibold">Search</h1>
           <SearchInput />
-          <SuggestSongLink isOwner={isOwner} />
+          <SongRequestLink isOwner={isOwner} />
         </div>
       </Header>
       <SearchContent songs={songs} />

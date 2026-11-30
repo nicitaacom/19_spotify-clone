@@ -3,6 +3,7 @@ import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.share
 import toast from "react-hot-toast"
 import { validateAuthEmail, validateAuthPassword } from "./authValidation"
 import { errorText } from "@/libs/errorText"
+import { getAuthCallbackUrl } from "@/app/auth/authCallbackUrl"
 import { getURL } from "./getURL"
 
 type AuthMode = "login" | "register" | "recover"
@@ -12,9 +13,7 @@ interface SubmitOpts {
   authMode: AuthMode
   emailInputValue: string
   passwordInputValue: string
-  isHumanGateEnabled: boolean
-  isVerified: boolean
-  token: string | null
+  returnTo?: string
 }
 
 interface SubmitCallbacks {
@@ -33,7 +32,7 @@ interface SubmitCallbacks {
 
 export async function submitFormWithCredentialsFn(
   event: React.FormEvent<HTMLFormElement>,
-  supabaseClient: SupabaseClient,
+  supabaseClient: Pick<SupabaseClient, "auth">,
   opts: SubmitOpts,
   callbacks: SubmitCallbacks,
 ): Promise<void> {
@@ -43,6 +42,7 @@ export async function submitFormWithCredentialsFn(
     authMode,
     emailInputValue,
     passwordInputValue,
+    returnTo,
   } = opts
 
   const {
@@ -145,7 +145,7 @@ export async function submitFormWithCredentialsFn(
         data: {
           username: emailInputValue.trim().split("@")[0],
         },
-        emailRedirectTo: getURL("/auth/callback/oauth?provider=credentials"),
+        emailRedirectTo: getAuthCallbackUrl("credentials", returnTo),
       },
     })
 

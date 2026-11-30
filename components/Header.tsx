@@ -23,6 +23,7 @@ import supabaseClient from "@/libs/supabaseClient"
 interface HeaderProps {
   children: React.ReactNode
   className?: string
+  showAuthActions?: boolean
 }
 
 const emptySubscribe = () => () => {}
@@ -30,7 +31,7 @@ const emptySubscribe = () => () => {}
 const CTRL_MODIFIER: Array<"ctrl"> = ["ctrl"]
 const META_MODIFIER: Array<"meta"> = ["meta"]
 
-const Header: React.FC<HeaderProps> = ({ children, className }) => {
+const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = true }) => {
   const player = usePlayer()
   const router = useRouter()
 
@@ -81,6 +82,7 @@ const Header: React.FC<HeaderProps> = ({ children, className }) => {
             <HiHome className="text-white" size={20} />
           </button>
           <button
+            aria-label="Search"
             className="rounded-full p-2 bg-surface border border-white/10 flex items-center justify-center hover:border-neon/40 hover:shadow-neon-sm transition"
             onClick={searchModal.onOpen}>
             <BiSearch className="text-white" size={20} />
@@ -91,12 +93,13 @@ const Header: React.FC<HeaderProps> = ({ children, className }) => {
             <>
               <Button onClick={handleLogout} className="bg-neon text-black hover:bg-neon-strong hover:shadow-neon hover:opacity-100">Logout</Button>
               <Button
+                aria-label="Search"
                 className="hidden md:inline-block bg-elevated border border-neon/30 text-neon hover:shadow-neon-sm hover:opacity-100"
                 onClick={searchModal.onOpen}>
                 <BiSearch />
               </Button>
             </>
-          ) : (
+          ) : (showAuthActions || shouldOpenExternalAuth) && (
             <>
               <div>
                 {shouldOpenExternalAuth && authUrl ? (

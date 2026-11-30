@@ -16,6 +16,7 @@ import { useUser } from "@/hooks/useUser"
 import { errorText } from "@/libs/errorText"
 import { postData } from "@/libs/helpers"
 import type { LayoutPreset } from "@/libs/layoutPreference"
+import { songSuggestionsLink } from "@/libs/songRequestLinks"
 
 const actionClassName = "inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon"
 const layouts = [
@@ -142,7 +143,7 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
         <SettingsSection title="Library" description="Add songs to the library." icon={FiUpload}>
           <div className="flex flex-wrap gap-2">
             <Button className={actionClassName} onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
-            <Link href="/song-suggestions" className={`${actionClassName} border md:hidden`}><FiInbox aria-hidden="true" /> Song Suggestions</Link>
+            <Link href={songSuggestionsLink.href} className={`${actionClassName} border md:hidden`}><FiInbox aria-hidden="true" /> {songSuggestionsLink.label}</Link>
           </div>
         </SettingsSection>
       )}
