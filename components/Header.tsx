@@ -91,12 +91,11 @@ const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = 
         <div className="flex shrink-0 items-center gap-x-1 whitespace-nowrap sm:gap-x-4">
           {user ? (
             <>
-              <Button onClick={handleLogout} className="bg-neon text-black hover:bg-neon-strong hover:shadow-neon hover:opacity-100">Logout</Button>
               <Button
                 aria-label="Search"
-                className="hidden md:inline-block bg-elevated border border-neon/30 text-neon hover:shadow-neon-sm hover:opacity-100"
+                className="hidden h-10 w-10 shrink-0 items-center justify-center border border-neon/30 bg-elevated p-0 text-neon hover:shadow-neon-sm hover:opacity-100 md:flex"
                 onClick={searchModal.onOpen}>
-                <BiSearch />
+                <BiSearch size={20} aria-hidden="true" />
               </Button>
             </>
           ) : (showAuthActions || shouldOpenExternalAuth) && (
@@ -138,8 +137,9 @@ const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = 
             href="/account"
             aria-label="Account settings"
             title="Account settings">
-            <FaUserAlt aria-hidden="true" />
+            <FaUserAlt size={20} aria-hidden="true" />
           </Link>
+          {user && <Button onClick={handleLogout} className="w-auto bg-neon text-black hover:bg-neon-strong hover:shadow-neon hover:opacity-100">Logout</Button>}
         </div>
       </div>
       {children}
