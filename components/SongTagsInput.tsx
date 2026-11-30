@@ -114,7 +114,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       {index + 1 !== insertIndex && !disabled && value.length < maxTags && (
         <button type="button" disabled={disabled || value.length >= maxTags} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
           onClick={() => { setInsertAfter(tag); inputRef.current?.focus() }}
-          className="grid h-6 w-4 shrink-0 place-items-center rounded-full text-neon opacity-0 hover:bg-neon/20 hover:opacity-100 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"><FiPlus size={14} /></button>
+          className="relative h-6 w-1.5 shrink-0 rounded-full text-neon opacity-0 hover:z-10 hover:bg-neon/20 hover:opacity-100 focus-visible:z-10 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:z-10 [@media(hover:none)]:w-6 [@media(hover:none)]:opacity-100"><FiPlus size={14} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" /></button>
       )}
     </Fragment>
   )
