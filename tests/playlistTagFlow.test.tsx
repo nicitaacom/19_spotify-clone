@@ -3,8 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-const fixture = vi.hoisted(() => ({ uploads: [] as FormData[], queries: [] as string[], replace: false, localized: false, translate: false, translationGate: null as Promise<void> | null }))
-vi.mock('next/navigation', () => ({ usePathname: () => '/playlists/test', useRouter: () => ({ refresh() {}, replace() {} }) }))
+const fixture = vi.hoisted(() => ({ uploads: [] as FormData[], queries: [] as string[], replace: false, localized: false, translate: false, pathname: '/playlists/test', translationGate: null as Promise<void> | null }))
+vi.mock('next/navigation', () => ({ usePathname: () => fixture.pathname, useRouter: () => ({ refresh() {}, replace() {} }) }))
 vi.mock('next/image', () => ({ default: () => null }))
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'test-user' }, subscription: null }) }))
 vi.mock('@/hooks/useVerifyHuman', () => ({ useVerifyHuman: () => ({ isVerified: true, resetTurnstileFn() {}, shouldRenderChallenge: false }) }))
@@ -42,7 +42,28 @@ vi.mock('@/components/Modal', () => ({ default: function TestModal({ isOpen, onC
 import AddASongModal from '@/components/AddASongModal'
 import useUploadModal from '@/hooks/useUploadModal'
 
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); fixture.translate = false; fixture.translationGate = null })
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); fixture.translate = false; fixture.translationGate = null; fixture.pathname = '/playlists/test' })
+
+test('choosing a playlist alone closes without a discard warning', async () => {
+  fixture.pathname = '/'
+  useUploadModal.setState({ isOpen: true })
+  render(<AddASongModal />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Test' }))
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  expect(useUploadModal.getState().isOpen).toBe(false)
+  expect(screen.queryByText('Close and discard changes?')).toBeNull()
+})
+
+test('entered song details still prompt before closing', async () => {
+  useUploadModal.setState({ isOpen: true })
+  render(<AddASongModal />)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('Song title'), 'Unfinished song')
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.getByText('Close and discard changes?')).toBeTruthy()
+  expect(useUploadModal.getState().isOpen).toBe(true)
+})
 
 test('failed upload keeps 50 entered tags while sending 14 translations', async () => {
   fixture.localized = false

@@ -216,7 +216,6 @@ const AddASongModal = () => {
   const tagDismissalsReady = !tagDismissalKey || dismissedPlaylistTagsState.key === tagDismissalKey
   const dismissedPlaylistTags = dismissedPlaylistTagsState.key === tagDismissalKey ? dismissedPlaylistTagsState.tags : []
   const [uploadCount, setUploadCount] = useState(0)
-  const [lastUploadedPlaylistSlug, setLastUploadedPlaylistSlug] = useState<string | null>(null)
   const playlistRecentTags = usePlaylistRecentTags(selectedPlaylistId, uploadModal.isOpen && Boolean(user), uploadCount)
   const [tagsCustomized, setTagsCustomized] = useState(false)
   const [tagsPlaylistId, setTagsPlaylistId] = useState(selectedPlaylistId)
@@ -376,7 +375,6 @@ const AddASongModal = () => {
     setReadingMetadata(false)
     setConfirmDiscard(false)
     metadataRequest.current++
-    setLastUploadedPlaylistSlug(null)
     setUploadCount(0)
     resetTurnstileFn()
   }
@@ -390,9 +388,6 @@ const AddASongModal = () => {
     const title = typeof values.title === "string" ? values.title.trim() : ""
     const author = typeof values.author === "string" ? values.author.trim() : ""
     const draftTag = formRef.current?.querySelector<HTMLInputElement>("[data-song-tags-input]")?.value.trim() ?? ""
-    const routePlaylistSlug = playlistSlug ? decodeURIComponent(playlistSlug) : ""
-    const baselinePlaylistSlug = lastUploadedPlaylistSlug ?? routePlaylistSlug
-    const playlistChanged = selectedPlaylist !== null && selectedPlaylist.slug !== baselinePlaylistSlug
     return Boolean(
       title
       || author
@@ -403,7 +398,6 @@ const AddASongModal = () => {
       || values.requiresLogin
       || tagsCustomized
       || draftTag
-      || playlistChanged
     )
   }
 
@@ -1000,7 +994,6 @@ const AddASongModal = () => {
       setReadingMetadata(false)
       setUploadError("")
       setUploadNotice(replaceSongId === undefined ? "Song created." : "Song replaced.")
-      setLastUploadedPlaylistSlug(selectedPlaylist?.slug ?? null)
       setUploadCount(count => count + 1)
       resetTurnstileFn()
       window.setTimeout(() => document.getElementById("title")?.focus(), 0)
