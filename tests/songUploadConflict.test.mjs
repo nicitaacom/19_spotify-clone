@@ -30,7 +30,7 @@ const originalSong = {
   song_path: "old.mp3", image_path: "old.png", created_at: "2020-01-01T00:00:00Z", tags: ["ambient"],
 }
 
-async function setup({ fail = () => null, membership = true, owner = "admin", concurrent = false, simulateGenreTrigger = false } = {}) {
+async function setup({ fail = () => null, membership = true, owner = "admin", concurrent = false, simulateGenreTrigger = false, databaseTagLimit = 64 } = {}) {
   const tables = {
     "19_playlists": [{ id: "playlist-1", user_id: "admin", title: "Mix", slug: "mix" }],
     "19_songs": [{ ...originalSong, user_id: owner }],
@@ -126,6 +126,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     "@/libs/songCreateGuard": guard,
     "@/libs/imageFiles": { imageFileError: () => "" },
     "@/libs/songTags": { ...songTags, inferPlaylistGenreTags: () => simulateGenreTrigger ? ["chill", "hip-hop"] : [] },
+    "@/libs/songTagDatabase": { explainTagWriteError: (error, tags) => songTags.diagnoseSongTagDatabaseError(error, tags, async probe => probe.length <= databaseTagLimit) },
     "@/libs/songUploadRow": row,
     "@/libs/songUploadLimits.mjs": limits,
     "@/libs/songRequests": {},
@@ -210,11 +211,11 @@ test("upload stores 50 entered tags and 14 translations", async () => {
 })
 
 test("a tag database constraint failure explains the update and cleans up files", async () => {
-  const state = await setup({ fail: event => event.table === "19_songs" && event.operation === "insert" ? { code: "23514", message: 'violates check constraint "19_songs_tags_valid"', details: "sensitive row" } : null })
-  const response = await state.post({ title: "New song" })
+  const state = await setup({ databaseTagLimit: 32, fail: event => event.table === "19_songs" && event.operation === "insert" ? { code: "23514", message: 'violates check constraint "19_songs_tags_valid"', details: "sensitive row" } : null })
+  const response = await state.post({ title: "New song", tags: Array.from({ length: 50 }, (_, index) => `tag${index}`) })
   assert.equal(response.status, 400)
   const body = await response.json()
-  assert.match(body.error, /database.*song tags/i)
+  assert.match(body.error, /at most 32 tags.*has 50/i)
   assert.doesNotMatch(body.error, /sensitive row/)
   assert.equal(state.tables["19_songs"].length, 1)
   assert.equal(state.files.songs.size, 1)

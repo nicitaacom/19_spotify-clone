@@ -23,7 +23,7 @@ const tags = await load("../libs/songTags.ts", { "../config/music-tags.mjs": voc
 test("non-administrators cannot create songs or change tags, before storage/catalog writes", async () => {
   let touches = 0
   const deniedDatabase = { from: () => { touches++; throw Error("Unexpected catalog access") } }
-  const common = { "next/server":{NextResponse}, "@/libs/songTags":tags, "@/libs/getOwnerIds":{isOwnerId:()=>false},
+  const common = { "next/server":{NextResponse}, "@/libs/songTags":tags, "@/libs/songTagDatabase": { explainTagWriteError: async error => tags.songTagDatabaseError(error) }, "@/libs/getOwnerIds":{isOwnerId:()=>false},
     "@/libs/helpers":{getSafeStoragePath:()=>"unused"}, "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {} }
   const create = await load("../app/api/songs/route.ts", {...common, uniqid:()=>"unused",
     "@/libs/errorText": { errorText: error => String(error) },
@@ -44,7 +44,7 @@ test("administrator edits normalize and clear tags; invalid tags never write", a
   const query={select:()=>query,eq:()=>query,limit:()=>query,maybeSingle:async()=>({data:{user_id:"administrator",image_path:null},error:null}),
     update:values=>({eq:async()=>{writes.push(values);return {error:null}}})}
   const edit=await load("../app/api/songs/[id]/route.ts", {
-    "next/server":{NextResponse},"@/libs/songTags":tags,"@/libs/getOwnerIds":{isOwnerId:id=>id==="administrator"},
+    "next/server":{NextResponse},"@/libs/songTags":tags,"@/libs/songTagDatabase":{explainTagWriteError:async error=>tags.songTagDatabaseError(error)},"@/libs/getOwnerIds":{isOwnerId:id=>id==="administrator"},
     "@/libs/helpers":{getSafeStoragePath:()=>"unused"},"@/libs/commerceAdmin":{commerceAdmin:{from:()=>query}},
     "@/libs/commerceHttp":{requireCommerceUser:async()=>({id:"administrator"}),commerceError:()=>NextResponse.json({error:"Invalid"},{status:400})},
     "@/libs/supabaseServer":{createRouteHandlerClient:()=>{}},"@/libs/playlistAccess":{getSongAccess:()=>{}},
@@ -75,7 +75,7 @@ test("song edit returns whether login is required in any playlist", async () => 
     limit: async () => ({ data: restricted ? [{ song_id: 7 }] : [], error: null }),
   }
   const edit = await load("../app/api/songs/[id]/route.ts", {
-    "next/server": { NextResponse }, "@/libs/songTags": tags,
+    "next/server": { NextResponse }, "@/libs/songTags": tags, "@/libs/songTagDatabase": { explainTagWriteError: async error => tags.songTagDatabaseError(error) },
     "@/libs/getOwnerIds": { isOwnerId: () => true }, "@/libs/helpers": { getSafeStoragePath: () => "unused" },
     "@/libs/commerceAdmin": { commerceAdmin: { from: table => table === "19_songs" ? songQuery : table === "19_playlist_songs" ? membershipQuery : accessQuery } },
     "@/libs/commerceHttp": { requireCommerceUser: async () => ({ id: "administrator" }), commerceError: () => NextResponse.json({ error: "Invalid" }, { status: 400 }) },

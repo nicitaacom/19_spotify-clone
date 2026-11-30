@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { filterDismissedPlaylistTags, matchedSongTags, parseSongTags, recentPlaylistTags, removedPlaylistTags, songTagDatabaseError, songTagSearchValues, songTagsWithDraft } from "./songTags.ts"
+import { diagnoseSongTagDatabaseError, filterDismissedPlaylistTags, matchedSongTags, parseSongTags, recentPlaylistTags, removedPlaylistTags, songTagDatabaseError, songTagSearchValues, songTagsWithDraft } from "./songTags.ts"
 
 test("song tags survive an API payload with normalized case, Unicode, spacing, and duplicates", () => {
   assert.deepEqual(parseSongTags(JSON.stringify([" HAPPY ", "happy", "lo-fi", " Sa\u0303o  Paulo ", "", "slow"])),
@@ -20,6 +20,19 @@ test("tag constraint errors explain the database update without exposing the fai
   assert.doesNotMatch(message, /private row/)
   assert.equal(songTagDatabaseError({ code: "23514", message: 'violates check constraint "other_constraint"' }), null)
   assert.equal(songTagDatabaseError({ code: "23505", message: '19_songs_tags_valid' }), null)
+})
+test("tag constraint diagnostics report the database limit and the actual tag count", async () => {
+  const error = { code: "23514", message: 'violates check constraint "19_songs_tags_valid"' }
+  const tags = Array.from({ length: 50 }, (_, index) => `tag${index}`)
+  const message = await diagnoseSongTagDatabaseError(error, tags, async values => values.length <= 32)
+  assert.match(message, /at most 32 tags.*has 50/)
+})
+test("tag diagnostics identify the tag that the database rejects", async () => {
+  const error = { code: "23514", message: 'violates check constraint "19_songs_tags_valid"' }
+  assert.match(await diagnoseSongTagDatabaseError(error, ["valid", "badtag", "another"], async values => !values.includes("badtag")), /rejected tag "badtag"/)
+  assert.match(await diagnoseSongTagDatabaseError(error, ["a", "b"], async values => values.length !== 2 || values[0] !== "a"), /tag "b" together/)
+  assert.match(await diagnoseSongTagDatabaseError(error, ["a"], async () => null), /could not explain/)
+  assert.equal(await diagnoseSongTagDatabaseError({ code: "23505" }, ["a"], async () => { throw Error("must not call") }), null)
 })
 test("invalid tags identify the value and how to fix it", () => {
   assert.throws(() => parseSongTags(JSON.stringify(["valid", "word@home"])), { message: 'Tag "word@home" contains "@" at character 5. Remove it or use a letter, number, space, hyphen or underscore.' })

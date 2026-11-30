@@ -13,7 +13,8 @@ import {
   uploadSlotPath,
 } from "@/libs/songCreateGuard"
 import { imageFileError } from "@/libs/imageFiles"
-import { parseSongTags, songTagDatabaseError } from "@/libs/songTags"
+import { parseSongTags } from "@/libs/songTags"
+import { explainTagWriteError } from "@/libs/songTagDatabase"
 import { selectDBLatestSongUpload } from "@/libs/songUploadRow"
 import { MAX_SONG_UPLOAD_BYTES, SONG_CONTENT_TYPES } from "@/libs/songUploadLimits.mjs"
 import { songRequestJson } from "@/libs/songRequestHttp"
@@ -70,6 +71,7 @@ async function waitForSameSong(userId: string, title: string, author: string, si
 
 export async function POST(request: Request) {
   let slotPath = ""
+  let tags: string[] = []
   try {
     const auth = await requireUser()
     if (auth instanceof NextResponse) return auth
@@ -106,7 +108,6 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json({ error: "Invalid upload or replacement ID. Choose the song again." }, { status: 400 })
     }
-    let tags: string[]
     try {
       tags = parseSongTags(formData.get("tags"))
     } catch (error) {
@@ -399,7 +400,7 @@ export async function POST(request: Request) {
         supabaseAdmin.storage.from("songs").remove([songPath]),
         supabaseAdmin.storage.from("images").remove([imagePath]),
       ])
-      const reason = insertError ? songTagDatabaseError(insertError) ?? errorText(insertError) : "Song insert returned no row."
+      const reason = insertError ? await explainTagWriteError(insertError, tags) ?? errorText(insertError) : "Song insert returned no row."
       return NextResponse.json({ error: reason }, { status: 400 })
     }
 
@@ -448,7 +449,7 @@ export async function POST(request: Request) {
       if (tagError || !retagged) {
         await discardSong()
         return NextResponse.json(
-          { error: tagError ? songTagDatabaseError(tagError) ?? errorText(tagError) : "Could not save the selected song tags." },
+          { error: tagError ? await explainTagWriteError(tagError, tags) ?? errorText(tagError) : "Could not save the selected song tags." },
           { status: 400 },
         )
       }
@@ -469,7 +470,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, id: songRecord.id })
   } catch (error) {
-    return NextResponse.json({ error: songTagDatabaseError(error) ?? errorText(error) }, { status: 500 })
+    return NextResponse.json({ error: await explainTagWriteError(error, tags) ?? errorText(error) }, { status: 500 })
   } finally {
     if (slotPath) await supabaseAdmin.storage.from("songs").remove([slotPath])
   }

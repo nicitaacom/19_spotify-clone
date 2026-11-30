@@ -6,6 +6,7 @@ import { isOwnerId } from "@/libs/getOwnerIds"
 import { createRouteHandlerClient } from "@/libs/supabaseServer"
 import { getSongAccess } from "@/libs/playlistAccess"
 import { parseSongTags, songTagDatabaseError } from "@/libs/songTags"
+import { explainTagWriteError } from "@/libs/songTagDatabase"
 import { imageFileError } from "@/libs/imageFiles"
 import { isStorageObjectPath } from "@/libs/storageObjectPath"
 
@@ -158,6 +159,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
       }
       if (imagePath) await admin.storage.from("images").remove([imagePath])
+      const tagError = await explainTagWriteError(updateError, tags ?? [])
+      if (tagError) return NextResponse.json({ error: tagError }, { status: 400 })
       throw updateError
     }
     if (imagePath && isStorageObjectPath(song.image_path)) await admin.storage.from("images").remove([song.image_path])

@@ -338,6 +338,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      valid_music_song_tags: { Args: { song_tags: string[] }; Returns: boolean }
       resolve_song_access: {
         Args: { p_song_ids: number[]; p_user_id: string | null; p_admin_ids: string[]; p_playlist_id: string | null }
         Returns: { song_id: number; is_paid: boolean; requires_login: boolean; login_restricted: boolean; login_required: boolean; can_play: boolean; unlock_slug: string | null }[]

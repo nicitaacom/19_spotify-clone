@@ -13,7 +13,36 @@ export function songTagDatabaseError(error: unknown): string | null {
   if (!error || typeof error !== "object") return null
   const issue = error as { code?: unknown; message?: unknown }
   if (issue.code !== "23514" || typeof issue.message !== "string" || !issue.message.includes("19_songs_tags_valid")) return null
-  return "The database rejected the song tags, so the song was not saved. Your tags remain in the form. The server database may still have an older tag limit."
+  return "The database rejected the song tags, so the song was not saved. The database could not explain which tags failed; your tags remain in the form."
+}
+export async function diagnoseSongTagDatabaseError(error: unknown, tags: string[], validate: (tags: string[]) => Promise<boolean | null>): Promise<string | null> {
+  const fallback = songTagDatabaseError(error)
+  if (!fallback) return null
+  try {
+    const check = async (list: string[]) => {
+      const result = await validate(list)
+      if (typeof result !== "boolean") throw new Error("Tag check unavailable")
+      return result
+    }
+    if (await check(tags)) return "The database rejected the saved tag list, although it now accepts the submitted tags. The song was not saved; your tags remain in the form."
+    let lower = 0, upper = MAX_SONG_TAGS
+    while (lower < upper) {
+      const middle = Math.ceil((lower + upper) / 2)
+      if (await check(Array.from({ length: middle }, (_, index) => `diagnostictag${index}`))) lower = middle
+      else upper = middle - 1
+    }
+    if (tags.length > lower) return `The database accepts at most ${lower} tags, but this song has ${tags.length}. The song was not saved; your tags remain in the form.`
+    if (!tags.length) return fallback
+    lower = 1; upper = tags.length
+    while (lower < upper) {
+      const middle = Math.floor((lower + upper) / 2)
+      if (await check(tags.slice(0, middle))) lower = middle + 1
+      else upper = middle
+    }
+    const tag = tags[lower - 1]
+    if (!(await check([tag]))) return `The database rejected tag ${JSON.stringify(tag)}. The song was not saved; edit or remove that tag and save again.`
+    return `The database rejected tag ${JSON.stringify(tag)} together with the tags before it. The song was not saved; edit or remove that tag and save again.`
+  } catch { return fallback }
 }
 export function parseSongTags(value: unknown): string[] {
   if (value === null || value === undefined) return []
