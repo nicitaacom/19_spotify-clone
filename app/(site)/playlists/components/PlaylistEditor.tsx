@@ -12,11 +12,10 @@ import PlaylistCommerceFields from "@/components/PlaylistCommerceFields"
 import { normalizeYoutubePlaylist, parsePlaylistPrice } from "@/libs/commerceRules"
 import { errorText, readJsonBody } from "@/libs/errorText"
 import supabaseClient from "@/libs/supabaseClient"
-import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
+import DeletePlaylistButton from "./DeletePlaylistButton"
 
 export default function PlaylistEditor({ playlist, onClose }: { playlist: PlaylistDetail; onClose: () => void }) {
   const router = useRouter()
-  const { openModal } = useAreYouSureModals()
   const commerce = playlist.commerce
   const owner = Boolean(commerce?.can_manage)
   const [title, setTitle] = useState(playlist.title)
@@ -99,21 +98,6 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
     } finally {
       setBusy(false)
     }
-  }
-
-  const remove = async () => {
-    if (!(await openModal("areYouSureDeletePlaylist", { title: playlist.title }))) return
-    setBusy(true)
-    const { error } = await supabaseClient.from("19_playlists").delete().eq("id", playlist.id)
-    if (error) {
-      setError(errorText(error))
-      setBusy(false)
-      return
-    }
-    toast.success("Playlist deleted.")
-    onClose()
-    router.push("/playlists")
-    router.refresh()
   }
 
   return (
@@ -222,9 +206,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
         <Button type="submit" disabled={busy || !title.trim()}>
           {busy ? "Saving…" : "Save changes"}
         </Button>
-        <button type="button" disabled={busy} onClick={remove} className="text-sm text-red-400">
-          Delete playlist
-        </button>
+        <DeletePlaylistButton id={playlist.id} title={playlist.title} disabled={busy} />
         <p className="text-xs text-neutral-500">
           Playlists with purchases can be unlisted and closed to new sales, but cannot be deleted or made private.
         </p>

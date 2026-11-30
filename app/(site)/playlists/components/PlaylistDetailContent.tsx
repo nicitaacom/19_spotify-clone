@@ -27,6 +27,7 @@ import DeleteSongButton from "@/components/DeleteSongButton"
 import { formatPlaylistPrice } from "@/libs/commerceRules"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import PlaylistEditor from "./PlaylistEditor"
+import DeletePlaylistButton from "./DeletePlaylistButton"
 import PlaylistPurchasePanel from "./PlaylistPurchasePanel"
 
 type DragPreview = { songId: string; destination: number }
@@ -505,12 +506,15 @@ export default function PlaylistDetailContent({
           <FiShuffle size={19} />
         </button>
         {canManage && (
-          <button
-            onClick={() => setEditing(true)}
-            className="edit-icon-button flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs hover:border-white/25">
-            <FiEdit2 size={14} />
-            Edit playlist
-          </button>
+          <>
+            <button
+              onClick={() => setEditing(true)}
+              className="edit-icon-button flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs hover:border-white/25">
+              <FiEdit2 size={14} />
+              Edit playlist
+            </button>
+            <DeletePlaylistButton id={playlist.id} title={playlist.title} />
+          </>
         )}
         <EmbedSnippet
           songId={
