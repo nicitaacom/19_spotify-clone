@@ -162,6 +162,8 @@ const AddASongModal = () => {
   const [embeddedImage, setEmbeddedImage] = useState<File | null>(null)
   const [readingMetadata, setReadingMetadata] = useState(false)
   const [tags, setTags] = useState<string[]>([])
+  const [translatingTags, setTranslatingTags] = useState(false)
+  const [uploadTagPreview, setUploadTagPreview] = useState<{ tags: string[]; added: number; full: boolean } | null>(null)
   const playlistSlugInputRef = useRef<HTMLInputElement>(null)
   const imageInputRef = useRef<HTMLInputElement>(null)
   const songInputRef = useRef<HTMLInputElement>(null)
@@ -357,6 +359,8 @@ const AddASongModal = () => {
     preparedAudio.current = null
     setDuplicateSong(null)
     setTags([])
+    setUploadTagPreview(null)
+    setTranslatingTags(false)
     setUploadProgress(0)
     setUploadSpeed("")
     setUploadTimeLeft("")
@@ -839,6 +843,7 @@ const AddASongModal = () => {
       const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
       const typedTags = songTagsWithDraft(visibleTags, tagInput?.value ?? "", Number(tagInput?.dataset.insertIndex ?? visibleTags.length), MAX_ENTERED_SONG_TAGS)
       setIsLoading(true)
+      setUploadTagPreview(null)
       setUploadError("")
       setUploadProgress(0)
       setUploadSpeed("")
@@ -939,7 +944,14 @@ const AddASongModal = () => {
       // the compress percent ends at 99 - the upload counts its own bytes from 0, not on top of that 99
       setUploadProgress(0)
 
-      const submittedTags = await fetchBilingualSongTags(typedTags)
+      setTranslatingTags(typedTags.length > 0 && typedTags.length < MAX_ENTERED_SONG_TAGS)
+      let submittedTags: string[]
+      try {
+        submittedTags = await fetchBilingualSongTags(typedTags)
+      } finally {
+        setTranslatingTags(false)
+      }
+      setUploadTagPreview({ tags: submittedTags, added: submittedTags.filter(tag => !typedTags.includes(tag)).length, full: typedTags.length >= MAX_ENTERED_SONG_TAGS })
 
       const formData = new FormData()
       const uploadId = crypto.randomUUID()
@@ -1007,6 +1019,7 @@ const AddASongModal = () => {
       setCompressSizes(null)
       setIsStoringSong(false)
       setUploadTimeLeft("")
+      setUploadTagPreview(null)
       setIsLoading(false)
     }
   }
@@ -1161,15 +1174,18 @@ const AddASongModal = () => {
           )}
           <SongTagsInput
             key={uploadModal.isOpen ? `open-${uploadCount}` : "closed"}
-            value={visibleTags}
+            value={uploadTagPreview?.tags ?? visibleTags}
             onChange={handleSongTagsChange}
             disabled={isLoading}
+            hideDraft={uploadTagPreview !== null}
             playlistTags={playlistSuggestionTags}
             excludedTags={dismissedPlaylistTags}
             showGeneralSuggestions={!selectedPlaylistId}
             playlistLabel={playlistLabel}
             playlistNote={playlistNote}
           />
+          {translatingTags && <p role="status" className="text-xs text-neutral-400">Translating tags…</p>}
+          {uploadTagPreview && uploadTagPreview.tags.length > 0 && <p role="status" className="text-xs text-neutral-400">{uploadTagPreview.added > 0 ? `${uploadTagPreview.added} translated ${uploadTagPreview.added === 1 ? "tag" : "tags"} added.` : uploadTagPreview.full ? "No translations added: the 64-tag limit is full." : "No new translations added."}</p>}
 
           <section className="mt-auto min-w-0 rounded-lg border border-white/10 bg-elevated/50 p-4">
             <div className="mb-3 text-sm font-medium text-white">Song preview</div>

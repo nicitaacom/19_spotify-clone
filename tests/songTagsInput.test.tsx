@@ -65,6 +65,17 @@ test('keeps invalid pasted text available for correction', () => {
   expect(screen.getByRole('alert').textContent).toContain('Tag "bad<script>" contains "<" at character 4')
 })
 
+test('hides an unfinished draft in an upload preview and restores it afterwards', async () => {
+  const user = userEvent.setup()
+  const view = render(<SongTagsInput value={['first']} onChange={() => {}} showGeneralSuggestions={false} />)
+  const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
+  await user.type(input, 'draft')
+  view.rerender(<SongTagsInput value={['first', 'draft', 'перевод']} onChange={() => {}} showGeneralSuggestions={false} disabled hideDraft />)
+  expect(input.value).toBe('')
+  view.rerender(<SongTagsInput value={['first']} onChange={() => {}} showGeneralSuggestions={false} />)
+  expect(input.value).toBe('draft')
+})
+
 test('allows 64 pasted tags and rejects a 65th tag', () => {
   render(<Editor />)
   const input = screen.getByLabelText('Tags (image that comes with music)') as HTMLInputElement
