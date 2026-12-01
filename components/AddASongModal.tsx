@@ -1068,18 +1068,28 @@ const AddASongModal = () => {
     return uploadSong(values)
   }
 
+  const saveTagDismissals = (dismissed: string[]) => {
+    setDismissedPlaylistTagsState({ key: tagDismissalKey, tags: dismissed })
+    try {
+      writeDismissedPlaylistTags(window.localStorage, tagDismissalKey, dismissed)
+    } catch { /* Keep the dismissal in memory when storage is unavailable. */ }
+  }
+
   const handleSongTagsChange = (nextTags: string[]) => {
     const removed = removedPlaylistTags(visibleTags, nextTags)
     const added = nextTags.filter(tag => !visibleTags.includes(tag))
-    if (tagDismissalKey && (removed.length || added.length)) {
+    const shouldSaveDismissals = Boolean(tagDismissalKey) && (removed.length > 0 || added.length > 0)
+    if (shouldSaveDismissals) {
       const dismissed = Array.from(new Set([...dismissedPlaylistTags.filter(tag => !added.includes(tag)), ...removed]))
-      setDismissedPlaylistTagsState({ key: tagDismissalKey, tags: dismissed })
-      try {
-        if (tagDismissalKey && typeof window !== "undefined") writeDismissedPlaylistTags(window.localStorage, tagDismissalKey, dismissed)
-      } catch { /* Keep the dismissal in memory when storage is unavailable. */ }
+      saveTagDismissals(dismissed)
     }
     setTagsCustomized(true)
     setTags(nextTags)
+    return () => {
+      if (shouldSaveDismissals) saveTagDismissals(dismissedPlaylistTags)
+      setTagsCustomized(tagsCustomized)
+      setTags(visibleTags)
+    }
   }
 
   const uploadWithNewName = (title: string) => {
@@ -1226,6 +1236,7 @@ const AddASongModal = () => {
             key={uploadModal.isOpen ? `open-${uploadCount}` : "closed"}
             value={uploadTagPreview?.tags ?? visibleTags}
             onChange={handleSongTagsChange}
+            undoScope={tagDismissalKey}
             disabled={isLoading}
             hideDraft={uploadTagPreview !== null}
             playlistTags={playlistSuggestionTags}

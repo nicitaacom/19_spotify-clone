@@ -30,6 +30,36 @@ test('inserts typed and pasted tags after the selected tag', async () => {
   expect(songTagsWithDraft(['first', 'last'], 'middle', 1)).toEqual(['first', 'middle', 'last'])
 })
 
+test('Ctrl+Z undoes removal, a pasted batch, and a typed tag in order', async () => {
+  const user = userEvent.setup()
+  render(<Editor initial={['first', 'last']} />)
+  const input = screen.getByLabelText<HTMLInputElement>('Tags (image that comes with music)')
+  const tags = () => JSON.parse(screen.getByRole('status').textContent!)
+  await user.click(screen.getByRole('button', { name: 'Insert tag after first' }))
+  await user.type(input, 'middle{enter}')
+  await user.paste('one\ntwo')
+  await user.keyboard('{Backspace}')
+  expect(tags()).toEqual(['first', 'middle', 'one', 'last'])
+
+  await user.keyboard('{Control>}z{/Control}')
+  expect(tags()).toEqual(['first', 'middle', 'one', 'two', 'last'])
+  await user.keyboard('{Control>}z{/Control}')
+  expect(tags()).toEqual(['first', 'middle', 'last'])
+  await user.keyboard('{Control>}z{/Control}')
+  expect(tags()).toEqual(['first', 'last'])
+  expect(input.dataset.insertIndex).toBe('1')
+  expect(input.value).toBe('')
+})
+
+test('Ctrl+Z leaves browser text undo available while typing a tag draft', async () => {
+  const user = userEvent.setup()
+  render(<Editor initial={['first']} />)
+  const input = screen.getByLabelText<HTMLInputElement>('Tags (image that comes with music)')
+  await user.type(input, 'second{enter}unfinished')
+  expect(fireEvent.keyDown(input, { key: 'z', code: 'KeyZ', ctrlKey: true })).toBe(true)
+  expect(screen.getByRole('button', { name: 'Remove tag second' })).toBeTruthy()
+})
+
 test('clicking between tags focuses the input and pastes a single tag there', async () => {
   const user = userEvent.setup()
   render(<Editor initial={['184-188 first', '188-192 last']} />)
@@ -87,6 +117,18 @@ test('allows 64 pasted tags and rejects a 65th tag', () => {
   fireEvent.paste(input, { clipboardData: { getData: () => tags.join('\n') } })
   expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(tags)
   expect(input.disabled).toBe(true)
+})
+
+test('Ctrl+Z works when adding a tag disables the input at the limit', async () => {
+  const user = userEvent.setup()
+  render(<Editor initial={['first']} maxTags={2} />)
+  const input = screen.getByLabelText<HTMLInputElement>('Tags (image that comes with music)')
+  await user.type(input, 'last{enter}')
+  expect(input.disabled).toBe(true)
+  await user.keyboard('{Control>}z{/Control}')
+  expect(input.disabled).toBe(false)
+  expect(document.activeElement).toBe(input)
+  expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual(['first'])
 })
 
 test('editing allows a saved list containing entered tags and translations', async () => {

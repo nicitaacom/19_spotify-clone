@@ -1,12 +1,24 @@
 "use client"
-import { Fragment, useRef, useState } from "react"
+import { Fragment, useLayoutEffect, useRef, useState } from "react"
 import { FiChevronRight, FiPlus, FiX } from "react-icons/fi"
 import { errorText } from "@/libs/errorText"
 import { normalizeSongTags, songTagsWithDraft, MAX_ENTERED_SONG_TAGS, MAX_SONG_TAG_LENGTH, SONG_TAG_SUGGESTIONS } from "@/libs/songTags"
 
-export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS, hideDraft = false }: {
+interface TagChange {
+  before: string[]
+  after: string[]
+  insertAfter: string | null
+  restore: (() => void) | void
+}
+
+function sameTags(first: string[], second: string[]) {
+  return first.length === second.length && first.every((tag, index) => tag === second[index])
+}
+
+export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS, hideDraft = false, undoScope }: {
   value: string[]
-  onChange: (tags: string[]) => void
+  // Return a callback when undo must also restore state owned by the caller.
+  onChange: (tags: string[]) => void | (() => void)
   disabled?: boolean
   id?: string
   playlistTags?: string[]
@@ -17,16 +29,71 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   compact?: boolean
   maxTags?: number
   hideDraft?: boolean
+  undoScope?: string
 }) {
   const [draft, setDraft] = useState(""), [error, setError] = useState("")
   const [insertAfter, setInsertAfter] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const editorRef = useRef<HTMLDivElement>(null)
+  const history = useRef<TagChange[]>([])
   const insertIndex = insertAfter !== null && value.includes(insertAfter) ? value.indexOf(insertAfter) + 1 : value.length
   const suggestionsRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; scrollScale: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
   const playlistSuggestions = playlistTags.filter(tag => !value.includes(tag))
   const suggestions = showGeneralSuggestions ? SONG_TAG_SUGGESTIONS.filter(tag => !value.includes(tag) && !playlistTags.includes(tag) && !excludedTags.includes(tag)) : []
+
+  useLayoutEffect(() => {
+    history.current = []
+  }, [undoScope])
+
+  useLayoutEffect(() => {
+    const input = inputRef.current
+    if (document.activeElement === editorRef.current && input && !input.disabled) input.focus({ preventScroll: true })
+  }, [value.length, maxTags, disabled])
+
+  const focusTags = (tags: string[]) => {
+    const input = inputRef.current
+    const target = tags.length >= maxTags || input?.disabled ? editorRef.current : input
+    target?.focus({ preventScroll: true })
+  }
+
+  const changeTags = (next: string[], nextInsertAfter = insertAfter) => {
+    if (disabled) return
+    if (!sameTags(value, next)) {
+      const previousChange = history.current.at(-1)
+      if (previousChange && !sameTags(previousChange.after, value)) history.current = []
+      const restore = onChange(next)
+      history.current.push({ before: value, after: next, insertAfter, restore })
+      focusTags(next)
+    }
+    setInsertAfter(nextInsertAfter)
+    setError("")
+  }
+
+  const handleUndo = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const key = event.key.toLowerCase()
+    const isUndoKey = event.code === "KeyZ" || key === "z"
+    const isUndo = isUndoKey && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+    if (!isUndo || disabled || event.defaultPrevented || event.nativeEvent.isComposing) return
+    if (event.target === inputRef.current && draft) return
+
+    const change = history.current.at(-1)
+    if (!change) return
+    if (!sameTags(change.after, value)) {
+      history.current = []
+      return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+    history.current.pop()
+    if (change.restore) change.restore()
+    else onChange(change.before)
+    setInsertAfter(change.insertAfter)
+    setError("")
+    focusTags(change.before)
+  }
 
   const showMoreSuggestions = () => {
     const suggestionsElement = suggestionsRef.current
@@ -44,13 +111,11 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     try {
       const next = songTagsWithDraft(value, candidate, insertIndex, maxTags)
       const prefix = normalizeSongTags([...value.slice(0, insertIndex), ...candidate.split(/[,\r\n]+/)])
-      onChange(next)
-      setInsertAfter(prefix.at(-1) ?? null)
+      changeTags(next, prefix.at(-1) ?? null)
       if (candidate === draft) setDraft("")
-      setError("")
     } catch (issue) { setError(errorText(issue)) }
   }
-  const remove = (tag: string) => { onChange(value.filter(item => item !== tag)); setError("") }
+  const remove = (tag: string, nextInsertAfter = insertAfter) => changeTags(value.filter(item => item !== tag), nextInsertAfter)
 
   const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
     const pasted = event.clipboardData.getData("text")
@@ -61,10 +126,8 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     try {
       const next = songTagsWithDraft(value, combined, insertIndex, maxTags)
       const prefix = normalizeSongTags([...value.slice(0, insertIndex), ...combined.split(/[,\r\n]+/)])
-      onChange(next)
-      setInsertAfter(prefix.at(-1) ?? null)
+      changeTags(next, prefix.at(-1) ?? null)
       setDraft("")
-      setError("")
     } catch (issue) { setDraft(combined.replace(/[\r\n]+/g, ",")); setError(errorText(issue)) }
   }
 
@@ -121,7 +184,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   )
 
   return (
-    <div className={compact ? "min-w-0 space-y-1" : "min-w-0 space-y-2"}>
+    <div ref={editorRef} tabIndex={-1} onKeyDown={handleUndo} className={compact ? "min-w-0 space-y-1" : "min-w-0 space-y-2"}>
       <label htmlFor={id} className="block text-sm text-neutral-300">Tags (image that comes with music)</label>
       <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-0.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
         {value.slice(0, insertIndex).map(renderTag)}
@@ -135,7 +198,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
             if (event.nativeEvent.isComposing) return
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) return
             if (event.key === "Enter" || event.key === ",") { event.preventDefault(); event.stopPropagation(); add() }
-            else if (event.key === "Backspace" && !draft && insertIndex > 0) { event.preventDefault(); const previous = value[insertIndex - 2] ?? null; remove(value[insertIndex - 1]); setInsertAfter(previous) }
+            else if (event.key === "Backspace" && !draft && insertIndex > 0) { event.preventDefault(); remove(value[insertIndex - 1], value[insertIndex - 2] ?? null) }
           }}
           className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${insertIndex > 0 ? "pl-3" : ""} ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
         <button type="button" disabled={disabled || !draft.trim() || value.length >= maxTags}

@@ -41,6 +41,7 @@ vi.mock('@/components/Modal', () => ({ default: function TestModal({ isOpen, onC
 
 import AddASongModal from '@/components/AddASongModal'
 import useUploadModal from '@/hooks/useUploadModal'
+import { playlistTagDismissalKey, readDismissedPlaylistTags, writeDismissedPlaylistTags } from '@/libs/playlistTagDismissals'
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); fixture.translate = false; fixture.translationGate = null; fixture.pathname = '/playlists/test' })
 
@@ -173,6 +174,33 @@ test('playlist autofill skips Russian translations and fills no more than two En
   expect(screen.queryByRole('button', { name: 'Remove tag концентрация' })).toBeNull()
   expect(screen.getAllByRole('button', { name: /^Remove tag / })).toHaveLength(2)
   expect(within(screen.getByRole('group', { name: /Suggested tags/ })).queryByText('+ концентрация')).toBeNull()
+})
+
+test('undo restores the upload tags and their saved playlist preferences', async () => {
+  fixture.localized = false
+  fixture.replace = false
+  fixture.uploads.length = 0
+  const key = playlistTagDismissalKey('test-user', 'p1')
+  writeDismissedPlaylistTags(localStorage, key, ['new1'])
+  useUploadModal.setState({ isOpen: true })
+  render(<AddASongModal />)
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('button', { name: 'Remove tag older' }))
+  expect(readDismissedPlaylistTags(localStorage, key)).toEqual(['new1', 'older'])
+  await user.keyboard('{Control>}z{/Control}')
+  expect(screen.getByRole('button', { name: 'Remove tag older' })).toBeTruthy()
+  expect(readDismissedPlaylistTags(localStorage, key)).toEqual(['new1'])
+
+  await user.click(screen.getByRole('button', { name: '+ new0' }))
+  expect(screen.getByRole('button', { name: 'Remove tag new0' })).toBeTruthy()
+  await user.keyboard('{Control>}z{/Control}')
+  expect(screen.queryByRole('button', { name: 'Remove tag new0' })).toBeNull()
+  expect(screen.getByRole('button', { name: '+ new0' })).toBeTruthy()
+  expect(readDismissedPlaylistTags(localStorage, key)).toEqual(['new1'])
+
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  expect(useUploadModal.getState().isOpen).toBe(false)
 })
 
 const testUploadModes = test.each([false, true])
