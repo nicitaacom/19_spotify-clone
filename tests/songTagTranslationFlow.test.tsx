@@ -19,10 +19,12 @@ test('50 tags allow only 14 translations even if the model returns more', async 
   expect(translate).toHaveBeenCalledWith(entered, 14)
 })
 
-test('a full list remains unchanged without calling the model', async () => {
+test('a full list remains unchanged without a translation request', async () => {
   const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
-  vi.stubGlobal('fetch', (url: string, options: RequestInit) => POST(new Request(`https://example.invalid${url}`, options)))
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
   expect(await fetchBilingualSongTags(tags)).toEqual(tags)
+  expect(request).not.toHaveBeenCalled()
   expect(translate).not.toHaveBeenCalled()
 })
 

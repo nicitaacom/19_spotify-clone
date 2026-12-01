@@ -185,6 +185,7 @@ const AddASongModal = () => {
   const formRef = useRef<HTMLFormElement>(null)
   const submitGuard = useRef(false)
   const preparedAudio = useRef<{ source: File; prepared: File } | null>(null)
+  const translatedTags = useRef<{ key: string; tags: string[] } | null>(null)
 
   useAutoFocus(playlistSlugInputRef, editingPlaylistId !== null, 50)
 
@@ -193,7 +194,7 @@ const AddASongModal = () => {
   const uploadModal = useUploadModal()
   const createPlaylistModal = useCreatePlaylistModal()
 
-  const { user } = useUser()
+  const userId = useUser().user?.id ?? ""
   const router = useRouter()
   const pathname = usePathname()
   const playlistSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
@@ -210,13 +211,13 @@ const AddASongModal = () => {
   const playlistQuery = playlistSearch.trim().toLocaleLowerCase()
   const filteredPlaylists = playlists.filter(playlist => playlist.title.toLocaleLowerCase().includes(playlistQuery))
   const selectedPlaylistId = selectedPlaylist?.id ?? ""
-  const tagDismissalKey = user?.id && selectedPlaylistId ? playlistTagDismissalKey(user.id, selectedPlaylistId) : ""
+  const tagDismissalKey = userId && selectedPlaylistId ? playlistTagDismissalKey(userId, selectedPlaylistId) : ""
   const [dismissedPlaylistTagsState, setDismissedPlaylistTagsState] = useState<{ key: string; tags: string[] }>({ key: "", tags: [] })
   useDismissedPlaylistTags(tagDismissalKey, setDismissedPlaylistTagsState)
   const tagDismissalsReady = !tagDismissalKey || dismissedPlaylistTagsState.key === tagDismissalKey
   const dismissedPlaylistTags = dismissedPlaylistTagsState.key === tagDismissalKey ? dismissedPlaylistTagsState.tags : []
   const [uploadCount, setUploadCount] = useState(0)
-  const playlistRecentTags = usePlaylistRecentTags(selectedPlaylistId, uploadModal.isOpen && Boolean(user), uploadCount)
+  const playlistRecentTags = usePlaylistRecentTags(selectedPlaylistId, uploadModal.isOpen && Boolean(userId), uploadCount)
   const [tagsCustomized, setTagsCustomized] = useState(false)
   const [tagsPlaylistId, setTagsPlaylistId] = useState(selectedPlaylistId)
   const [appliedSuggestionKey, setAppliedSuggestionKey] = useState("")
@@ -325,11 +326,11 @@ const AddASongModal = () => {
   useChallengeRoll(uploadModal.isOpen, uploadCount, setRequiresChallenge)
 
   const fetchPlaylists = useCallback(async () => {
-    if (!user) return []
+    if (!userId) return []
     const { data, error } = await supabaseClient
       .from("19_playlists")
       .select("id, slug, title, updated_at, visibility")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .order("updated_at", { ascending: false })
 
     if (error) {
@@ -350,31 +351,32 @@ const AddASongModal = () => {
         : (mapped.find(p => p.slug === decodeURIComponent(playlistSlug ?? "")) ?? null))
       return mapped
     }
-  }, [user, playlistSlug])
+  }, [userId, playlistSlug])
 
-  const playlistsResetKey = `${uploadModal.isOpen}:${user?.id ?? ""}`
+  const playlistsResetKey = `${uploadModal.isOpen}:${userId}`
   const [prevPlaylistsResetKey, setPrevPlaylistsResetKey] = useState(playlistsResetKey)
   if (playlistsResetKey !== prevPlaylistsResetKey) {
     setPrevPlaylistsResetKey(playlistsResetKey)
-    if (!uploadModal.isOpen || !user) {
+    if (!uploadModal.isOpen || !userId) {
       setPlaylists([])
       setSelectedPlaylist(null)
     }
   }
 
   useEffect(() => {
-    if (!uploadModal.isOpen || !user) return
+    if (!uploadModal.isOpen || !userId) return
     const runFetchPlaylists = async () => {
       await fetchPlaylists()
     }
     runFetchPlaylists()
-  }, [uploadModal.isOpen, user, fetchPlaylists])
+  }, [uploadModal.isOpen, userId, fetchPlaylists])
 
   useSelectCreatedPlaylist(createPlaylistModal.isOpen, fetchPlaylists, setSelectedPlaylist, setPlaylistSearch)
 
   const resetSongForm = () => {
     reset()
     preparedAudio.current = null
+    translatedTags.current = null
     inferredFields.current = { title: "", author: "" }
     setSongMetadata(null)
     setDuplicateSong(null)
@@ -440,7 +442,7 @@ const AddASongModal = () => {
   const savePlaylistSlug = async (event: React.SyntheticEvent, playlist: PlaylistOption) => {
     event.preventDefault()
     event.stopPropagation()
-    if (!user) {
+    if (!userId) {
       setPlaylistSlugError("Sign in to edit this playlist URL.")
       toast.error("Sign in to edit this playlist URL.")
       return
@@ -467,7 +469,7 @@ const AddASongModal = () => {
         .from("19_playlists")
         .update({ slug, updated_at: new Date().toISOString() })
         .eq("id", playlist.id)
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .select("id")
         .maybeSingle()
 
@@ -684,15 +686,17 @@ const AddASongModal = () => {
   const getSongDuration = (file: File): Promise<number> => {
     return new Promise((resolve, reject) => {
       const audio = new Audio()
-      audio.src = URL.createObjectURL(file)
+      const source = URL.createObjectURL(file)
+      audio.preload = "metadata"
       audio.onloadedmetadata = () => {
-        URL.revokeObjectURL(audio.src)
+        URL.revokeObjectURL(source)
         resolve(audio.duration)
       }
       audio.onerror = () => {
-        URL.revokeObjectURL(audio.src)
+        URL.revokeObjectURL(source)
         reject(new Error(`Could not read audio metadata for "${file.name}".`))
       }
+      audio.src = source
     })
   }
 
@@ -865,10 +869,57 @@ const AddASongModal = () => {
     })
   }
 
+  const prepareUploadAudio = async (source: File, duration: number) => {
+    const cached = preparedAudio.current
+    if (cached?.source === source) return cached.prepared
+
+    setIsPreparingAudio(true)
+    try {
+      const { prepareSongUpload } = await import("@/libs/songUpload")
+      let shownPercent = 0
+      const prepared = await prepareSongUpload(source, duration, percent => {
+        const progress = Math.min(99, Math.max(0, Math.round(percent)))
+        if (progress === shownPercent) return
+        shownPercent = progress
+        setUploadProgress(progress)
+      }, (fromBytes, toBytes) => setCompressSizes({ fromBytes, toBytes }))
+      preparedAudio.current = { source, prepared }
+      return prepared
+    } finally {
+      setIsPreparingAudio(false)
+      setCompressSizes(null)
+      setUploadProgress(0)
+    }
+  }
+
+  const prepareUploadTags = async (typedTags: string[], signal: AbortSignal): Promise<{ tags: string[] } | { error: unknown }> => {
+    const key = JSON.stringify(typedTags)
+    const cached = translatedTags.current
+    const cachedTags = cached?.key === key ? cached.tags : undefined
+    const full = typedTags.length >= MAX_ENTERED_SONG_TAGS
+    const needsTranslation = !cachedTags && typedTags.length > 0 && !full
+    setTranslatingTags(needsTranslation)
+    try {
+      const tags = needsTranslation ? await fetchBilingualSongTags(typedTags, signal) : cachedTags ?? typedTags
+      if (!signal.aborted) {
+        if (needsTranslation) translatedTags.current = { key, tags }
+        const entered = new Set(typedTags)
+        setUploadTagPreview({ tags, added: tags.filter(tag => !entered.has(tag)).length, full })
+      }
+      return { tags }
+    } catch (error) {
+      // Let conversion finish so a retry after a translation failure can reuse the prepared file.
+      return { error }
+    } finally {
+      if (!signal.aborted) setTranslatingTags(false)
+    }
+  }
+
   const uploadSong = async (values: FieldValues, replaceSongId?: number) => {
     if (songCreateBusy || submitGuard.current) return
     songCreateBusy = true
     submitGuard.current = true
+    const translation = new AbortController()
     try {
       const form = formRef.current
       const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
@@ -882,19 +933,19 @@ const AddASongModal = () => {
       setIsStoringSong(false)
 
       const imageFile = values.image?.[0] ?? embeddedImage
-      let songFile = values.song?.[0]
+      const source: File | undefined = values.song?.[0]
 
-      if (!user) {
+      if (!userId) {
         setUploadError("You must be logged in to upload.")
         setIsLoading(false)
         return
       }
-      if (!songFile) {
+      if (!source) {
         setUploadError("Please select an audio file.")
         setIsLoading(false)
         return
       }
-      const songChoiceError = songInputError(songFile.name, songFile.type)
+      const songChoiceError = songInputError(source.name, source.type)
       if (songChoiceError) {
         clearSongPicker()
         setUploadError(songChoiceError)
@@ -916,18 +967,17 @@ const AddASongModal = () => {
         setIsLoading(false)
         return
       }
-      await ensureFileIsReadable(songFile, "song")
-      await ensureFileIsReadable(imageFile, "image")
       if (!selectedPlaylist) {
         setUploadError("Select a playlist before uploading.")
         setIsLoading(false)
         return
       }
+      await Promise.all([ensureFileIsReadable(source, "song"), ensureFileIsReadable(imageFile, "image")])
 
       let duration: number
       try {
-        const parsedDuration = songMetadata?.file === songFile ? songMetadata?.duration : undefined
-        duration = parsedDuration ?? await getSongDuration(songFile)
+        const parsedDuration = songMetadata?.file === source ? songMetadata.duration : undefined
+        duration = parsedDuration ?? await getSongDuration(source)
         const limit = 10
         if (duration / 3600 > limit) {
           setUploadError(`Song is too long. The limit is ${limit} hours.`)
@@ -956,34 +1006,11 @@ const AddASongModal = () => {
         }
       }
 
-      const cachedAudio = preparedAudio.current
-      if (cachedAudio && cachedAudio.source === songFile) {
-        songFile = cachedAudio.prepared
-      } else {
-        setIsPreparingAudio(true)
-        const { prepareSongUpload } = await import("@/libs/songUpload")
-        const source = songFile
-        songFile = await prepareSongUpload(
-          songFile,
-          duration,
-          percent => setUploadProgress(Math.min(99, Math.max(0, percent))),
-          (fromBytes, toBytes) => setCompressSizes({ fromBytes, toBytes }),
-        )
-        preparedAudio.current = { source, prepared: songFile }
-      }
-      setIsPreparingAudio(false)
-      setCompressSizes(null)
-      // the compress percent ends at 99 - the upload counts its own bytes from 0, not on top of that 99
-      setUploadProgress(0)
-
-      setTranslatingTags(typedTags.length > 0 && typedTags.length < MAX_ENTERED_SONG_TAGS)
-      let submittedTags: string[]
-      try {
-        submittedTags = await fetchBilingualSongTags(typedTags)
-      } finally {
-        setTranslatingTags(false)
-      }
-      setUploadTagPreview({ tags: submittedTags, added: submittedTags.filter(tag => !typedTags.includes(tag)).length, full: typedTags.length >= MAX_ENTERED_SONG_TAGS })
+      const [songFile, tagResult] = await Promise.all([
+        prepareUploadAudio(source, duration),
+        prepareUploadTags(typedTags, translation.signal),
+      ])
+      if ("error" in tagResult) throw tagResult.error
 
       const formData = new FormData()
       const uploadId = crypto.randomUUID()
@@ -997,14 +1024,13 @@ const AddASongModal = () => {
       formData.append("author", values.author)
       formData.append("isPaid", values.isPaid ? "true" : "false")
       formData.append("requiresLogin", values.requiresLogin ? "true" : "false")
-      formData.append("tags", JSON.stringify(submittedTags))
+      formData.append("tags", JSON.stringify(tagResult.tags))
       if (selectedPlaylist) {
         formData.append("playlistId", selectedPlaylist.id)
         formData.append("playlistSlug", selectedPlaylist.slug)
       }
 
-      await ensureFileIsReadable(songFile, "song")
-      await ensureFileIsReadable(imageFile, "image")
+      await Promise.all([ensureFileIsReadable(songFile, "song"), ensureFileIsReadable(imageFile, "image")])
       const storedQuery = new URLSearchParams({
         title: String(values.title ?? "").trim(),
         author: String(values.author ?? "").trim(),
@@ -1020,6 +1046,7 @@ const AddASongModal = () => {
       router.refresh()
       reset()
       preparedAudio.current = null
+      translatedTags.current = null
       inferredFields.current = { title: "", author: "" }
       setSongMetadata(null)
       setTags([])
@@ -1046,9 +1073,11 @@ const AddASongModal = () => {
         setUploadError(isSameSongExistsMessage(message) ? message : errorText(error))
       }
     } finally {
+      translation.abort()
       songCreateBusy = false
       submitGuard.current = false
       setIsPreparingAudio(false)
+      setTranslatingTags(false)
       setCompressSizes(null)
       setIsStoringSong(false)
       setUploadTimeLeft("")
@@ -1403,7 +1432,7 @@ const AddASongModal = () => {
             )}
             {isLoading ? (
               <span className="relative">
-                {uploadButtonLabel({
+                {translatingTags && !isPreparingAudio ? "Waiting for tag translations…" : uploadButtonLabel({
                   preparing: isPreparingAudio,
                   compressSizes,
                   storing: isStoringSong,

@@ -1,12 +1,14 @@
 import { httpErrorMessage } from "@/libs/errorText"
-import { normalizeSongTags } from "@/libs/songTags"
+import { MAX_SONG_TAGS, normalizeSongTags } from "@/libs/songTags"
 
-export async function fetchBilingualSongTags(tags: string[]): Promise<string[]> {
-  if (tags.length === 0) return []
+export async function fetchBilingualSongTags(tags: string[], signal?: AbortSignal): Promise<string[]> {
+  const current = normalizeSongTags(tags)
+  if (current.length === 0 || current.length >= MAX_SONG_TAGS) return current
   const response = await fetch("/api/songs/tag-translations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tags }),
+    body: JSON.stringify({ tags: current }),
+    signal,
   })
   const bodyText = await response.text()
   if (!response.ok) {

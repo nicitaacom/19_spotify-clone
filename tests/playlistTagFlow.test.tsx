@@ -3,12 +3,33 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-const fixture = vi.hoisted(() => ({ uploads: [] as FormData[], queries: [] as string[], replace: false, localized: false, translate: false, pathname: '/playlists/test', translationGate: null as Promise<void> | null }))
+const fixture = vi.hoisted(() => ({
+  uploads: [] as FormData[], queries: [] as string[], replace: false, localized: false, translate: false,
+  pathname: '/playlists/test', translationGate: null as Promise<void> | null, audioGate: null as Promise<void> | null,
+  translations: 0, audioPreparations: 0, translationSignal: undefined as AbortSignal | undefined,
+}))
 vi.mock('next/navigation', () => ({ usePathname: () => fixture.pathname, useRouter: () => ({ refresh() {}, replace() {} }) }))
 vi.mock('next/image', () => ({ default: () => null }))
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'test-user' }, subscription: null }) }))
 vi.mock('@/hooks/useVerifyHuman', () => ({ useVerifyHuman: () => ({ isVerified: true, resetTurnstileFn() {}, shouldRenderChallenge: false }) }))
-vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[]) => { if (fixture.translationGate) await fixture.translationGate; return fixture.translate ? [...tags, ...tags.slice(0, 64 - tags.length).map((_, index) => `метка${index}`)] : tags } }))
+vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[], signal?: AbortSignal) => {
+  fixture.translations++
+  fixture.translationSignal = signal
+  if (fixture.translationGate) await fixture.translationGate
+  return fixture.translate ? [...tags, ...tags.slice(0, 64 - tags.length).map((_, index) => `метка${index}`)] : tags
+} }))
+vi.mock('@/libs/songUpload', async importOriginal => {
+  const source = await importOriginal<typeof import('@/libs/songUpload')>()
+  return { ...source, prepareSongUpload: async (...args: Parameters<typeof source.prepareSongUpload>) => {
+    fixture.audioPreparations++
+    if (fixture.audioGate) {
+      args[3]?.(166 * 1024 * 1024, 41 * 1024 * 1024)
+      args[2]?.(5)
+      await fixture.audioGate
+    }
+    return source.prepareSongUpload(...args)
+  } }
+})
 vi.mock('@/libs/droppedFileKind', async importOriginal => ({ ...(await importOriginal<typeof import('@/libs/droppedFileKind')>()), coverTypeToStamp: () => null }))
 vi.mock('music-metadata', () => ({ parseBlob: async () => ({ common: {}, format: { duration: 193 } }) }))
 vi.mock('@/libs/supabaseClient', () => ({ default: { from(table: string) {
@@ -43,7 +64,11 @@ import AddASongModal from '@/components/AddASongModal'
 import useUploadModal from '@/hooks/useUploadModal'
 import { playlistTagDismissalKey, readDismissedPlaylistTags, writeDismissedPlaylistTags } from '@/libs/playlistTagDismissals'
 
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); fixture.translate = false; fixture.translationGate = null; fixture.pathname = '/playlists/test' })
+afterEach(() => {
+  cleanup(); localStorage.clear(); vi.unstubAllGlobals()
+  fixture.translate = false; fixture.translationGate = null; fixture.audioGate = null; fixture.pathname = '/playlists/test'
+  fixture.translations = 0; fixture.audioPreparations = 0; fixture.translationSignal = undefined
+})
 
 test('choosing a playlist alone closes without a discard warning', async () => {
   fixture.pathname = '/'
@@ -142,13 +167,21 @@ test('dropping a song checks its inferred title, author, and duration before Cre
   expect(lookup.mock.calls.filter(([url]) => url === '/api/songs/duplicate')).toHaveLength(1)
 })
 
-test('failed upload keeps 50 entered tags while sending 14 translations', async () => {
+const testPreparationOrder = test.each(['translations finish first', 'audio finishes first', 'audio fails'])
+testPreparationOrder('conversion and translation run together (%s)', async outcome => {
   fixture.localized = false
   fixture.replace = false
   fixture.translate = true
   fixture.uploads.length = 0
+  fixture.queries.length = 0
   let finishTranslation = () => {}
   fixture.translationGate = new Promise<void>(resolve => { finishTranslation = resolve })
+  let finishConversion = () => {}
+  let failConversion = () => {}
+  fixture.audioGate = new Promise<void>((resolve, reject) => {
+    finishConversion = resolve
+    failConversion = () => reject(new Error('Audio conversion failed.'))
+  })
   URL.createObjectURL = () => 'blob:test'
   URL.revokeObjectURL = () => {}
   Object.defineProperty(Blob.prototype, 'arrayBuffer', { configurable: true, value: async () => new ArrayBuffer(1) })
@@ -180,8 +213,30 @@ test('failed upload keeps 50 entered tags while sending 14 translations', async 
   await waitFor(() => expect(document.querySelector('button[type=submit]')!.hasAttribute('disabled')).toBe(false))
   await user.click(document.querySelector('button[type=submit]')!)
   expect(await screen.findByText('Translating tags…')).toBeTruthy()
+  expect(await screen.findByText('Converting 166.0 MB -> 41.0 MB… 5%')).toBeTruthy()
   expect(fixture.uploads).toHaveLength(0)
-  act(() => finishTranslation())
+  if (outcome === 'audio fails') {
+    act(() => failConversion())
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Audio conversion failed.'))
+    expect(fixture.translationSignal?.aborted).toBe(true)
+    await act(async () => finishTranslation())
+    expect(screen.queryByText('14 translated tags added.')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /^Remove tag / })).toHaveLength(50)
+    expect(fixture.uploads).toHaveLength(0)
+    return
+  }
+  if (outcome === 'translations finish first') {
+    act(() => finishTranslation())
+    expect(await screen.findByText('14 translated tags added.')).toBeTruthy()
+    expect(screen.getByText('Converting 166.0 MB -> 41.0 MB… 5%')).toBeTruthy()
+    expect(fixture.uploads).toHaveLength(0)
+    act(() => finishConversion())
+  } else {
+    act(() => finishConversion())
+    expect(await screen.findByText('Waiting for tag translations…')).toBeTruthy()
+    expect(fixture.uploads).toHaveLength(0)
+    act(() => finishTranslation())
+  }
   await waitFor(() => expect(fixture.uploads).toHaveLength(1))
   expect(screen.getByText('14 translated tags added.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Remove tag метка0' })).toBeTruthy()
@@ -194,10 +249,13 @@ test('failed upload keeps 50 entered tags while sending 14 translations', async 
   succeed = true
   await user.click(document.querySelector('button[type=submit]')!)
   await waitFor(() => expect(fixture.uploads).toHaveLength(2))
+  expect(fixture.translations).toBe(1)
+  expect(fixture.audioPreparations).toBe(1)
   expect(screen.getByText('14 translated tags added.')).toBeTruthy()
   act(() => finishUpload())
   await screen.findByText('Song created.')
   expect(screen.queryByText('14 translated tags added.')).toBeNull()
+  expect(fixture.queries.filter(table => table === '19_playlists')).toHaveLength(1)
 })
 
 test('playlist autofill skips Russian translations and fills no more than two English tags', async () => {
