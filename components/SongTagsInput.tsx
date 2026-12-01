@@ -136,7 +136,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
             if (event.key === "Enter" || event.key === ",") { event.preventDefault(); event.stopPropagation(); add() }
             else if (event.key === "Backspace" && !draft && insertIndex > 0) { event.preventDefault(); const previous = value[insertIndex - 2] ?? null; remove(value[insertIndex - 1]); setInsertAfter(previous) }
           }}
-          className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
+          className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${insertIndex > 0 ? "pl-3" : ""} ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
         <button type="button" disabled={disabled || !draft.trim() || value.length >= maxTags}
           onClick={() => add()} aria-label="Add tag" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neon hover:bg-neon/10 disabled:opacity-40"><FiPlus size={16} /></button>
         {value.slice(insertIndex).map((tag, index) => renderTag(tag, insertIndex + index))}
