@@ -5,12 +5,11 @@ import { FieldValues, SubmitHandler, useForm, useWatch } from "react-hook-form"
 import toast from "react-hot-toast"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { FiCornerDownLeft, FiX } from "react-icons/fi"
+import { FiX } from "react-icons/fi"
 
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useOwnerStore from "@/hooks/useOwnerStore"
-import { useHotkey } from "@/hooks/useHotkey"
 import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
@@ -20,12 +19,9 @@ import type { Song } from "@/types"
 
 import AccessCheckbox from "./AccessCheckbox"
 import CoverImage from "./CoverImage"
-import Modal from "./Modal"
+import EditModal from "./EditModal"
 import Input from "./Input"
-import Button from "./Button"
 import { SongTagsInput } from "./SongTagsInput"
-
-const SAVE_SONG_HOTKEY_MODIFIERS: Array<"ctrl"> = ["ctrl"]
 
 function useCoverPreview(song: Song | null, files: FileList | null) {
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null)
@@ -49,7 +45,6 @@ const EditSongModal = () => {
   const [addingCurrentPlaylist, setAddingCurrentPlaylist] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [removingPlaylistId, setRemovingPlaylistId] = useState<string | null>(null)
-  const formRef = useRef<HTMLFormElement>(null)
   const submitGuard = useRef(false)
   const [songPlaylistRows, setSongPlaylistRows] = useState<{ songId: string; complete: boolean; items: { id: string; slug: string; title: string; canRemove: boolean }[] } | null>(null)
   const [tagDraft, setTagDraft] = useState<{ songId: string; tags: string[] } | null>(null)
@@ -62,7 +57,6 @@ const EditSongModal = () => {
   const knownPlaylists = localPlaylists?.items ?? song?.edit_context?.playlists ?? (playlistId && currentPlaylist ? [currentPlaylist] : [])
   const playlistsReady = Boolean(song?.edit_context || localPlaylists?.complete)
   const needsPlaylist = isOwner && playlistsReady && knownPlaylists.length === 0
-  const isSaveDisabled = isLoading || removingPlaylistId !== null || needsPlaylist
   const activePlaylistId = playlistId && (knownPlaylists.some(playlist => playlist.id === playlistId) || (!playlistsReady && !localPlaylists)) ? playlistId : undefined
 
   const addToCurrentPlaylist = async () => {
@@ -104,14 +98,6 @@ const EditSongModal = () => {
     }
   }
 
-  useHotkey({
-    hotkey: "Enter",
-    modifiers: SAVE_SONG_HOTKEY_MODIFIERS,
-    ignoreRepeat: true,
-    isEnabled: isOpen && !isSaveDisabled && !addToPlaylistOpen,
-    onKeyPressFn: () => formRef.current?.requestSubmit(),
-  })
-
   const { register, handleSubmit, reset, control, setValue } = useForm<FieldValues>({
     defaultValues: { title: "", author: "", image: null, isPaid: false, requiresLogin: false },
   })
@@ -129,10 +115,6 @@ const EditSongModal = () => {
     reset()
     setTagDraft(null)
     setSongPlaylistRows(null)
-  }
-
-  const onChange = (open: boolean) => {
-    if (!open) onClose()
   }
 
   const handleTagsChange = (nextTags: string[]) => {
@@ -196,37 +178,27 @@ const EditSongModal = () => {
     toast.success("Song updated.")
     onUpdate?.({ ...song, title, author, image_path: imagePath, ...(canEditTags ? { tags: submittedTags } : {}), ...(song.edit_context ? { edit_context: { ...song.edit_context, playlists: knownPlaylists } } : {}), is_paid: activePlaylistId ? Boolean(values.isPaid) : song.is_paid, requires_login: activePlaylistId ? Boolean(values.requiresLogin) : song.requires_login, login_restricted: loginRestricted })
     router.refresh()
-    onChange(false)
+    onClose()
   }
 
   return (
-    <Modal
+    <EditModal
       title="Edit song"
       description="Update the song details"
+      heading={song ? `Edit song · #${song.id}` : "Edit song"}
       isOpen={isOpen}
-      onChange={onChange}
-      hideHeader
-      isShowCloseButton={false}
-      contentClassName="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] flex-col overflow-hidden rounded-none p-0 sm:h-[min(820px,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:p-0 md:w-[calc(100%-2rem)] md:max-w-[1100px]"
-      bodyClassName="flex min-h-0 flex-1 flex-col"
+      onClose={onClose}
+      onSubmit={event => {
+        const submit = handleSubmit(onSubmit)
+        return submit(event)
+      }}
+      isSaving={isLoading}
+      saveDisabled={removingPlaylistId !== null || needsPlaylist}
+      saveShortcutPaused={addToPlaylistOpen}
+      footerMessage={needsPlaylist ? "Add this song to a playlist to save." : undefined}
       onExitComplete={() => {
         if (!isOpen) resetEditState()
       }}>
-      <form
-        ref={formRef}
-        onSubmit={event => {
-          const submit = handleSubmit(onSubmit)
-          return submit(event)
-        }}
-        className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-h-12 shrink-0 items-center border-b border-white/30 bg-elevated">
-          <div className="min-w-0 flex-1 px-4 text-center text-sm font-semibold text-white">
-            Edit song{song ? ` · #${song.id}` : ""}
-          </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="flex h-12 w-12 shrink-0 items-center justify-center border-l border-white/30 text-neutral-300 hover:bg-white/10 hover:text-white">
-            <FiX size={19} />
-          </button>
-        </header>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain md:grid md:grid-rows-[minmax(0,1fr)_minmax(9rem,30%)] md:overflow-hidden">
           <div className="flex shrink-0 flex-col md:grid md:min-h-0 md:shrink md:grid-cols-[minmax(300px,38%)_minmax(0,1fr)]">
             <section aria-label="Song details" className="min-w-0 space-y-2.5 border-b border-white/10 p-3 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
@@ -318,25 +290,7 @@ const EditSongModal = () => {
           </section>
         )}
         </div>
-        <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-white/10 bg-elevated px-3 py-2 sm:px-4">
-        <span className="mr-auto hidden text-xs text-neutral-400 sm:block">{needsPlaylist ? "Add this song to a playlist to save." : "Changes apply when saved."}</span>
-        <button type="button" onClick={onClose} className="min-h-10 px-3 text-sm font-medium text-neutral-300 hover:text-white">Cancel</button>
-        <Button disabled={isSaveDisabled} type="submit" className="min-h-10 w-auto min-w-28 rounded-none px-4 py-2">
-          {isLoading ? "Saving..." : (
-            <span className="inline-flex items-center justify-center gap-2">
-              <span>Save</span>
-              {!isSaveDisabled && (
-                <span aria-hidden="true" title="Keyboard shortcut: Ctrl+Enter" className="inline-flex items-center gap-1 rounded border border-black/20 px-1.5 py-0.5 text-xs font-medium leading-none text-black/75">
-                  <kbd>Ctrl</kbd><span>+</span><FiCornerDownLeft size={13} />
-                </span>
-              )}
-              <span className="sr-only">Keyboard shortcut: Ctrl+Enter</span>
-            </span>
-          )}
-        </Button>
-        </footer>
-      </form>
-    </Modal>
+    </EditModal>
   )
 }
 

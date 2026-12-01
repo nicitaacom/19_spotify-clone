@@ -1,23 +1,30 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { FiArrowUp, FiArrowDown, FiX } from "react-icons/fi"
 import { PlaylistDetail, PlaylistVisibility } from "@/types"
-import Modal from "@/components/Modal"
+import CoverImage from "@/components/CoverImage"
+import EditModal from "@/components/EditModal"
 import Input from "@/components/Input"
-import Button from "@/components/Button"
 import PlaylistCommerceFields from "@/components/PlaylistCommerceFields"
 import { normalizeYoutubePlaylist, parsePlaylistPrice } from "@/libs/commerceRules"
 import { errorText, readJsonBody } from "@/libs/errorText"
+import { getSupabasePublicUrl } from "@/libs/helpers"
 import supabaseClient from "@/libs/supabaseClient"
+import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
 import DeletePlaylistButton from "./DeletePlaylistButton"
+
+const trackButtonClassName = "flex h-9 w-8 shrink-0 items-center justify-center rounded-md hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent sm:w-10"
 
 export default function PlaylistEditor({ playlist, onClose }: { playlist: PlaylistDetail; onClose: () => void }) {
   const router = useRouter()
+  const confirmationOpen = useAreYouSureModals(state => state.currentModalId !== null)
   const commerce = playlist.commerce
   const owner = Boolean(commerce?.can_manage)
+  const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
+  const submitGuard = useRef(false)
   const [title, setTitle] = useState(playlist.title)
   const [description, setDescription] = useState(playlist.description ?? "")
   const [visibility, setVisibility] = useState<PlaylistVisibility>(playlist.visibility)
@@ -34,8 +41,10 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
     setSongs(next)
   }
 
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (submitGuard.current || !title.trim() || confirmationOpen) return
+    submitGuard.current = true
     setBusy(true)
     setError("")
     try {
@@ -96,63 +105,82 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
     } catch (error) {
       setError(errorText(error))
     } finally {
+      submitGuard.current = false
       setBusy(false)
     }
   }
 
   return (
-    <Modal
+    <EditModal
       isOpen
-      onChange={open => {
-        if (!open && !busy) onClose()
-      }}
       title="Edit playlist"
-      description="Update the details and choose what listeners can access."
-      contentClassName="md:max-w-2xl overflow-y-auto">
-      <form onSubmit={save} className="space-y-5 pb-6">
-        <fieldset disabled={busy} className="space-y-4">
-          <label className="block space-y-2 text-sm">
-            <span>Playlist title</span>
-            <Input value={title} required maxLength={200} onChange={e => setTitle(e.target.value)} />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span>Description</span>
-            <textarea
-              value={description}
-              maxLength={5000}
-              onChange={e => setDescription(e.target.value)}
-              rows={3}
-              className="w-full rounded-md border border-white/10 bg-elevated p-3 focus:outline-neon"
-            />
-          </label>
-          <label className="block space-y-2 text-sm">
-            <span>Visibility</span>
-            <select
-              value={visibility}
-              onChange={e => setVisibility(e.target.value as PlaylistVisibility)}
-              className="w-full rounded-md border border-white/10 bg-elevated p-3">
-              <option value="public">Public</option>
-              <option value="unlisted">Unlisted</option>
-              <option value="private">Private</option>
-            </select>
-          </label>
-          {owner && (
-            <>
-              <PlaylistCommerceFields price={price} youtube={youtube} onPrice={setPrice} onYoutube={setYoutube} />
-              <p className="text-xs leading-5 text-neutral-400">
-                Playlists with at least one paid track can be purchased at this price. Price changes only affect new
-                purchases.
-              </p>
-            </>
-          )}
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium">Tracks · {songs.length}</h3>
-            {!songs.length && (
-              <p className="text-sm text-neutral-400">Add songs from the library after saving this playlist.</p>
+      description="Update playlist details, access, and tracks"
+      onClose={onClose}
+      onSubmit={save}
+      isSaving={busy}
+      saveDisabled={!title.trim()}
+      closeDisabled={busy}
+      saveShortcutPaused={confirmationOpen}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain md:grid md:grid-rows-[minmax(0,1fr)_minmax(9rem,30%)] md:overflow-hidden">
+        <div className="flex shrink-0 flex-col md:grid md:min-h-0 md:shrink md:grid-cols-[minmax(300px,38%)_minmax(0,1fr)]">
+          <fieldset aria-label="Playlist details" disabled={busy} className="min-w-0 space-y-2.5 border-b border-white/10 p-3 md:min-h-0 md:overflow-y-auto md:border-b-0 md:border-r md:p-4">
+            <label className="block space-y-1 text-sm text-neutral-300">
+              <span>Title</span>
+              <Input value={title} required maxLength={200} className="py-2" onChange={e => setTitle(e.target.value)} />
+            </label>
+            <label className="block space-y-1 text-sm text-neutral-300">
+              <span>Description</span>
+              <textarea
+                value={description}
+                maxLength={5000}
+                onChange={e => setDescription(e.target.value)}
+                rows={3}
+                className="block w-full min-w-0 resize-y rounded-md border border-white/10 bg-elevated px-3 py-2 focus:border-neon/50 focus:outline-none focus:ring-1 focus:ring-neon/30"
+              />
+            </label>
+            <label className="block space-y-1 text-sm text-neutral-300">
+              <span>Visibility</span>
+              <select
+                value={visibility}
+                onChange={e => setVisibility(e.target.value as PlaylistVisibility)}
+                className="w-full min-w-0 rounded-md border border-white/10 bg-elevated px-3 py-2 focus:border-neon/50 focus:outline-none focus:ring-1 focus:ring-neon/30">
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted</option>
+                <option value="private">Private</option>
+              </select>
+            </label>
+            {owner && (
+              <>
+                <PlaylistCommerceFields compact price={price} youtube={youtube} onPrice={setPrice} onYoutube={setYoutube} />
+                <p className="text-xs text-neutral-400">
+                  Playlists with at least one paid track can be purchased at this price. Price changes only affect new purchases.
+                </p>
+              </>
             )}
+            <div className="space-y-2 border-t border-white/10 pt-2.5">
+              <DeletePlaylistButton id={playlist.id} title={playlist.title} disabled={busy} />
+              <p className="text-xs text-neutral-400">
+                Playlists with purchases can be unlisted and closed to new sales, but cannot be deleted or made private.
+              </p>
+            </div>
+          </fieldset>
+          <section aria-label="Cover preview" className="flex min-h-[13rem] min-w-0 items-center justify-center bg-black md:min-h-0">
+            {coverUrl ? (
+              <div className="relative aspect-square h-auto max-h-[min(55vw,320px)] w-[min(55vw,320px)] max-w-full md:h-[min(75%,320px)] md:w-auto">
+                <CoverImage key={coverUrl} src={coverUrl} alt="Playlist cover preview" fill sizes="320px" unoptimized className="object-contain" />
+              </div>
+            ) : (
+              <p className="text-sm text-neutral-300">No cover image</p>
+            )}
+          </section>
+        </div>
+        <fieldset aria-label="Playlist tracks" disabled={busy} className="min-w-0 shrink-0 space-y-3 border-t border-white/10 bg-surface p-3 text-sm text-neutral-300 md:min-h-0 md:shrink md:overflow-y-auto md:p-4">
+          <h3 className="font-semibold text-white">Tracks · {songs.length}</h3>
+          {!songs.length && <p>Add songs from the library after saving this playlist.</p>}
+          <ul className="space-y-1.5">
             {songs.map((item, index) => (
-              <div key={item.song_id} className="flex items-center gap-2 rounded-lg bg-elevated px-3 py-2">
-                <span className="min-w-0 flex-1 truncate text-sm">{item.song.title}</span>
+              <li key={item.song_id} className="flex min-w-0 items-center gap-0.5 border-b border-white/10 bg-elevated/40 pl-3 sm:gap-2">
+                <span className="min-w-0 flex-1 break-words py-2">{item.song.title}</span>
                 {owner && (
                   <select
                     aria-label={`Access for ${item.song.title}`}
@@ -166,7 +194,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
                         )
                       )
                     }
-                    className="rounded border border-white/10 bg-surface p-2 text-xs">
+                    className="shrink-0 rounded border border-white/10 bg-surface p-1.5 text-xs sm:p-2">
                     <option value="free">Free</option>
                     <option value="paid">Paid</option>
                   </select>
@@ -176,7 +204,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
                   aria-label={`Move ${item.song.title} up`}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
-                  className="p-2 disabled:opacity-25">
+                  className={trackButtonClassName}>
                   <FiArrowUp />
                 </button>
                 <button
@@ -184,33 +212,22 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
                   aria-label={`Move ${item.song.title} down`}
                   disabled={index === songs.length - 1}
                   onClick={() => move(index, 1)}
-                  className="p-2 disabled:opacity-25">
+                  className={trackButtonClassName}>
                   <FiArrowDown />
                 </button>
                 <button
                   type="button"
                   aria-label={`Remove ${item.song.title}`}
                   onClick={() => setSongs(songs.filter(s => s.song_id !== item.song_id))}
-                  className="p-2 text-neutral-400 hover:text-red-400">
+                  className={`${trackButtonClassName} text-neutral-400 hover:text-red-300`}>
                   <FiX />
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </fieldset>
-        {error && (
-          <p role="alert" className="text-sm text-red-300">
-            {error}
-          </p>
-        )}
-        <Button type="submit" disabled={busy || !title.trim()}>
-          {busy ? "Saving…" : "Save changes"}
-        </Button>
-        <DeletePlaylistButton id={playlist.id} title={playlist.title} disabled={busy} />
-        <p className="text-xs text-neutral-500">
-          Playlists with purchases can be unlisted and closed to new sales, but cannot be deleted or made private.
-        </p>
-      </form>
-    </Modal>
+      </div>
+      {error && <p role="alert" className="max-h-24 shrink-0 overflow-y-auto break-words border-t border-white/10 px-3 py-2 text-sm text-red-300 sm:px-4">{error}</p>}
+    </EditModal>
   )
 }
