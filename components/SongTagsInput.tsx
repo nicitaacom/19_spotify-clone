@@ -4,7 +4,7 @@ import { FiChevronRight, FiPlus, FiX } from "react-icons/fi"
 import { errorText } from "@/libs/errorText"
 import { normalizeSongTags, songTagsWithDraft, MAX_ENTERED_SONG_TAGS, MAX_SONG_TAG_LENGTH, SONG_TAG_SUGGESTIONS } from "@/libs/songTags"
 
-export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS }: {
+export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS, hideDraft = false }: {
   value: string[]
   onChange: (tags: string[]) => void
   disabled?: boolean
@@ -16,6 +16,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   showGeneralSuggestions?: boolean
   compact?: boolean
   maxTags?: number
+  hideDraft?: boolean
 }) {
   const [draft, setDraft] = useState(""), [error, setError] = useState("")
   const [insertAfter, setInsertAfter] = useState<string | null>(null)
@@ -124,7 +125,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       <label htmlFor={id} className="block text-sm text-neutral-300">Tags (image that comes with music)</label>
       <div className={`flex max-h-[4.5rem] min-w-0 flex-wrap items-center gap-0.5 overflow-y-auto overscroll-contain rounded-md border border-white/10 bg-elevated px-2 focus-within:border-neon/50 focus-within:ring-1 focus-within:ring-neon/30 ${compact ? "py-1" : "py-1.5"}`}>
         {value.slice(0, insertIndex).map(renderTag)}
-        <input ref={inputRef} id={id} name="songTagDraft" data-song-tags-input data-insert-index={insertIndex} value={draft} disabled={disabled || value.length >= maxTags}
+        <input ref={inputRef} id={id} name="songTagDraft" data-song-tags-input data-insert-index={insertIndex} value={hideDraft ? "" : draft} disabled={disabled || value.length >= maxTags}
           size={1}
           placeholder="Add a tag (Enter or comma)" title="Add a tag (Enter or comma)" maxLength={MAX_SONG_TAG_LENGTH * maxTags}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`} aria-invalid={Boolean(error)}
