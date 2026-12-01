@@ -193,6 +193,25 @@ function usePlaylistOrderSync(orderedSongs: PlaylistSongWithSong[], playlistId: 
   }, [orderedSongs, playlistId, playlistOrderKey])
 }
 
+function rememberPlaylistSong(playlistId: string, songId: string) {
+  const url = new URL(window.location.href)
+  const historyState = window.history.state
+  const playlistSong = `${playlistId}:${songId}`
+  const currentSongId = url.searchParams.get("songId")
+  if (currentSongId === songId && historyState?.playlistSong === playlistSong) return
+  url.searchParams.set("songId", songId)
+  // Keep the address and history marker together without triggering a Next navigation.
+  History.prototype.replaceState.call(window.history, { ...historyState, playlistSong }, "", `${url.pathname}${url.search}${url.hash}`)
+}
+
+function isReloadedSongLink(songId: string) {
+  const [navigation] = (window.performance.getEntriesByType?.("navigation") ?? []) as PerformanceNavigationTiming[]
+  if (navigation?.type !== "reload") return false
+  const initialUrl = new URL(navigation.name)
+  const initialSongId = initialUrl.searchParams.get("songId")
+  return initialUrl.pathname === window.location.pathname && initialSongId === songId
+}
+
 function usePlaylistSongQuery(
   activeId: string | undefined,
   sourcePlaylistId: string | undefined,
@@ -200,50 +219,31 @@ function usePlaylistSongQuery(
   queue: Song[],
   songId: string,
   deletedIds: ReadonlySet<string>,
-  onPlay: (id: string) => Promise<void>,
+  onPlay: (id: string, autoplay?: boolean) => Promise<void>,
 ) {
   const playedQueryId = useRef("")
-  const queryPlaybackStarted = useRef(false)
   useEffect(() => {
     if (sourcePlaylistId !== playlistId) return
     const id = String(activeId ?? "")
     if (!id || !queue.some(song => String(song.id) === id)) return
-    playedQueryId.current = id
-    const url = new URL(window.location.href)
-    if (url.searchParams.get("songId") === id) return
-    url.searchParams.set("songId", id)
-    const next = `${url.pathname}${url.search}${url.hash}`
-    // Next wraps history.replaceState and fetches the page again. The prototype call only updates the address bar.
-    History.prototype.replaceState.call(window.history, window.history.state, "", next)
+    rememberPlaylistSong(playlistId, id)
   }, [activeId, playlistId, queue, sourcePlaylistId])
   useEffect(() => {
     const id = songId.trim()
     if (!id || deletedIds.has(id)) return
     const player = usePlayer.getState()
-    const currentId = String(player.activeId ?? "")
-    const queryIsActive = currentId === id && player.sourcePlaylistId === playlistId
-    if (queryIsActive) {
-      playedQueryId.current = id
-      queryPlaybackStarted.current = true
-      return
-    }
-    if (player.activeId && player.sourcePlaylistId === playlistId) {
-      playedQueryId.current = id
-      return
-    }
-    if (playedQueryId.current === id && !queryPlaybackStarted.current) return
-    if (queryPlaybackStarted.current && !player.activeId) {
-      queryPlaybackStarted.current = false
-      playedQueryId.current = ""
-    }
+    if (player.activeId && player.sourcePlaylistId === playlistId) return
     if (playedQueryId.current === id) return
+    if (window.history.state?.playlistSong === `${playlistId}:${id}`) return
+    if (isReloadedSongLink(id)) return
     playedQueryId.current = id
     const inPlaylist = queue.some(song => String(song.id) === id)
     if (!inPlaylist) {
       toast.error(`Song ${id} is not in this playlist.`)
       return
     }
-    void onPlay(id)
+    rememberPlaylistSong(playlistId, id)
+    void onPlay(id, false)
   }, [activeId, deletedIds, onPlay, playlistId, queue, songId])
 }
 

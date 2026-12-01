@@ -69,6 +69,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   const {
     ids,
     activeId,
+    isPlaying,
     isLoading,
     playbackCommand,
     playbackCommandId,
@@ -76,6 +77,8 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     seekId,
     repeatMode,
     startPlayback,
+    requestPlaybackCommand,
+    markPlaybackPaused,
     setIsLoading,
     setIsPlaying: setIsPlayingInStore,
     setRepeatMode,
@@ -83,7 +86,6 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   } = usePlayer()
 
   const { volume, setVolume } = useVolumeStore()
-  const [isPlaying, setIsPlaying] = useState(false)
   const [isBuffering, setIsBuffering] = useState(false)
 
   const PlayIcon = song.is_paid ? RiGooglePlayLine : BsPlayFill
@@ -99,7 +101,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   const isBufferingRef = useRef(false)
   const isRecoveringRef = useRef(false)
   const playRequestPendingRef = useRef(false)
-  const lastPlaybackCommandId = useRef(0)
+  const resumeOnRecoveryRef = useRef(false)
   const ignoredPauseEventsRef = useRef(0)
   const recoveryAttemptsRef = useRef(0)
   const recoveryTimerRef = useRef<number | null>(null)
@@ -155,6 +157,8 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
   const playSound = useCallback(() => {
     const currentSound = soundRef.current
+    const wantsPlayback = usePlayer.getState().playbackCommand === "play"
+    if (!wantsPlayback) return
     if (!currentSound || currentSound.playing() || playRequestPendingRef.current) return
 
     if (endHandledRef.current) sameSongReplayRef.current = true
@@ -176,6 +180,27 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     recoveryAttemptsRef.current = 0
     setIsBuffering(false)
   }, [clearRecoveryTimer])
+
+  const recordPaused = useCallback(() => {
+    markPlaybackHealthy()
+    playRequestPendingRef.current = false
+    isPlayingRef.current = false
+    markPlaybackPaused()
+    setMediaPlaybackState("paused")
+    postNowPlayingRef.current(false)
+  }, [markPlaybackHealthy, markPlaybackPaused])
+
+  const pausePlayback = useCallback(() => {
+    const currentSound = soundRef.current
+    const shouldPause = playRequestPendingRef.current || currentSound?.playing()
+    recordPaused()
+    if (shouldPause) currentSound?.pause(activeSoundIdRef.current ?? undefined)
+  }, [recordPaused])
+
+  const refreshAudioForRecovery = useCallback(() => {
+    resumeOnRecoveryRef.current = true
+    onRefreshUrl()
+  }, [onRefreshUrl])
 
   const scheduleStallRecovery = useCallback(() => {
     clearRecoveryTimer()
@@ -261,6 +286,8 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   }, [detachNativeAudioListeners, markPlaybackHealthy, markPlaybackStalled, noteNativePlayback, syncExternalAudioPause])
 
   const recoverStalledPlayback = useCallback(() => {
+    const wantsPlayback = usePlayer.getState().playbackCommand === "play"
+    if (!wantsPlayback) return
     if (!isBufferingRef.current || !isPlayingRef.current) return
     const earlyAudio = getHtml5AudioNode(soundRef.current, activeSoundIdRef.current)
     if (earlyAudio && trackFinished(earlyAudio.duration, earlyAudio.currentTime, earlyAudio.ended)) {
@@ -282,7 +309,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     if (expiresAt && Date.now() >= expiresAt - 10_000) {
       const position = seekCurrentSound()
       if (typeof position === "number") setSavedPosition(position)
-      onRefreshUrl()
+      refreshAudioForRecovery()
       return
     }
 
@@ -340,7 +367,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     scheduleStallRecovery,
     expiresAt,
     markPlaybackHealthy,
-    onRefreshUrl,
+    refreshAudioForRecovery,
     seekCurrentSound,
     setSavedPosition,
   ])
@@ -348,15 +375,6 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   useEffect(() => {
     recoverStalledPlaybackRef.current = recoverStalledPlayback
   }, [recoverStalledPlayback])
-
-  const cancelStalledPlayback = useCallback(() => {
-    markPlaybackHealthy()
-    playRequestPendingRef.current = false
-    isPlayingRef.current = false
-    setIsPlaying(false)
-    setIsPlayingInStore(false)
-    soundRef.current?.pause()
-  }, [markPlaybackHealthy, setIsPlayingInStore])
 
   const playTrack = useCallback((id: string) => {
     const currentSound = soundRef.current
@@ -367,12 +385,12 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       seekCurrentSound(0)
       setSavedPosition(0)
       progressStore.setProgress(0)
-      if (!currentSound.playing()) playSound()
+      if (!currentSound.playing()) requestPlaybackCommand("play")
       return
     }
 
     startPlayback(id)
-  }, [activeId, playSound, seekCurrentSound, setSavedPosition, startPlayback])
+  }, [activeId, requestPlaybackCommand, seekCurrentSound, setSavedPosition, startPlayback])
 
   const onPlayNext = useCallback(() => {
     const state = usePlayer.getState()
@@ -458,6 +476,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     const songId = String(song.id)
     const started = hasStartedRef.current || isPlayingRef.current || isBufferingRef.current || isRecoveringRef.current
     const state = usePlayer.getState()
+    if (state.playbackCommand !== "play") return
     const queueIds = state.ids.map(id => String(id))
     const index = queueIds.indexOf(songId)
     const nextId = index >= 0 ? queueIds[index + 1] : undefined
@@ -479,7 +498,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       if (!started) openAttemptsBySong.set(songId, openAttempts + 1)
       const position = seekCurrentSound()
       if (typeof position === "number" && position > 0) setSavedPosition(position)
-      onRefreshUrl()
+      refreshAudioForRecovery()
       return
     }
 
@@ -487,19 +506,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       console.warn("[player] recoverable media error for", songUrl, err)
       if (!isPlayingRef.current) {
         isPlayingRef.current = true
-        setIsPlaying(true)
         setIsPlayingInStore(true)
       }
       if (!isBufferingRef.current) markPlaybackStalled()
       return
     }
 
-    markPlaybackHealthy()
-    playRequestPendingRef.current = false
-    setIsLoading(false)
-    setIsPlaying(false)
-    isPlayingRef.current = false
-    setIsPlayingInStore(false)
+    recordPaused()
 
     const reportAudioFailure = (prefix: string) => {
       const audio = getHtml5AudioNode(soundRef.current, activeSoundIdRef.current)
@@ -535,24 +548,14 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       if (endHandledRef.current) return
       const playerState = usePlayer.getState()
       if (String(playerState.activeId) !== String(song.id)) return
+      if (playerState.playbackCommand !== "play") return
       endHandledRef.current = true
-      playRequestPendingRef.current = false
-      setIsPlaying(false)
-      isPlayingRef.current = false
-      setIsPlayingInStore(false)
-      if (recoveryTimerRef.current !== null) {
-        window.clearTimeout(recoveryTimerRef.current)
-        recoveryTimerRef.current = null
-      }
-      isBufferingRef.current = false
-      isRecoveringRef.current = false
-      setIsBuffering(false)
       const audio = nativeAudioRef.current
       if (audio) {
         audio.loop = false
         if (!audio.paused) audio.pause()
       }
-      soundRef.current?.pause(activeSoundIdRef.current ?? undefined)
+      pausePlayback()
       if (playerState.repeatMode === "one") {
         playTrack(song.id)
         return
@@ -563,21 +566,25 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       const currentSongId = String(song.id)
       if (nextId && nextId !== currentSongId) onPlayNext()
     }
-  }, [onPlayNext, playTrack, setIsPlayingInStore, song.id])
+  }, [onPlayNext, pausePlayback, playTrack, song.id])
 
-  const [, { pause, sound }] = useSound(songUrl, {
+  const [, { sound }] = useSound(songUrl, {
     volume: volumeForHowl(volume),
     format: [song.song_path?.toLowerCase().endsWith(".m4a") ? "mp4" : "mp3"],
     // html5: true streams via <audio> instead of decoding the whole file into Web Audio API memory.
     // Without it, large MP3s (>~10MB) fail with "Decoding audio data failed" in the browser.
     html5: true,
     onplay: (id: number) => {
-      const activeIdAtPlay = usePlayer.getState().activeId
-      if (activeIdAtPlay !== song.id) return
+      const state = usePlayer.getState()
+      if (state.activeId !== song.id) return
       activeSoundIdRef.current = id
+      if (state.playbackCommand !== "play") {
+        pausePlayback()
+        return
+      }
       const position = seekCurrentSound()
       const replayingThisSong = sameSongReplayRef.current
-      const repeatMode = usePlayer.getState().repeatMode
+      const repeatMode = state.repeatMode
       sameSongReplayRef.current = false
       if (
         !replayingThisSong &&
@@ -597,7 +604,6 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       openAttemptsBySong.delete(String(song.id))
       skippedInARow = 0
       playRequestPendingRef.current = false
-      setIsPlaying(true)
       isPlayingRef.current = true
       setIsPlayingInStore(true)
       setMediaPlaybackState("playing")
@@ -606,7 +612,6 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       postNowPlayingRef.current(true)
     },
     onend: () => {
-      postNowPlayingRef.current(false)
       handleEndRef.current()
     },
     onpause: () => {
@@ -618,13 +623,8 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       }
       if (isBufferingRef.current || isRecoveringRef.current) return
       if (!isPlayingRef.current) return
-      playRequestPendingRef.current = false
-      markPlaybackHealthy()
-      setIsPlaying(false)
-      isPlayingRef.current = false
-      setIsPlayingInStore(false)
-      setMediaPlaybackState("paused")
-      postNowPlayingRef.current(false)
+      if (soundRef.current?.playing()) return
+      recordPaused()
     },
     onloaderror: (_id: number, err: unknown) => {
       const activeIdAtLoadError = usePlayer.getState().activeId
@@ -640,10 +640,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       const errText = typeof err === "string" ? err : err instanceof Error ? err.message : ""
       const errName = err instanceof DOMException ? err.name : ""
       if (errName === "NotAllowedError" || errText.includes("user interaction")) {
-        setIsPlaying(false)
-        isPlayingRef.current = false
-        setIsPlayingInStore(false)
-        setIsLoading(false)
+        recordPaused()
         return
       }
       if (isRecoveringRef.current) {
@@ -688,16 +685,23 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     return () => {
       playRequestPendingRef.current = false
       const pos = seekCurrentSound()
-      const activeIdAtCleanup = usePlayer.getState().activeId
-      if (activeIdAtCleanup === song.id && typeof pos === "number" && pos > 0) setSavedPosition(pos)
+      const state = usePlayer.getState()
+      if (state.activeId === song.id) {
+        if (typeof pos === "number" && pos > 0) setSavedPosition(pos)
+        const handledPlay = state.playbackCommand === "play" && state.playbackCommandId === state.handledPlaybackCommandId
+        if (handledPlay && !resumeOnRecoveryRef.current) state.markPlaybackPaused()
+        else {
+          state.setIsPlaying(false)
+          if (handledPlay) state.requestPlaybackCommand("play")
+        }
+      }
+      resumeOnRecoveryRef.current = false
       if (soundRef.current === sound) soundRef.current = null
       activeSoundIdRef.current = null
-      lastPlaybackCommandId.current = 0
       isPlayingRef.current = false
-      setIsPlayingInStore(false)
       sound.unload()
     }
-  }, [seekCurrentSound, setIsPlayingInStore, setSavedPosition, song.id, sound])
+  }, [seekCurrentSound, setSavedPosition, song.id, sound])
 
   // Stable refs for mediaSession next/previous handlers
   const onPlayNextRef = useRef(onPlayNext)
@@ -751,30 +755,37 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   useEffect(() => {
     const savedPosition = usePlayer.getState().savedPosition
     if (activeId !== song.id || !sound || playbackCommandId === 0) return
-    if (playbackCommandId === lastPlaybackCommandId.current) return
+    const claimed = usePlayer.getState().claimPlaybackCommand(playbackCommandId)
+    if (!claimed) return
     if (playbackCommand === "pause") {
-      if (isLoading) return
-      lastPlaybackCommandId.current = playbackCommandId
-      if (isBufferingRef.current) cancelStalledPlayback()
-      else pause()
-      return
+      let cancelled = false
+      queueMicrotask(() => {
+        const state = usePlayer.getState()
+        if (cancelled || state.activeId !== song.id || state.playbackCommandId !== playbackCommandId) return
+        pausePlayback()
+      })
+      return () => { cancelled = true }
     }
-    lastPlaybackCommandId.current = playbackCommandId
     if (playbackCommand !== "play") return
+    let removeRestoreListener: (() => void) | undefined
     if (savedPosition > 0) {
       const restorePosition = () => {
+        const state = usePlayer.getState()
+        if (state.activeId !== song.id || state.playbackCommand !== "play" || state.playbackCommandId !== playbackCommandId) return
         seekCurrentSound(savedPosition)
         setSavedPosition(0)
       }
       if (sound.playing()) restorePosition()
-      else sound.once("play", restorePosition)
+      else {
+        sound.once("play", restorePosition)
+        removeRestoreListener = () => { sound.off("play", restorePosition) }
+      }
     }
     playSound()
+    return removeRestoreListener
   }, [
     activeId,
-    cancelStalledPlayback,
-    isLoading,
-    pause,
+    pausePlayback,
     playSound,
     playbackCommand,
     playbackCommandId,
@@ -800,12 +811,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
   const handlePlay = () => {
     if (isLoading && !isPlayingRef.current) return
-    if (isBufferingRef.current) {
-      cancelStalledPlayback()
-      return
-    }
-    if (!isPlaying) playSound()
-    else pause()
+    requestPlaybackCommand(isPlayingRef.current ? "pause" : "play")
   }
 
   const onReplay = () => playTrack(song.id)

@@ -15,13 +15,13 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
   const router = useRouter()
   const authModal = useAuthModal()
 
-  return async (id: string) => {
+  return async (id: string, autoplay = true) => {
     id = String(id)
     const request = ++playbackRequest
     pendingPlayback?.abort()
     pendingPlayback = null
     if (player.activeId === id) {
-      if (!player.isLoading) player.requestPlaybackCommand(player.isPlaying ? "pause" : "play")
+      if (autoplay && !player.isLoading) player.requestPlaybackCommand(player.isPlaying ? "pause" : "play")
       return
     }
     const controller = new AbortController()
@@ -76,7 +76,7 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
         return
       }
       const queue = songs.map(s => ({ ...s, id: String(s.id), ...access[String(s.id)] })).filter(s => s.can_play)
-      player.startPlayback(id, queue, playlistId)
+      player.startPlayback(id, queue, playlistId, autoplay)
     } catch (error) {
       if (request !== playbackRequest) return
       controller.abort()

@@ -16,27 +16,30 @@ interface PlayerStore {
   preloadedSongId?: string
   playbackCommand?: "play" | "pause"
   playbackCommandId: number
+  handledPlaybackCommandId: number
   seek?: number
   seekId: number
   repeatMode: RepeatMode
   savedPosition: number
   sourcePlaylistId?: string
-  startPlayback: (id: string, songs?: Song[], playlistId?: string) => void
+  startPlayback: (id: string, songs?: Song[], playlistId?: string, autoplay?: boolean) => void
   setActiveSong: (song?: Song) => void
   setIsLoading: (isLoading: boolean) => void
   setIsPlaying: (isPlaying: boolean) => void
+  markPlaybackPaused: () => void
   setPreloadedSongId: (songId?: string) => void
   setRepeatMode: (mode: RepeatMode) => void
   setSavedPosition: (pos: number) => void
   togglePlayback: () => void
   stopPlayback: () => void
   requestPlaybackCommand: (command: "play" | "pause") => void
+  claimPlaybackCommand: (id: number) => boolean
   requestSeek: (seek: number) => void
   removeSong: (id: string) => void
   reset: () => void
 }
 
-const usePlayer = create<PlayerStore>(set => ({
+const usePlayer = create<PlayerStore>((set, get) => ({
   songs: [],
   ids: [],
   activeId: undefined,
@@ -46,12 +49,13 @@ const usePlayer = create<PlayerStore>(set => ({
   preloadedSongId: undefined,
   playbackCommand: undefined,
   playbackCommandId: 0,
+  handledPlaybackCommandId: 0,
   seek: undefined,
   seekId: 0,
   repeatMode: "next",
   savedPosition: 0,
   sourcePlaylistId: undefined,
-  startPlayback: (id: string, songs?: Song[], playlistId?: string) => {
+  startPlayback: (id: string, songs?: Song[], playlistId?: string, autoplay = true) => {
     usePlayerProgress.getState().setProgress(0)
     set(state => {
       const queue = songs ?? state.songs
@@ -60,11 +64,11 @@ const usePlayer = create<PlayerStore>(set => ({
         ids: songs ? queue.map(song => String(song.id)) : state.ids,
         activeId: id,
         activeSong: queue.find(song => String(song.id) === id),
-        isLoading: true,
+        isLoading: autoplay,
         isPlaying: false,
         savedPosition: 0,
         seek: undefined,
-        playbackCommand: "play",
+        playbackCommand: autoplay ? "play" : "pause",
         playbackCommandId: state.playbackCommandId + 1,
         sourcePlaylistId: songs ? playlistId : state.sourcePlaylistId,
       }
@@ -73,6 +77,7 @@ const usePlayer = create<PlayerStore>(set => ({
   setActiveSong: (song?: Song) => set({ activeSong: song }),
   setIsLoading: (isLoading: boolean) => set({ isLoading }),
   setIsPlaying: (isPlaying: boolean) => set({ isPlaying }),
+  markPlaybackPaused: () => set({ isPlaying: false, isLoading: false, playbackCommand: "pause" }),
   setPreloadedSongId: (preloadedSongId?: string) => set({ preloadedSongId }),
   setRepeatMode: (repeatMode: RepeatMode) => set({ repeatMode }),
   setSavedPosition: (savedPosition: number) => set({ savedPosition }),
@@ -93,6 +98,12 @@ const usePlayer = create<PlayerStore>(set => ({
       playbackCommand,
       playbackCommandId: state.playbackCommandId + 1,
     })),
+  claimPlaybackCommand: id => {
+    const state = get()
+    if (state.playbackCommandId !== id || state.handledPlaybackCommandId === id) return false
+    set({ handledPlaybackCommandId: id })
+    return true
+  },
   requestSeek: (seek: number) =>
     set(state => ({
       seek,
@@ -123,6 +134,7 @@ const usePlayer = create<PlayerStore>(set => ({
       preloadedSongId: undefined,
       playbackCommand: undefined,
       playbackCommandId: 0,
+      handledPlaybackCommandId: 0,
       seek: undefined,
       seekId: 0,
       repeatMode: "next",

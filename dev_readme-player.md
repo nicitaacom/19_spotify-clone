@@ -52,13 +52,17 @@ Required for large MP3s (>~10MB). Without it the browser tries to decode the ent
 // In useSound onpause callback — guard against duplicate fires
 onpause: () => {
   if (!isPlayingRef.current) return  // ← breaks the loop
-  setIsPlaying(false)
-  isPlayingRef.current = false
-  setIsPlayingInStore(false)
+  recordPaused()
 },
 ```
 
 **Rule going forward:** Any Howler callback (`onpause`, `onplay`, `onend`) must guard against being called when already in the target state. Use `isPlayingRef.current` (a ref, not state) as the guard — refs don't trigger re-renders.
+
+### Bug: Paused music resumes after a refresh
+
+The player stores the latest play or pause intent independently of the current audio instance. Player controls and media-session controls send commands through the same store. Native pauses and completed playback record pause intent too, so a refreshed URL or remount can preserve it. A late playback callback checks that intent before continuing, and stall recovery only runs while playback is requested.
+
+Playlist song links select a track in the paused state. The song ID stays in the address for sharing. The shared player store records which commands were handled, so a page or player refresh cannot replay a previous Play command.
 
 ---
 
@@ -73,7 +77,7 @@ onpause: () => {
 - `usePlayer.startPlayback` atomically sets the queue, active song, loading state, and a new `play` command. Initial selection, next, and previous use this action. Next plays the following queue song and stops after the last one. Previous wraps to the last song. The advance control is `next` (following song) or `one` (same song).
 - `PlayerContent` waits for its sound instance, then handles each command ID once. It no longer has a separate mount-autoplay path.
 - Every start goes through `playSound`, which skips calls while Howler is already playing or a request is pending. Natural end reads current repeat and queue state through a ref.
-- Cleanup saves the position only when the same track is being reloaded. A new sound instance replays the command and restores that position after playback starts.
+- Cleanup saves the position when the same track is reloaded and leaves it paused. Pressing Play restores that position. If the player requested a replacement URL to recover from a playback failure, it can send a new Play command while the listener's play intent is still active.
 
 **Rule going forward:** keep track selection and play intent together in `startPlayback`, and never call HTML5 Howler `.play()` without the `playing()` and pending-request guards.
 

@@ -49,3 +49,18 @@ test('choosing the current song cancels an older pending playback request', asyn
   expect(usePlayer.getState().activeId).toBe('1')
   expect(mocks.error).not.toHaveBeenCalled()
 })
+
+test('opening a song link selects the accessible song paused', async () => {
+  const songs = [makeSong(1)]
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ access: { '1': { can_play: true } } }))))
+  const { result } = renderHook(() => useOnPlay(songs, undefined, 'playlist'))
+
+  await act(async () => { await result.current('1', false) })
+
+  expect(usePlayer.getState()).toMatchObject({
+    activeId: '1',
+    isPlaying: false,
+    isLoading: false,
+    playbackCommand: 'pause',
+  })
+})

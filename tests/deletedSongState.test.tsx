@@ -39,7 +39,52 @@ import PlaylistDetailContent from '@/app/(site)/playlists/components/PlaylistDet
 const song = { id: '17', title: 'Target song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '', tags: [] } as Song
 const other = { id: '18', title: 'Other song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '', tags: [] } as Song
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); fixtures.currentPlaylist = null; useDeletedSongs.setState({ ids: new Set() }); usePlayer.getState().reset() })
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+  vi.restoreAllMocks()
+  fixtures.currentPlaylist = null
+  useDeletedSongs.setState({ ids: new Set() })
+  usePlayer.getState().reset()
+  window.history.replaceState(null, '', '/')
+})
+
+test('a playlist song link selects the song paused once on a fresh history entry', () => {
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [{ song_id: song.id, song, position: 0 }] } as unknown as PlaylistDetail
+  window.history.replaceState(null, '', '/playlists/playlist?songId=17')
+  const detail = <PlaylistDetailContent canManage={false} viewerId={null} playlist={playlist} songId={song.id} />
+  const view = render(detail)
+  expect(fixtures.play).toHaveBeenCalledExactlyOnceWith(song.id, false)
+  view.unmount()
+
+  render(detail)
+  expect(fixtures.play).toHaveBeenCalledTimes(1)
+})
+
+test('a full reload does not start the song from the saved playlist address', () => {
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [{ song_id: song.id, song, position: 0 }] } as unknown as PlaylistDetail
+  window.history.replaceState(null, '', '/playlists/playlist?songId=17')
+  vi.spyOn(window.performance, 'getEntriesByType').mockReturnValue([
+    { type: 'reload', name: window.location.href } as PerformanceNavigationTiming,
+  ])
+  render(<PlaylistDetailContent canManage={false} viewerId={null} playlist={playlist} songId={song.id} />)
+
+  expect(fixtures.play).not.toHaveBeenCalled()
+})
+
+test('a song added to the address during playback does not play from that address on remount', () => {
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [{ song_id: song.id, song, position: 0 }] } as unknown as PlaylistDetail
+  window.history.replaceState(null, '', '/playlists/playlist')
+  usePlayer.getState().startPlayback(song.id, [song], playlist.id)
+  const view = render(<PlaylistDetailContent canManage={false} viewerId={null} playlist={playlist} />)
+  expect(window.location.search).toBe('?songId=17')
+  view.unmount()
+
+  usePlayer.getState().reset()
+  render(<PlaylistDetailContent canManage={false} viewerId={null} playlist={playlist} songId={song.id} />)
+  expect(fixtures.play).not.toHaveBeenCalled()
+})
 
 test('a site admin can delete a playlist without edit access', () => {
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [] } as unknown as PlaylistDetail
