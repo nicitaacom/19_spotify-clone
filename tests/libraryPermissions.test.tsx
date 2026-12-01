@@ -7,6 +7,7 @@ import { POST as createPlaylist } from "@/app/api/playlists/manage/route"
 import { POST as uploadSong } from "@/app/api/songs/route"
 import { GET as readSongRequestForm, POST as startSongRequest } from "@/app/api/song-requests/route"
 import { DELETE as discardSongRequest, POST as submitSongRequest } from "@/app/api/song-requests/[id]/route"
+import { DELETE as deletePlaylist } from "@/app/api/playlists/[id]/route"
 
 const fixture = vi.hoisted(() => ({
   user: null as { id: string; is_anonymous?: boolean } | null,
@@ -242,4 +243,64 @@ test("song export continues past a page containing only unpurchased songs", asyn
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ files: [], skipped: 0, nextAfter: 8 })
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
+})
+
+function deletePlaylistRequest(id = foreignId) {
+  const request = new Request(`https://music.example.test/api/playlists/${id}`, { method: "DELETE" })
+  return deletePlaylist(request, { params: Promise.resolve({ id }) })
+}
+
+const unauthenticatedPlaylistDeletion = test.each([null, { id: "admin", is_anonymous: true }])
+unauthenticatedPlaylistDeletion("unauthenticated playlist deletion does not access the database", async user => {
+  fixture.user = user
+  expect((await deletePlaylistRequest()).status).toBe(401)
+  expect(fixture.from).not.toHaveBeenCalled()
+})
+
+const playlistDeleteRoles = test.each([
+  { userId: "admin", playlistOwner: "other", status: 200 },
+  { userId: "listener", playlistOwner: "listener", status: 200 },
+  { userId: "listener", playlistOwner: "other", status: 404 },
+])
+playlistDeleteRoles("playlist deletion by $userId of a playlist owned by $playlistOwner returns $status", async ({ userId, playlistOwner, status }) => {
+  fixture.user = { id: userId }
+  const filters = new Map<string, string>()
+  const deletion = {
+    eq: vi.fn(),
+    select: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn(async () => {
+      const ownerFilter = filters.get("user_id")
+      const matches = ownerFilter === undefined || ownerFilter === playlistOwner
+      return { data: matches ? { id: foreignId } : null, error: null }
+    }),
+  }
+  deletion.eq.mockImplementation((column: string, value: string) => {
+    filters.set(column, value)
+    return deletion
+  })
+  const remove = vi.fn(() => deletion)
+  fixture.from.mockReturnValue({ delete: remove })
+
+  const response = await deletePlaylistRequest()
+  expect(response.status).toBe(status)
+  expect(fixture.from).toHaveBeenCalledExactlyOnceWith("19_playlists")
+  expect(filters.get("id")).toBe(foreignId)
+  expect(filters.get("user_id")).toBe(userId === "admin" ? undefined : userId)
+  expect(deletion.select).toHaveBeenCalledExactlyOnceWith("id")
+})
+
+test("playlist order history prevents deletion by admins", async () => {
+  fixture.user = { id: "admin" }
+  const deletion = {
+    eq: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({
+      data: null, error: { code: "23503", message: 'update or delete violates foreign key constraint "19_playlist_orders_playlist_id_fkey"' },
+    }),
+  }
+  fixture.from.mockReturnValue({ delete: () => deletion })
+
+  const response = await deletePlaylistRequest()
+  expect(response.status).toBe(409)
+  expect((await response.json()).error).toMatch(/order history/)
 })

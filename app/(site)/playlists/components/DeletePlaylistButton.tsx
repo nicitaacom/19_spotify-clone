@@ -1,31 +1,33 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { FiTrash2 } from "react-icons/fi"
-import { errorText } from "@/libs/errorText"
-import supabaseClient from "@/libs/supabaseClient"
+import { errorText, readHttpError } from "@/libs/errorText"
 import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
 
 export default function DeletePlaylistButton({ id, title, disabled = false }: { id: string; title: string; disabled?: boolean }) {
   const router = useRouter()
   const { openModal } = useAreYouSureModals()
   const [busy, setBusy] = useState(false)
+  const deletePending = useRef(false)
 
   const remove = async () => {
-    if (busy || !(await openModal("areYouSureDeletePlaylist", { title }))) return
-    setBusy(true)
+    if (deletePending.current) return
+    deletePending.current = true
     try {
-      const { data, error } = await supabaseClient.from("19_playlists").delete().eq("id", id).select("id").maybeSingle()
-      if (error) throw error
-      if (!data) throw new Error("Playlist could not be deleted. Check that you have permission.")
+      if (!(await openModal("areYouSureDeletePlaylist", { title }))) return
+      setBusy(true)
+      const response = await fetch(`/api/playlists/${encodeURIComponent(id)}`, { method: "DELETE" })
+      if (!response.ok) throw new Error(await readHttpError(response, "Delete playlist"))
       toast.success("Playlist deleted.")
       router.push("/playlists")
       router.refresh()
     } catch (error) {
       toast.error(errorText(error))
     } finally {
+      deletePending.current = false
       setBusy(false)
     }
   }

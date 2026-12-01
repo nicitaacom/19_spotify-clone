@@ -41,6 +41,16 @@ const other = { id: '18', title: 'Other song', author: 'Artist', user_id: 'owner
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); fixtures.currentPlaylist = null; useDeletedSongs.setState({ ids: new Set() }); usePlayer.getState().reset() })
 
+test('a site admin can delete a playlist without edit access', () => {
+  const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [] } as unknown as PlaylistDetail
+  const { rerender } = render(<PlaylistDetailContent canManage={false} viewerId="listener" playlist={playlist} />)
+  expect(screen.queryByRole('button', { name: 'Delete playlist' })).toBeNull()
+
+  rerender(<PlaylistDetailContent canManage={false} canDelete viewerId="admin" playlist={playlist} />)
+  expect(screen.getByRole('button', { name: 'Delete playlist' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Edit playlist' })).toBeNull()
+})
+
 test('playlist trash removes only the membership and keeps the song in the library and search', async () => {
   const confirm = vi.fn().mockReturnValue(true)
   vi.stubGlobal('confirm', confirm)

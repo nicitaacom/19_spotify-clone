@@ -249,11 +249,13 @@ function usePlaylistSongQuery(
 
 export default function PlaylistDetailContent({
   canManage,
+  canDelete = canManage,
   viewerId,
   playlist,
   songId = "",
 }: {
   canManage: boolean
+  canDelete?: boolean
   viewerId: string | null
   playlist: PlaylistDetail
   songId?: string
@@ -506,16 +508,14 @@ export default function PlaylistDetailContent({
           <FiShuffle size={19} />
         </button>
         {canManage && (
-          <>
-            <button
-              onClick={() => setEditing(true)}
-              className="edit-icon-button flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs hover:border-white/25">
-              <FiEdit2 size={14} />
-              Edit playlist
-            </button>
-            <DeletePlaylistButton id={playlist.id} title={playlist.title} />
-          </>
+          <button
+            onClick={() => setEditing(true)}
+            className="edit-icon-button flex items-center gap-2 rounded-full border border-white/10 px-3 py-2 text-xs hover:border-white/25">
+            <FiEdit2 size={14} />
+            Edit playlist
+          </button>
         )}
+        {canDelete && <DeletePlaylistButton id={playlist.id} title={playlist.title} />}
         <EmbedSnippet
           songId={
             sourcePlaylistId === playlist.id && queue.some(song => String(song.id) === String(activeId ?? ""))

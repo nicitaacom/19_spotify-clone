@@ -8,7 +8,7 @@ import Header from "@/components/Header"
 import PlaylistVisibilityBadge from "@/components/PlaylistVisibilityBadge"
 import LockedArtwork from "@/components/LockedArtwork"
 import { getSupabasePublicUrl } from "@/libs/helpers"
-import { createServerComponentClient } from "@/libs/supabaseServer"
+import { getViewer } from "@/libs/playlistAccess"
 import { formatPlaylistPrice } from "@/libs/commerceRules"
 import { withSongEditContexts } from "@/actions/songEditContexts"
 
@@ -39,17 +39,12 @@ export default async function PlaylistDetailPage({ params, searchParams }: Playl
   const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams])
   let playlist = await getPlaylistBySlug(resolvedParams.slug)
   if (!playlist) playlist = await getPlaylistBySlug(resolvedParams.slug)
-  const supabase = await createServerComponentClient()
-
   if (!playlist) {
     notFound()
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const canManage = user?.id === playlist.user_id || Boolean(playlist.commerce?.can_manage)
+  const viewer = await getViewer()
+  const canManage = viewer.id === playlist.user_id || Boolean(playlist.commerce?.can_manage)
   if (canManage) {
     const songs = await withSongEditContexts(playlist.songs.map(item => item.song))
     playlist = { ...playlist, songs: playlist.songs.map((item, index) => ({ ...item, song: songs[index] })) }
@@ -113,7 +108,8 @@ export default async function PlaylistDetailPage({ params, searchParams }: Playl
       </Header>
       <PlaylistDetailContent
         canManage={canManage}
-        viewerId={user?.id ?? null}
+        canDelete={canManage || viewer.isOwner}
+        viewerId={viewer.id}
         playlist={playlist}
         songId={firstSongId(resolvedSearchParams.songId)}
       />
