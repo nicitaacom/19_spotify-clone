@@ -1,6 +1,13 @@
 export const RECENT_UPLOAD_MS = 3 * 60 * 1000
 
-export type SongUploadConflict = { id: number; title: string; canReplace?: boolean }
+export type SongUploadConflict = {
+  id: number
+  title: string
+  author?: string | null
+  playlistTitles?: string[]
+  tags?: string[]
+  canReplace?: boolean
+}
 
 export class SongUploadConflictError extends Error {
   song: SongUploadConflict
@@ -12,12 +19,23 @@ export class SongUploadConflictError extends Error {
   }
 }
 
+function readTextList(value: unknown): string[] | undefined {
+  return Array.isArray(value) && value.every(item => typeof item === "string") ? value : undefined
+}
+
 export function readSongUploadConflict(bodyText: string): SongUploadConflict | null {
   try {
     const body = JSON.parse(bodyText)
     const song = body?.song
     return body?.code === "song_exists" && Number.isSafeInteger(song?.id) && song.id > 0 && typeof song.title === "string"
-      ? { id: song.id, title: song.title, ...(song.canReplace === false ? { canReplace: false } : {}) }
+      ? {
+          id: song.id,
+          title: song.title,
+          author: typeof song.author === "string" ? song.author : null,
+          playlistTitles: readTextList(song.playlistTitles),
+          tags: readTextList(song.tags),
+          ...(song.canReplace === false ? { canReplace: false } : {}),
+        }
       : null
   } catch {
     return null

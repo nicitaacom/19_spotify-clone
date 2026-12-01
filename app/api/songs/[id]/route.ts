@@ -77,7 +77,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const hasTags = isForm ? input.has("tags") : Object.hasOwn(input, "tags")
     if (hasTags && !isOwnerId(user.id)) return NextResponse.json({ error: "Only the site administrator can change song tags." }, { status: 403 })
     const tags = hasTags ? parseSongTags(isForm ? input.get("tags") : input.tags) : undefined
-    if (typeof title !== "string" || !title.trim() || typeof author !== "string" || !author.trim()) {
+    const tagsOnly = !isForm && tags !== undefined && Object.keys(input).length === 1
+    if (!tagsOnly && (typeof title !== "string" || !title.trim() || typeof author !== "string" || !author.trim())) {
       throw new Error("Title and artist are required.")
     }
     if (image && !(image instanceof File)) throw new Error("Choose an image file.")
@@ -108,6 +109,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (playlistRowError) throw playlistRowError
     if (!playlistRow) {
       return NextResponse.json({ error: "Add this song to a playlist first." }, { status: 400 })
+    }
+
+    if (tagsOnly) {
+      const { data: updated, error } = await admin.from("19_songs").update({ tags }).eq("id", Number(id)).select("tags").maybeSingle()
+      if (error) {
+        const tagError = await explainTagWriteError(error, tags)
+        if (tagError) return NextResponse.json({ error: tagError }, { status: 400 })
+        throw error
+      }
+      if (!updated) return NextResponse.json({ error: "Song not found." }, { status: 404 })
+      return NextResponse.json({ tags: updated.tags })
     }
 
     if (loginValue != null && !["true", "false", true, false].includes(loginValue)) throw new Error("Invalid login access setting.")

@@ -32,6 +32,9 @@ export function useSongDuplicatePreview(metadata: SelectedSongMetadata | null) {
     return () => controller.abort()
   }, [metadata])
 
+  const updateSongTags = (id: number, tags: string[]) => {
+    setPreview(current => current?.song?.id === id ? { ...current, song: { ...current.song, tags } } : current)
+  }
   const current = preview?.metadata === metadata ? preview : null
-  return { song: current?.song ?? null, isChecking: Boolean(metadata?.title && !current) }
+  return { song: current?.song ?? null, isChecking: Boolean(metadata?.title && !current), updateSongTags }
 }

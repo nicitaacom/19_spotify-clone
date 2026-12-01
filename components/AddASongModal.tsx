@@ -1113,6 +1113,11 @@ const AddASongModal = () => {
     setUploadNotice("Upload canceled. No song was uploaded.")
   }
 
+  const updateDuplicateTags = (id: number, tags: string[]) => {
+    setDuplicateSong(current => current?.id === id ? { ...current, tags } : current)
+    duplicatePreview.updateSongTags(id, tags)
+  }
+
   return (
     <Modal
       title="Add a song"
@@ -1429,6 +1434,7 @@ const AddASongModal = () => {
       {duplicateSong && (
         <DuplicateSongModal
           song={duplicateSong}
+          onTagsSaved={updateDuplicateTags}
           onRename={uploadWithNewName}
           onReplace={replaceExistingSong}
           onCancel={cancelDuplicateUpload}

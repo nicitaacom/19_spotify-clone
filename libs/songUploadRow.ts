@@ -1,3 +1,4 @@
+import { getUserSongPlaylists } from "@/actions/playlists"
 import { supabaseAdmin } from "@/libs/supabaseAdmin"
 import { musicTextPattern } from "@/libs/musicTextMatch"
 import type { SongUploadConflict } from "@/libs/songCreateGuard"
@@ -56,7 +57,7 @@ export function createSongDuplicateCheck(
 
   const findSameSong = async (): Promise<SongUploadConflict | null> => {
     const request = supabaseAdmin.from("19_songs")
-      .select("id,user_id,title,song_path,size_bytes")
+      .select("id,user_id,title,author,tags,song_path,size_bytes")
       .filter("title", "imatch", titlePattern)
     if (author) request.filter("author", "imatch", authorPattern)
     const { data, error } = await request.order("created_at", { ascending: false })
@@ -69,7 +70,13 @@ export function createSongDuplicateCheck(
     let possibleDuplicate: SongUploadConflict | null = null
     let signal: AbortSignal | undefined
     for (const song of ordered) {
-      const conflict = { id: song.id, title: song.title ?? title, ...(song.user_id === userId ? {} : { canReplace: false }) }
+      const conflict = {
+        id: song.id,
+        title: song.title ?? title,
+        author: song.author,
+        tags: song.tags ?? [],
+        ...(song.user_id === userId ? {} : { canReplace: false }),
+      }
       if (song.size_bytes === audio.size) return conflict
 
       const uploaded = "duration" in audio ? audio.duration : await (incomingDuration ??= uploadDuration(audio))
@@ -91,5 +98,14 @@ export function createSongDuplicateCheck(
 
     return possibleDuplicate
   }
-  return findSameSong
+
+  const findConflict = async (): Promise<SongUploadConflict | null> => {
+    const song = await findSameSong()
+    if (!song || song.id === replaceId) return song
+
+    const songId = String(song.id)
+    const playlists = await getUserSongPlaylists([songId]).catch(() => undefined)
+    return { ...song, playlistTitles: playlists && (playlists[songId] ?? []).map(playlist => playlist.title) }
+  }
+  return findConflict
 }

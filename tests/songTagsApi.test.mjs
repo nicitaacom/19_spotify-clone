@@ -37,12 +37,21 @@ test("non-administrators cannot create songs or change tags, before storage/cata
     "@/libs/supabaseServer":{createRouteHandlerClient:()=>{}}, "@/libs/playlistAccess":{getSongAccess:()=>{}} })
   const response=await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:"Song",author:"Artist",tags:["happy"]})}),{params:Promise.resolve({id:"7"})})
   assert.equal(response.status,403)
+  const tagsOnly = await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tags: ["happy"] }),
+  }), { params: Promise.resolve({ id: "7" }) })
+  assert.equal(tagsOnly.status, 403)
   assert.equal(touches,0)
 })
 test("administrator edits normalize and clear tags; invalid tags never write", async () => {
   const writes=[]
   const query={select:()=>query,eq:()=>query,limit:()=>query,maybeSingle:async()=>({data:{user_id:"administrator",image_path:null},error:null}),
-    update:values=>({eq:async()=>{writes.push(values);return {error:null}}})}
+    update: values => ({ eq: () => {
+      writes.push(values)
+      return Object.assign(Promise.resolve({ error: null }), {
+        select: () => ({ maybeSingle: async () => ({ data: { tags: values.tags }, error: null }) }),
+      })
+    } }) }
   const edit=await load("../app/api/songs/[id]/route.ts", {
     "next/server":{NextResponse},"@/libs/songTags":tags,"@/libs/songTagDatabase":{explainTagWriteError:async error=>tags.songTagDatabaseError(error)},"@/libs/getOwnerIds":{isOwnerId:id=>id==="administrator"},
     "@/libs/helpers":{getSafeStoragePath:()=>"unused"},"@/libs/commerceAdmin":{commerceAdmin:{from:()=>query}},
@@ -57,6 +66,13 @@ test("administrator edits normalize and clear tags; invalid tags never write", a
   assert.deepEqual(writes[1].tags,[])
   assert.equal((await edit.PATCH(request(["<script>"]),params)).status,400)
   assert.equal(writes.length,2)
+
+  const response = await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tags: [" AMBIENT "] }),
+  }), params)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { tags: ["ambient"] })
+  assert.deepEqual(writes[2], { tags: ["ambient"] })
 })
 
 test("song edit returns whether login is required in any playlist", async () => {

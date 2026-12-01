@@ -67,7 +67,11 @@ test('entered song details still prompt before closing', async () => {
 })
 
 test('dropping a song checks its inferred title, author, and duration before Create', async () => {
-  const lookup = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ song: { id: 7, title: 'ЧЕТВЁРТЫЙ ВСАДНИК' } })))
+  const song = { id: 7, title: 'ЧЕТВЁРТЫЙ ВСАДНИК', author: 'FACE', playlistTitles: ['Russian rap', 'Night mix'], tags: ['hip-hop', 'русский рэп'] }
+  const save = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Try saving again.' }), { status: 503 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ tags: ['hip-hop', 'focus'] })))
+  const lookup = vi.fn<typeof fetch>(async (url, options) => options?.method === 'PATCH' ? save(url, options) : new Response(JSON.stringify({ song })))
   vi.stubGlobal('fetch', lookup)
   class FakeTransfer { files: File[] = []; items = { add: (file: File) => this.files.push(file) } }
   vi.stubGlobal('DataTransfer', FakeTransfer)
@@ -102,8 +106,40 @@ test('dropping a song checks its inferred title, author, and duration before Cre
   expect(lookup).toHaveBeenCalledOnce()
 
   await userEvent.click(screen.getByRole('button', { name: /^Create.*Ctrl\+Enter/ }))
-  expect(await screen.findByRole('dialog', { name: 'Song already exists' })).toBeTruthy()
+  const duplicate = within(await screen.findByRole('dialog', { name: '“ЧЕТВЁРТЫЙ ВСАДНИК” already exists' }))
+  expect(duplicate.getByText('FACE')).toBeTruthy()
+  expect(duplicate.getByText('Russian rap, Night mix')).toBeTruthy()
+  expect(duplicate.getByText('hip-hop, русский рэп')).toBeTruthy()
   expect(lookup).toHaveBeenCalledOnce()
+
+  const user = userEvent.setup()
+  const uploadTitle = duplicate.getByLabelText('New song title')
+  const uploadForm = uploadTitle.closest('form')!
+  const editTags = duplicate.getByRole('button', { name: 'Edit tags' })
+  await user.click(editTags)
+  expect(uploadTitle.isConnected).toBe(true)
+  expect(uploadForm.hasAttribute('inert')).toBe(true)
+  expect(duplicate.getByText('hip-hop, русский рэп')).toBeTruthy()
+  expect(document.activeElement).toBe(duplicate.getByLabelText('Tags (image that comes with music)'))
+  await user.click(duplicate.getByRole('button', { name: 'Remove tag русский рэп' }))
+  const tagInput = duplicate.getByLabelText<HTMLInputElement>('Tags (image that comes with music)')
+  await user.type(tagInput, 'focus')
+  await user.click(duplicate.getByRole('button', { name: 'Save tags' }))
+  expect((await duplicate.findByRole('alert')).textContent).toContain('Try saving again.')
+  expect(tagInput.value).toBe('focus')
+  await user.click(duplicate.getByRole('button', { name: 'Save tags' }))
+  expect(await duplicate.findByText('hip-hop, focus')).toBeTruthy()
+  expect(uploadForm.hasAttribute('inert')).toBe(false)
+  expect(document.activeElement).toBe(editTags)
+  for (const [url, options] of save.mock.calls) {
+    expect(url).toBe('/api/songs/7')
+    expect(JSON.parse(String(options?.body))).toEqual({ tags: ['hip-hop', 'focus'] })
+  }
+  await user.click(duplicate.getByRole('button', { name: 'Don’t upload' }))
+  await user.click(screen.getByRole('button', { name: /^Create.*Ctrl\+Enter/ }))
+  const reopened = within(await screen.findByRole('dialog', { name: '“ЧЕТВЁРТЫЙ ВСАДНИК” already exists' }))
+  expect(reopened.getByText('hip-hop, focus')).toBeTruthy()
+  expect(lookup.mock.calls.filter(([url]) => url === '/api/songs/duplicate')).toHaveLength(1)
 })
 
 test('failed upload keeps 50 entered tags while sending 14 translations', async () => {
@@ -219,8 +255,12 @@ testUploadModes('removed playlist tags stay suppressed through upload (replace=%
     open() {}
     send(data: FormData) {
       fixture.uploads.push(data)
-      if (replace && fixture.uploads.length === 1) { this.status = 409; this.responseText = JSON.stringify({ code: 'song_exists', song: { id: 7, title: 'Test song' } }) }
-      else { this.status = 200; this.responseText = JSON.stringify({ id: 7 }) }
+      if (replace && fixture.uploads.length === 1) {
+        this.status = 409
+        this.responseText = JSON.stringify({
+          code: 'song_exists', song: { id: 7, title: 'Test song', author: 'ARTIST', playlistTitles: ['Earlier mix'], tags: ['ambient'] },
+        })
+      } else { this.status = 200; this.responseText = JSON.stringify({ id: 7 }) }
       queueMicrotask(() => this.onload?.())
     }
   }
@@ -247,7 +287,11 @@ testUploadModes('removed playlist tags stay suppressed through upload (replace=%
   await user.click(document.querySelector('button[type=submit]')!)
   await waitFor(() => { if (!fixture.uploads.length) throw new Error('No upload: ' + (screen.queryByRole('alert')?.textContent ?? 'no alert')) })
   if (replace) {
-    await user.click(await screen.findByRole('button', { name: 'Replace existing song' }))
+    const duplicate = within(await screen.findByRole('dialog', { name: '“Test song” already exists' }))
+    expect(duplicate.getByText('ARTIST')).toBeTruthy()
+    expect(duplicate.getByText('Earlier mix')).toBeTruthy()
+    expect(duplicate.getByText('ambient')).toBeTruthy()
+    await user.click(duplicate.getByRole('button', { name: 'Replace existing song' }))
     await screen.findByText('Song replaced.')
     expect(fixture.uploads[1].get('replaceSongId')).toBe('7')
   } else await screen.findByText('Song created.')

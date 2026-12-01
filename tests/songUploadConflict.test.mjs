@@ -35,7 +35,10 @@ const originalSong = {
 
 async function setup({ fail = () => null, membership = true, owner = "admin", concurrent = false, simulateGenreTrigger = false, databaseTagLimit = 64, isAdmin = true } = {}) {
   const tables = {
-    "19_playlists": [{ id: "playlist-1", user_id: "admin", title: "Mix", slug: "mix" }],
+    "19_playlists": [
+      { id: "playlist-1", user_id: "admin", title: "Mix", slug: "mix" },
+      { id: "playlist-2", user_id: "admin", title: "Night shift", slug: "night-shift" },
+    ],
     "19_songs": [{ ...originalSong, user_id: owner }],
     "19_playlist_songs": [
       ...(membership ? [{ playlist_id: "playlist-1", song_id: 7, position: 3 }] : []),
@@ -133,6 +136,10 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     }) },
   }
   const row = await load("../libs/songUploadRow.ts", {
+    "@/actions/playlists": { getUserSongPlaylists: async ([id]) => {
+      const links = tables["19_playlist_songs"].filter(link => link.song_id === Number(id))
+      return { [id]: tables["19_playlists"].filter(playlist => links.some(link => link.playlist_id === playlist.id)) }
+    } },
     "@/libs/supabaseAdmin": { supabaseAdmin: admin },
     "@/libs/musicTextMatch": musicTextMatch,
     "music-metadata": musicMetadata,
@@ -208,11 +215,13 @@ test("rejects unsupported formats and mismatched audio content types", async () 
   }
 })
 
-test("a duplicate returns the existing song ID for the choice dialog, without writing files or rows", async () => {
+test("a duplicate returns the existing song details without writing files or rows", async () => {
   const state = await setup()
-  const response = await state.post()
+  const response = await state.post({ tags: ["piano"] })
   assert.equal(response.status, 409)
-  assert.deepEqual(guard.readSongUploadConflict(await response.text()), { id: 7, title: "Server room" })
+  assert.deepEqual(guard.readSongUploadConflict(await response.text()), {
+    id: 7, title: "Server room", author: "unknown", playlistTitles: ["Mix", "Night shift"], tags: ["ambient"],
+  })
   assert.equal(state.events.some(event => event.operation !== "select"), false)
 })
 
@@ -229,7 +238,9 @@ test("the early check accepts duration metadata and finds an existing song witho
   state.files.songs.set("old.mp3", new Blob([existing], { type: "audio/mpeg" }))
   const response = await state.check({ title: "Server room", size: 20, duration: 4 })
   assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { song: { id: 7, title: "Server room" } })
+  assert.deepEqual(await response.json(), {
+    song: { id: 7, title: "Server room", author: "unknown", playlistTitles: ["Mix", "Night shift"], tags: ["ambient"] },
+  })
   assert.equal(response.headers.get("Cache-Control"), "private, no-store")
   assert.equal(state.events.every(event => event.operation === "select" || event.operation === "download"), true)
 })
@@ -242,7 +253,7 @@ test("a non-admin cannot run the early duplicate check", async () => {
 })
 
 test("a duration match warns about a legacy track of another format and Cyrillic spelling", async () => {
-  const state = await setup({ owner: "other-admin" })
+  const state = await setup({ owner: "other-admin", membership: false })
   const title = "ЧЕТВЁРТЫЙ ВСАДНИК (Оригинал)"
   const bytes = await readFile(new URL("./fixtures/song-upload.m4a", import.meta.url))
   Object.assign(state.tables["19_songs"][0], { title, author: "FACE", size_bytes: null, song_path: "old.m4a" })
@@ -250,7 +261,9 @@ test("a duration match warns about a legacy track of another format and Cyrillic
 
   const response = await state.post({ title: "четвертый всадник (оригинал)", author: "face", bytes: mp3WithDuration(1) })
   assert.equal(response.status, 409)
-  assert.deepEqual(guard.readSongUploadConflict(await response.text()), { id: 7, title, canReplace: false })
+  assert.deepEqual(guard.readSongUploadConflict(await response.text()), {
+    id: 7, title, author: "FACE", playlistTitles: ["Night shift"], tags: ["ambient"], canReplace: false,
+  })
   assert.equal(state.events.some(event => event.path === "old.m4a" && event.operation === "download"), true)
   assert.equal(state.events.some(event => event.operation === "upload"), false)
 })

@@ -43,6 +43,7 @@ test("a song in no playlist is rejected before the song row changes", async () =
   const edit = await readModule(songsRoute, {
     "next/server": { NextResponse },
     "@/libs/songTags": tags,
+    "@/libs/songTagDatabase": {},
     "@/libs/getOwnerIds": { isOwnerId: () => true },
     "@/libs/helpers": { getSafeStoragePath: () => "unused" },
     "@/libs/commerceAdmin": { commerceAdmin: { from: table => table === "19_playlist_songs" ? emptyPlaylistQuery : songQuery } },
@@ -54,12 +55,14 @@ test("a song in no playlist is rejected before the song row changes", async () =
     "@/libs/playlistAccess": { getSongAccess: () => {} },
     "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {},
   })
-  const response = await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7", {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: "Song", author: "Artist" }),
-  }), { params: Promise.resolve({ id: "7" }) })
-  assert.equal(response.status, 400)
-  assert.equal((await response.json()).error, "Add this song to a playlist first.")
+  for (const body of [{ title: "Song", author: "Artist" }, { tags: ["ambient"] }]) {
+    const response = await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }), { params: Promise.resolve({ id: "7" }) })
+    assert.equal(response.status, 400)
+    assert.equal((await response.json()).error, "Add this song to a playlist first.")
+  }
   assert.equal(updates.length, 0)
 })
