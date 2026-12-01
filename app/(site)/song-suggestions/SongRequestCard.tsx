@@ -48,6 +48,9 @@ export default function SongRequestCard({ item, status, quota, disabled, onRevie
         {status === "approved" && !item.published_at && (
           <Button className={actionClass} disabled={disabled} onClick={() => onOpen(item)}>Open Add a song</Button>
         )}
+        {status === "rejected" && (
+          <Button className={secondaryActionClass} disabled={disabled} onClick={() => onReview(item, "reject")}>Delete permanently</Button>
+        )}
         {quota && (
           <Button className={secondaryActionClass} disabled={disabled} onClick={() => onReset(item)} aria-label={`Reset limit for ${item.submitter}`}>Reset limit</Button>
         )}

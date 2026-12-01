@@ -36,9 +36,9 @@ export function useSongRequestReview(
     activeRequest.current = null
   }, [])
 
-  const visibleItems = status === "pending"
-    ? items.filter(item => item.id !== activity?.hiddenId && !confirmed.reviewed.has(item.id))
-    : items
+  const visibleItems = status === "approved"
+    ? items
+    : items.filter(item => item.id !== activity?.hiddenId && !confirmed.reviewed.has(item.id))
 
   const quotasByUser = { ...serverQuotas }
   if (confirmed.source !== items) {

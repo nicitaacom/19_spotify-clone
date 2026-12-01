@@ -12,25 +12,30 @@ async function recoverSongRequestReceipt(
   mutation: Promise<QuotaReceipt>,
   wasSaved: (review: SavedReview) => boolean,
   signal: AbortSignal,
+  acceptMissing = false,
 ) {
   try {
     return await mutation
   } catch (error) {
     const status = songRequestResponseStatus(error)
-    if (signal.aborted || (status !== undefined && status < 500)) throw error
+    if (signal.aborted) throw error
+    if (acceptMissing && status === 404) return { quota: null }
+    if (status !== undefined && status < 500) throw error
 
     // A connection failure can hide the response after the database commits the change.
-    const saved = await fetchSongRequestJson<SavedReview>(adminRequestPath(id), "Check saved suggestion", { signal }).catch(() => null)
-    if (saved && wasSaved(saved)) return saved
+    const saved = await fetchSongRequestJson<SavedReview>(adminRequestPath(id), "Check saved suggestion", { signal }).catch(receiptError => {
+      const missing = songRequestResponseStatus(receiptError) === 404
+      return acceptMissing && missing ? { quota: null } : null
+    })
+    if (saved && (!("status" in saved) || wasSaved(saved))) return saved
     throw error
   }
 }
 
 export function sendSongRequestDecision(id: string, action: SongRequestDecision, signal: AbortSignal) {
   const label = action === "approve" ? "Approve song suggestion" : "Reject song suggestion"
-  const expectedStatus = action === "approve" ? "approved" : "rejected"
   const mutation = fetchSongRequestJson<QuotaReceipt>(adminRequestPath(id), label, { method: "PATCH", body: { action } })
-  return recoverSongRequestReceipt(id, mutation, saved => saved.status === expectedStatus, signal)
+  return recoverSongRequestReceipt(id, mutation, saved => action === "approve" && saved.status === "approved", signal, action === "reject")
 }
 
 export function resetSongRequestAllowance(id: string, quota: SongRequestQuota, signal: AbortSignal) {

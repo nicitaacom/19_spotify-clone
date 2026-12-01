@@ -39,16 +39,41 @@ export async function signSongRequestMedia(requests: RequestAssetPaths[]) {
   return media
 }
 
+async function removeSongRequestAssets(row: RequestAssetPaths) {
+  const results = await Promise.allSettled(songRequestAssetKinds.map(async kind => {
+    const { error } = await commerceAdmin.storage.from(songRequestAssetRules[kind].bucket).remove([row[`${kind}_path`]])
+    if (error) throw error
+  }))
+  const failed = results.find(result => result.status === "rejected")
+  if (failed?.status === "rejected") throw failed.reason
+}
+
+async function deleteRejectedSongRequest(id: string) {
+  const { data, error } = await commerceAdmin.from("19_song_requests")
+    .delete().eq("id", id).eq("status", "rejected").select("id").maybeSingle()
+  if (error) throw error
+  return Boolean(data)
+}
+
+export async function purgeRejectedSongRequest(id: string) {
+  const { data: row, error } = await commerceAdmin.from("19_song_requests")
+    .select("id,audio_path,cover_path,media_deleted_at").eq("id", id).eq("status", "rejected").maybeSingle()
+  if (error) throw error
+  if (!row) return
+
+  if (!row.media_deleted_at) await removeSongRequestAssets(row)
+  await deleteRejectedSongRequest(id)
+}
+
 export async function cleanupSongRequestMedia(id?: string) {
   try {
     const { data, error } = await commerceAdmin.rpc("claim_song_request_cleanup", id ? { p_id: id } : {})
     if (error) throw error
 
     const results = await Promise.allSettled(data.map(async row => {
-      await Promise.all(songRequestAssetKinds.map(async kind => {
-        const { error: storageError } = await commerceAdmin.storage.from(songRequestAssetRules[kind].bucket).remove([row[`${kind}_path`]])
-        if (storageError) throw storageError
-      }))
+      await removeSongRequestAssets(row)
+      const deleted = await deleteRejectedSongRequest(row.id)
+      if (deleted) return
       const { error: updateError } = await commerceAdmin.from("19_song_requests")
         .update({ media_deleted_at: new Date().toISOString() }).eq("id", row.id)
       if (updateError) throw updateError

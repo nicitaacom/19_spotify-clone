@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { GET as readSongRequestReview } from "@/app/api/admin/song-requests/[id]/route"
+import { GET as readSongRequestReview, PATCH as reviewSongRequest } from "@/app/api/admin/song-requests/[id]/route"
 import { GET as exportRows, POST as importRows } from "@/app/api/backup/rows/route"
 import { GET as exportFiles, POST as importFiles } from "@/app/api/backup/files/route"
 import { GET as exportSongs } from "@/app/api/backup/songs/route"
@@ -8,6 +8,7 @@ import { POST as uploadSong } from "@/app/api/songs/route"
 import { GET as readSongRequestForm, POST as startSongRequest } from "@/app/api/song-requests/route"
 import { DELETE as discardSongRequest, POST as submitSongRequest } from "@/app/api/song-requests/[id]/route"
 import { DELETE as deletePlaylist } from "@/app/api/playlists/[id]/route"
+import { cleanupSongRequestMedia } from "@/libs/songRequestMedia"
 
 const fixture = vi.hoisted(() => ({
   user: null as { id: string; is_anonymous?: boolean } | null,
@@ -15,6 +16,7 @@ const fixture = vi.hoisted(() => ({
   from: vi.fn(),
   signedDownloads: vi.fn(),
   signedUpload: vi.fn(),
+  removeMedia: vi.fn(),
 }))
 
 vi.mock("@/libs/supabaseServer", () => {
@@ -23,7 +25,10 @@ vi.mock("@/libs/supabaseServer", () => {
 })
 vi.mock("@/libs/commerceAdmin", () => ({ commerceAdmin: {
   rpc: fixture.rpc, from: fixture.from,
-  storage: { from: () => ({ createSignedUrls: fixture.signedDownloads, createSignedUploadUrl: fixture.signedUpload }) },
+  storage: { from: (bucket: string) => ({
+    createSignedUrls: fixture.signedDownloads, createSignedUploadUrl: fixture.signedUpload,
+    remove: (paths: string[]) => fixture.removeMedia(bucket, paths),
+  }) },
 } }))
 vi.mock("@/libs/supabaseAdmin", () => ({ supabaseAdmin: { from: fixture.from } }))
 
@@ -32,6 +37,13 @@ const foreignId = "10000000-0000-0000-0000-000000000002"
 
 function post(path: string, body: unknown) {
   return new Request(`https://music.example.test${path}`, { method: "POST", body: JSON.stringify(body) })
+}
+
+function rejectSongRequest() {
+  const request = new Request(`https://music.example.test/api/admin/song-requests/${foreignId}`, {
+    method: "PATCH", body: JSON.stringify({ action: "reject" }),
+  })
+  return reviewSongRequest(request, { params: Promise.resolve({ id: foreignId }) })
 }
 
 beforeEach(() => {
@@ -57,12 +69,59 @@ testDeniedRoles("rejects private backup, creation, restore, song upload and song
     importRows(post("/api/backup/rows", { table: "19_liked_songs", rows: [{ song_id: 1 }] })),
     importFiles(post("/api/backup/files", { files: [{ bucket: "songs", path: "one.mp3" }] })),
     readSongRequestReview(new Request(`https://music.example.test/api/admin/song-requests/${foreignId}`), { params: Promise.resolve({ id: foreignId }) }),
+    rejectSongRequest(),
   ])
   for (const response of requests) expect(response.status).toBe(status)
   expect(fixture.rpc).not.toHaveBeenCalled()
   expect(fixture.from).not.toHaveBeenCalled()
   expect(fixture.signedUpload).not.toHaveBeenCalled()
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
+  expect(fixture.removeMedia).not.toHaveBeenCalled()
+})
+
+function mockRejectedSongRequest() {
+  fixture.user = { id: "admin" }
+  const row = { id: foreignId, audio_path: "request/audio.mp3", cover_path: "request/cover.png", media_deleted_at: null }
+  const quota = { user_id: "listener", remaining: 3, resets_at: "2027-01-01", last_reset_at: null }
+  fixture.rpc.mockResolvedValue({ data: [], error: null }).mockReturnValueOnce({
+    single: vi.fn().mockResolvedValue({ data: quota, error: null }),
+  })
+  const read = { eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }) }
+  const deletion = { eq: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), maybeSingle: vi.fn().mockResolvedValue({ data: { id: row.id }, error: null }) }
+  fixture.from.mockReturnValue({ select: () => read, delete: () => deletion })
+  return { row, quota, deletion }
+}
+
+test("admin rejection deletes both staged files before deleting the rejected request row", async () => {
+  const { row, quota, deletion } = mockRejectedSongRequest()
+  fixture.removeMedia.mockResolvedValue({ error: null })
+
+  const response = await rejectSongRequest()
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ status: "rejected", quota })
+  expect(fixture.rpc).toHaveBeenNthCalledWith(1, "review_song_request", {
+    p_id: row.id, p_reviewer: "admin", p_approve: false,
+  })
+  expect(fixture.removeMedia).toHaveBeenNthCalledWith(1, "song-request-audio", [row.audio_path])
+  expect(fixture.removeMedia).toHaveBeenNthCalledWith(2, "song-request-covers", [row.cover_path])
+  expect(deletion.eq).toHaveBeenNthCalledWith(1, "id", row.id)
+  expect(deletion.eq).toHaveBeenNthCalledWith(2, "status", "rejected")
+  expect(deletion.maybeSingle.mock.invocationCallOrder[0]).toBeGreaterThan(fixture.removeMedia.mock.invocationCallOrder[1])
+})
+
+test("failed storage cleanup keeps the rejected row available for a later retry", async () => {
+  const { row, deletion } = mockRejectedSongRequest()
+  fixture.removeMedia.mockResolvedValueOnce({ error: null })
+    .mockResolvedValueOnce({ error: new Error("Cover deletion failed") })
+    .mockResolvedValue({ error: null })
+
+  expect((await rejectSongRequest()).status).toBe(500)
+  expect(deletion.maybeSingle).not.toHaveBeenCalled()
+
+  fixture.rpc.mockResolvedValueOnce({ data: [row], error: null })
+  await cleanupSongRequestMedia()
+  expect(fixture.removeMedia).toHaveBeenCalledTimes(4)
+  expect(deletion.maybeSingle).toHaveBeenCalledOnce()
 })
 
 test("admins upload directly and the song suggestion endpoints reject admin accounts", async () => {

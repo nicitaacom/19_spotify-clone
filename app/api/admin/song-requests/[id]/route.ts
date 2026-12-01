@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 import { commerceAdmin } from "@/libs/commerceAdmin"
 import { isId, requireCommerceUser } from "@/libs/commerceHttp"
 import { songRequestError, songRequestJson } from "@/libs/songRequestHttp"
-import { cleanupSongRequestMedia } from "@/libs/songRequestMedia"
+import { cleanupSongRequestMedia, purgeRejectedSongRequest } from "@/libs/songRequestMedia"
 import { getSongRequest, getSongRequestQuota } from "@/libs/songRequests"
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     }).single()
     if (error) throw error
     const quota = data.user_id ? { ...data, user_id: data.user_id } : null
-    if (!approve) await cleanupSongRequestMedia(id)
+    if (!approve) await purgeRejectedSongRequest(id)
     await cleanupSongRequestMedia()
     return songRequestJson({ status: approve ? "approved" : "rejected", quota })
   } catch (error) {

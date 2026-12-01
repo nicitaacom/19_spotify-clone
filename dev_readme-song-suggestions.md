@@ -8,7 +8,9 @@
 
 The owner-only **Song Suggestions** queue lives at `/song-suggestions`. Approving a request opens **Add a song** with both files and the track details filled in. The owner selects a playlist and publishes through the normal Create action. Approved requests can be reopened until publication succeeds.
 
-Apply the [catalog requests migration](supabase/migrations/20261129210200_song_requests.sql) and then the [approval allowance migration](supabase/migrations/20261129220000_song_request_approval_quota.sql) before deploying the app. For an existing catalog request installation, apply the approval migration to credit earlier approvals. A listener can upload only to the paths assigned to their active draft in the two private media buckets. Review previews use links that expire after 15 minutes. Rejection and successful publication trigger staged-file cleanup, and later activity retries failed deletes and removes expired drafts.
+Apply the [catalog requests migration](supabase/migrations/20261129210200_song_requests.sql) and then the [approval allowance migration](supabase/migrations/20261129220000_song_request_approval_quota.sql) before deploying the app. For an existing catalog request installation, apply the approval migration to credit earlier approvals. A listener can upload only to the paths assigned to their active draft in the two private media buckets. Review previews use links that expire after 15 minutes.
+
+Rejecting a catalog request deletes the submitted audio and cover through Supabase Storage, then deletes the request row. Later activity retries failed deletes. Remaining rejected requests can also be deleted from the **Rejected** tab. Successful publication removes the staged files, and expired drafts are cleaned up as well.
 
 ## Edits to existing songs
 

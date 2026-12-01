@@ -164,9 +164,9 @@ test("a failed reset rolls back the allowance across every affected card", async
   expect(songCard("Other track").getByText("2 of 5 suggestions left")).toBeTruthy()
 })
 
-test("a lost rejection response keeps the card removed when the server saved the decision", async () => {
+test("a lost rejection response keeps the card removed when the server deleted the request", async () => {
   const fetchRequest = vi.fn().mockRejectedValueOnce(new TypeError("Connection dropped"))
-    .mockResolvedValueOnce(response({ status: "rejected", quota: listenerQuota }))
+    .mockResolvedValueOnce(response({ error: "Suggestion not found." }, 404))
   vi.stubGlobal("fetch", fetchRequest)
   const user = userEvent.setup()
   render(<SongRequestReview items={requests} quotasByUser={quotas} status="pending" />)
@@ -177,6 +177,21 @@ test("a lost rejection response keeps the card removed when the server saved the
   expect(screen.queryByRole("alert")).toBeNull()
   expect(fetchRequest).toHaveBeenCalledTimes(2)
   expect(fetchRequest.mock.calls[1][1].method).toBeUndefined()
+})
+
+test("a rejected request can be deleted from the Rejected tab after a cleanup failure", async () => {
+  const fetchRequest = vi.fn().mockResolvedValueOnce(response({ error: "Could not delete the cover." }, 500))
+    .mockResolvedValueOnce(response({ status: "rejected", quota: listenerQuota }))
+    .mockResolvedValueOnce(response({ status: "rejected", quota: listenerQuota }))
+  vi.stubGlobal("fetch", fetchRequest)
+  const user = userEvent.setup()
+  render(<SongRequestReview items={[requests[0]]} quotasByUser={quotas} status="rejected" />)
+
+  await user.click(songCard("First track").getByRole("button", { name: "Delete permanently" }))
+  expect((await screen.findByRole("alert")).textContent).toContain("Could not delete the cover.")
+  await user.click(songCard("First track").getByRole("button", { name: "Delete permanently" }))
+  expect(await screen.findByText("Suggestion rejected.")).toBeTruthy()
+  expect(screen.queryByRole("heading", { name: "First track" })).toBeNull()
 })
 
 test("a lost reset response recovers the saved allowance without resetting again", async () => {
