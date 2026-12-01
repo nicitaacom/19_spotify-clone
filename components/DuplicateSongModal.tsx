@@ -5,6 +5,7 @@ import Modal from "./Modal"
 import Input from "./Input"
 import Button from "./Button"
 import type { SongUploadConflict } from "@/libs/songCreateGuard"
+import { musicTextPattern } from "@/libs/musicTextMatch"
 
 export default function DuplicateSongModal({ song, onRename, onReplace, onCancel }: {
   song: SongUploadConflict
@@ -14,11 +15,13 @@ export default function DuplicateSongModal({ song, onRename, onReplace, onCancel
 }) {
   const [title, setTitle] = useState(`${song.title} (copy)`)
   const [error, setError] = useState("")
+  const canReplace = song.canReplace ?? true
 
   const uploadWithNewName = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const newTitle = title.trim()
-    if (!newTitle || newTitle === song.title) {
+    const sameTitle = new RegExp(`^${musicTextPattern(song.title)}$`, "i").test(newTitle)
+    if (!newTitle || sameTitle) {
       setError("Enter a different song title to upload a separate copy.")
       return
     }
@@ -51,12 +54,14 @@ export default function DuplicateSongModal({ song, onRename, onReplace, onCancel
           {error && <p id="duplicate-song-error" role="alert" className="mt-2 text-sm text-red-300">{error}</p>}
         </div>
         <Button type="submit">Upload with new name</Button>
-        <div className="border-t border-white/10 pt-4">
-          <button type="button" onClick={onReplace} className="w-full rounded-full border border-neon/30 bg-elevated px-4 py-3 font-semibold text-neon hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon">
-            Replace existing song
-          </button>
-          <p className="mt-2 text-sm text-neutral-400">Replace its audio, cover, and details. Keep its playlist links and likes.</p>
-        </div>
+        {canReplace && (
+          <div className="border-t border-white/10 pt-4">
+            <button type="button" onClick={onReplace} className="w-full rounded-full border border-neon/30 bg-elevated px-4 py-3 font-semibold text-neon hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon">
+              Replace existing song
+            </button>
+            <p className="mt-2 text-sm text-neutral-400">Replace its audio, cover, and details. Keep its playlist links and likes.</p>
+          </div>
+        )}
         <button type="button" onClick={onCancel} className="w-full rounded-full px-4 py-3 font-semibold text-neutral-300 hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon">
           Don’t upload
         </button>

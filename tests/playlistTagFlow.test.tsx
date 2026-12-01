@@ -10,7 +10,7 @@ vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'test-user' },
 vi.mock('@/hooks/useVerifyHuman', () => ({ useVerifyHuman: () => ({ isVerified: true, resetTurnstileFn() {}, shouldRenderChallenge: false }) }))
 vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[]) => { if (fixture.translationGate) await fixture.translationGate; return fixture.translate ? [...tags, ...tags.slice(0, 64 - tags.length).map((_, index) => `метка${index}`)] : tags } }))
 vi.mock('@/libs/droppedFileKind', async importOriginal => ({ ...(await importOriginal<typeof import('@/libs/droppedFileKind')>()), coverTypeToStamp: () => null }))
-vi.mock('music-metadata', () => ({ parseBlob: async () => ({ common: {} }) }))
+vi.mock('music-metadata', () => ({ parseBlob: async () => ({ common: {}, format: { duration: 193 } }) }))
 vi.mock('@/libs/supabaseClient', () => ({ default: { from(table: string) {
   fixture.queries.push(table)
   const rows = table === '19_playlists' ? [{ id: 'p1', slug: 'test', title: 'Test', updated_at: '', visibility: 'private' }]
@@ -36,7 +36,7 @@ vi.mock('@/components/Modal', () => ({ default: function TestModal({ isOpen, onC
   const exitRef = useRef(onExitComplete)
   exitRef.current = onExitComplete
   useEffect(() => { if (!isOpen) exitRef.current?.() }, [isOpen])
-  return isOpen ? <div role="dialog" aria-label={title}>{titleAside}{children}<button onClick={() => onChange(false)}>Close</button></div> : null
+  return isOpen ? <div role="dialog" aria-label={title}><header><h2>{title}</h2>{titleAside}</header>{children}<button onClick={() => onChange(false)}>Close</button></div> : null
 } }))
 
 import AddASongModal from '@/components/AddASongModal'
@@ -63,6 +63,32 @@ test('entered song details still prompt before closing', async () => {
   await user.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.getByText('Close and discard changes?')).toBeTruthy()
   expect(useUploadModal.getState().isOpen).toBe(true)
+})
+
+test('dropping a song checks its inferred title, author, and duration before Create', async () => {
+  const lookup = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ song: { id: 7, title: 'ЧЕТВЁРТЫЙ ВСАДНИК' } })))
+  vi.stubGlobal('fetch', lookup)
+  class FakeTransfer { files: File[] = []; items = { add: (file: File) => this.files.push(file) } }
+  vi.stubGlobal('DataTransfer', FakeTransfer)
+  useUploadModal.setState({ isOpen: true })
+  render(<AddASongModal />)
+
+  const audio = new File(['audio'], 'FACE - ЧЕТВЁРТЫЙ ВСАДНИК.mp3', { type: 'audio/mpeg' })
+  const input = screen.getByLabelText<HTMLInputElement>('Select a song file')
+  Object.defineProperty(input, 'files', { configurable: true, writable: true, value: null })
+  Object.defineProperty(input, 'value', { configurable: true, get: () => input.files?.[0]?.name ?? '' })
+  fireEvent.drop(document, { dataTransfer: { files: [audio], types: ['Files'], items: [] } })
+  const warning = await screen.findByText(/Possible duplicate/)
+  expect(warning.closest('header')).toBe(screen.getByRole('heading', { name: 'Add a song' }).parentElement)
+  expect((screen.getByLabelText('Song title') as HTMLInputElement).value).toBe('ЧЕТВЁРТЫЙ ВСАДНИК')
+  expect((screen.getByLabelText('Song author') as HTMLInputElement).value).toBe('FACE')
+  const [url, options] = lookup.mock.calls[0]
+  expect(url).toBe('/api/songs/duplicate')
+  expect(JSON.parse(String(options?.body))).toEqual({ title: 'ЧЕТВЁРТЫЙ ВСАДНИК', author: 'FACE', size: audio.size, duration: 193 })
+
+  await userEvent.click(screen.getByRole('button', { name: /^Create.*Ctrl\+Enter/ }))
+  expect(await screen.findByRole('dialog', { name: 'Song already exists' })).toBeTruthy()
+  expect(lookup).toHaveBeenCalledOnce()
 })
 
 test('failed upload keeps 50 entered tags while sending 14 translations', async () => {

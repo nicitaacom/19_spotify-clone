@@ -16,10 +16,12 @@ While `Inserting song in DB…` shows, the modal asks `GET /api/songs/upload-sta
 
 ## Duplicate uploads
 
-A duplicate (same account, title, author, and prepared audio byte size) opens `components/DuplicateSongModal.tsx` with three choices:
+Matching title and artist ignore case and treat Cyrillic `е` and `ё` alike. A matching track opens `components/DuplicateSongModal.tsx` when the audio is the same byte size or its duration is within one second. The server reads duration from the original stored audio when needed. When duration cannot be read, it shows the matching track for review.
+
+Selecting or dropping audio fills empty title and author fields from tags or an `Artist - Title` filename. The form sends the title, author, size, and duration to `POST /api/songs/duplicate` and shows matches under the file picker. With no author yet, the preview checks title and duration. Create opens the existing choice dialog for a match and the upload route still verifies the prepared file before saving.
 
 - **Upload with new name:** edit the suggested `<title> (copy)` and upload a separate song. Empty or unchanged titles stay in the dialog with an explanation.
-- **Replace existing song:** upload the selected audio, cover, and details into the existing song row. Its ID, likes, and playlist positions stay intact. The selected playlist's paid and login settings are applied; other playlists keep their access settings. If needed, the song is also added to the selected playlist.
+- **Replace existing song:** available for songs you own. Upload the selected audio, cover, and details into the existing song row. Its ID, likes, and playlist positions stay intact. The selected playlist's paid and login settings are applied. If needed, the song is also added to the selected playlist.
 - **Don’t upload:** close the choice dialog without another request. The original upload form stays filled in. Escape and the dialog's close button do the same.
 
 `POST /api/songs` returns a structured `song_exists` conflict with the existing song ID. A replacement explicitly sends `replaceSongId`; the server verifies ownership, stores new files, then updates the existing row. Update failures restore playlist/access changes and remove the new files. Old audio and cover files are removed only after the row update succeeds. A replacement lock and a comparison against the original audio path prevent a stale upload from overwriting a newer replacement.

@@ -47,14 +47,25 @@ import { useDocumentDrag } from "@/app/(site)/slow-and-reverb/hooks/useDocumentD
 import { IMAGE_MIME_BY_EXTENSION } from "@/libs/imageFiles"
 import { SONG_FILE_ACCEPT, coverTypeToStamp, isCoverImageFile, songInputError, splitDroppedFiles } from "@/libs/droppedFileKind"
 import { useWarnBeforeUnload } from "@/hooks/useWarnBeforeUnload"
+import { useSongDuplicatePreview } from "@/hooks/useSongDuplicatePreview"
 
 // Show Turnstile challenge on ~10% of uploads
 const TURNSTILE_PROBABILITY = 0.1
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif"
 const CREATE_SONG_HOTKEY_MODIFIERS: Array<"ctrl"> = ["ctrl"]
+const UPLOAD_BANNER_CLASS = "w-full min-w-0 break-words rounded-md border px-2 py-1 text-xs leading-4"
 let songCreateBusy = false
 
 const isSupportedCoverImage = (file: File) => isCoverImageFile(file.name, file.type)
+
+function getSongFileDetails(fileName: string, taggedTitle?: string, taggedAuthor?: string) {
+  const stem = fileName.replace(/\.[^.]+$/, "").replace(/[._]+/g, " ").trim()
+  const pair = /^(.+?)\s+[-–—]\s+(.+)$/.exec(stem)
+  const author = taggedAuthor?.trim() || pair?.[1].trim() || ""
+  const title = taggedTitle?.trim() || pair?.[2].trim() || stem
+  const prefix = `${author} - `
+  return { author, title: title.toLowerCase().startsWith(prefix.toLowerCase()) ? title.slice(prefix.length).trim() : title }
+}
 
 function SongScreenDrop({
   disabled,
@@ -161,6 +172,7 @@ const AddASongModal = () => {
   }
   const [embeddedImage, setEmbeddedImage] = useState<File | null>(null)
   const [readingMetadata, setReadingMetadata] = useState(false)
+  const [songMetadata, setSongMetadata] = useState<{ file: File; duration?: number } | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [translatingTags, setTranslatingTags] = useState(false)
   const [uploadTagPreview, setUploadTagPreview] = useState<{ tags: string[]; added: number; full: boolean } | null>(null)
@@ -169,6 +181,7 @@ const AddASongModal = () => {
   const songInputRef = useRef<HTMLInputElement>(null)
   const [songPickerKey, setSongPickerKey] = useState(0)
   const metadataRequest = useRef(0)
+  const inferredFields = useRef({ title: "", author: "" })
   const formRef = useRef<HTMLFormElement>(null)
   const submitGuard = useRef(false)
   const preparedAudio = useRef<{ source: File; prepared: File } | null>(null)
@@ -196,19 +209,6 @@ const AddASongModal = () => {
   })
   const playlistQuery = playlistSearch.trim().toLocaleLowerCase()
   const filteredPlaylists = playlists.filter(playlist => playlist.title.toLocaleLowerCase().includes(playlistQuery))
-  const isCreateDisabled = isCreateBlocked || readingMetadata || !selectedPlaylist || duplicateSong !== null
-
-  useHotkey({
-    hotkey: "Enter",
-    modifiers: CREATE_SONG_HOTKEY_MODIFIERS,
-    ignoreRepeat: true,
-    isEnabled: uploadModal.isOpen && editingPlaylistId === null && !isCreateDisabled && !confirmDiscard,
-    onKeyPressFn: () => {
-      if (songCreateBusy) return
-      formRef.current?.requestSubmit()
-    },
-  })
-
   const selectedPlaylistId = selectedPlaylist?.id ?? ""
   const tagDismissalKey = user?.id && selectedPlaylistId ? playlistTagDismissalKey(user.id, selectedPlaylistId) : ""
   const [dismissedPlaylistTagsState, setDismissedPlaylistTagsState] = useState<{ key: string; tags: string[] }>({ key: "", tags: [] })
@@ -257,8 +257,26 @@ const AddASongModal = () => {
   const isPaid = Boolean(useWatch({ control, name: "isPaid" }))
   const requiresLogin = Boolean(useWatch({ control, name: "requiresLogin" }))
   const selectedImage = (useWatch({ control, name: "image" }) as FileList | null)?.[0]
-  const previewTitle = (useWatch({ control, name: "title" }) as string) || "Song title"
-  const previewAuthor = (useWatch({ control, name: "author" }) as string) || "Song author"
+  const selectedSong = (useWatch({ control, name: "song" }) as FileList | null)?.[0]
+  const title = String(useWatch({ control, name: "title" }) ?? "").trim()
+  const author = String(useWatch({ control, name: "author" }) ?? "").trim()
+  const previewTitle = title || "Song title"
+  const previewAuthor = author || "Song author"
+  const readySong = uploadModal.isOpen && songMetadata?.file === selectedSong ? selectedSong : undefined
+  const duplicatePreview = useSongDuplicatePreview(readySong, title, author, songMetadata?.duration)
+  const isCreateDisabled = isCreateBlocked || readingMetadata || !selectedPlaylist || duplicateSong !== null
+
+  useHotkey({
+    hotkey: "Enter",
+    modifiers: CREATE_SONG_HOTKEY_MODIFIERS,
+    ignoreRepeat: true,
+    isEnabled: uploadModal.isOpen && editingPlaylistId === null && !isCreateDisabled && !confirmDiscard,
+    onKeyPressFn: () => {
+      if (songCreateBusy) return
+      formRef.current?.requestSubmit()
+    },
+  })
+
   const coverImage = selectedImage ?? embeddedImage
   const [coverPreview, setCoverPreview] = useState<{ file: File; url: string } | null>(null)
   const coverPreviewUrl = coverImage && coverPreview?.file === coverImage ? coverPreview.url : null
@@ -356,6 +374,8 @@ const AddASongModal = () => {
   const resetSongForm = () => {
     reset()
     preparedAudio.current = null
+    inferredFields.current = { title: "", author: "" }
+    setSongMetadata(null)
     setDuplicateSong(null)
     setTags([])
     setUploadTagPreview(null)
@@ -514,11 +534,14 @@ const AddASongModal = () => {
     setPlaylistSlugError("")
   }
 
-  const readSongMetadata = async (file?: File) => {
+  const readSongMetadata = async (file?: File, keepCover = false) => {
     const request = ++metadataRequest.current
-    setEmbeddedImage(null)
-    resetField("image")
-    setCoverPreviewFile(null)
+    if (!keepCover) {
+      setEmbeddedImage(null)
+      resetField("image")
+      setCoverPreviewFile(null)
+    }
+    setSongMetadata(null)
     setUploadError("")
     if (!file) {
       setReadingMetadata(false)
@@ -526,10 +549,25 @@ const AddASongModal = () => {
     }
     setReadingMetadata(true)
     try {
-      const { parseBlob } = await import("music-metadata")
-      const metadata = await parseBlob(file)
-      const picture = metadata.common.picture?.[0]
-      if (request !== metadataRequest.current || !picture?.data.length) return
+      const metadata = await import("music-metadata")
+        .then(({ parseBlob }) => parseBlob(file, { duration: true, skipCovers: keepCover }))
+        .catch(() => null)
+      if (request !== metadataRequest.current) return
+
+      const details = getSongFileDetails(file.name, metadata?.common.title, metadata?.common.artist)
+      const fields = ["title", "author"] as const
+      for (const field of fields) {
+        const current = String(getValues(field) ?? "").trim()
+        if (current && current !== inferredFields.current[field]) continue
+        inferredFields.current[field] = details[field]
+        setValue(field, details[field], { shouldDirty: true, shouldValidate: true })
+      }
+      const duration = metadata?.format?.duration
+      const durationKnown = typeof duration === "number" && Number.isFinite(duration) && duration > 0
+      setSongMetadata({ file, duration: durationKnown ? duration : undefined })
+
+      const picture = metadata?.common.picture?.[0]
+      if (keepCover || !picture?.data.length) return
       const mime = picture.format.toLowerCase()
       const extension = Object.keys(IMAGE_MIME_BY_EXTENSION).find(
         supportedExtension => IMAGE_MIME_BY_EXTENSION[supportedExtension] === mime,
@@ -571,6 +609,7 @@ const AddASongModal = () => {
     songInput.onChange(fileChangeEvent(audioInput))
     imageInput.onChange(fileChangeEvent(coverInput))
     setCoverPreviewFile(request.cover)
+    void readSongMetadata(request.audio, true)
   }
 
   const clearSongPicker = () => {
@@ -593,15 +632,7 @@ const AddASongModal = () => {
       }
     }
     songInput.onChange(event)
-    if (file && !String(getValues("title") ?? "").trim()) {
-      const titleFromFile = file.name
-        .replace(/\.[^.]+$/, "")
-        .replace(/[._]+/g, " ")
-        .trim()
-      if (titleFromFile) setValue("title", titleFromFile, { shouldDirty: true, shouldValidate: true })
-    }
-    readSongMetadata(file)
-    setUploadError("")
+    void readSongMetadata(file)
   }
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -889,7 +920,8 @@ const AddASongModal = () => {
 
       let duration: number
       try {
-        duration = await getSongDuration(songFile)
+        const parsedDuration = songMetadata?.file === songFile ? songMetadata?.duration : undefined
+        duration = parsedDuration ?? await getSongDuration(songFile)
         const limit = 10
         if (duration / 3600 > limit) {
           setUploadError(`Song is too long. The limit is ${limit} hours.`)
@@ -982,6 +1014,8 @@ const AddASongModal = () => {
       router.refresh()
       reset()
       preparedAudio.current = null
+      inferredFields.current = { title: "", author: "" }
+      setSongMetadata(null)
       setTags([])
       setTagsCustomized(false)
       setAppliedSuggestionKey("")
@@ -1017,7 +1051,16 @@ const AddASongModal = () => {
     }
   }
 
-  const onSubmit: SubmitHandler<FieldValues> = values => uploadSong(values)
+  const onSubmit: SubmitHandler<FieldValues> = values => {
+    const submittedTitle = String(values.title).trim()
+    const submittedAuthor = String(values.author).trim()
+    const sameFields = values.song?.[0] === readySong && submittedTitle === title && submittedAuthor === author
+    if (sameFields && duplicatePreview.song) {
+      setDuplicateSong(duplicatePreview.song)
+      return
+    }
+    return uploadSong(values)
+  }
 
   const handleSongTagsChange = (nextTags: string[]) => {
     const removed = removedPlaylistTags(visibleTags, nextTags)
@@ -1065,15 +1108,23 @@ const AddASongModal = () => {
         if (!uploadModal.isOpen) resetSongForm()
       }}
       titleAside={(
-        <div className="flex w-full min-w-0 items-center">
+        <div className="flex w-full min-w-0 flex-col gap-1">
           {uploadError && (
-            <p role="alert" title={uploadError} className="max-h-32 w-full min-w-0 overflow-y-auto break-words rounded-md border border-red-500/40 bg-red-500/10 px-2 py-1 text-xs leading-4 text-red-200">
+            <p role="alert" title={uploadError} className={`${UPLOAD_BANNER_CLASS} max-h-32 overflow-y-auto border-red-500/40 bg-red-500/10 text-red-200`}>
               {uploadError}
             </p>
           )}
           {!uploadError && uploadNotice && (
-            <p role="status" className="line-clamp-2 w-full min-w-0 overflow-hidden break-words rounded-md border border-green-500/40 bg-green-500/10 px-2 py-1 text-xs leading-4 text-green-200">
+            <p role="status" className={`${UPLOAD_BANNER_CLASS} line-clamp-2 overflow-hidden border-green-500/40 bg-green-500/10 text-green-200`}>
               {uploadNotice}
+            </p>
+          )}
+          {duplicatePreview.isChecking && (
+            <p role="status" className={`${UPLOAD_BANNER_CLASS} border-white/10 bg-white/5 text-neutral-300`}>Checking for matching songs…</p>
+          )}
+          {duplicatePreview.song && (
+            <p role="status" className={`${UPLOAD_BANNER_CLASS} border-amber-500/40 bg-amber-500/10 text-amber-200`}>
+              Possible duplicate. “{duplicatePreview.song.title}” is already in the library. Rename it or select Create to review your options.
             </p>
           )}
         </div>

@@ -26,11 +26,11 @@ test("a lock older than the window can be taken again", () => {
   assert.equal(lockIsStale(Number.NaN, now), true)
 })
 
-test("the same title, author, and size share one slot path", () => {
-  const first = uploadSlotPath("user-1", "Server room", "unknown", 52000000)
-  const second = uploadSlotPath("user-1", "Server room", "unknown", 52000000)
-  const otherSize = uploadSlotPath("user-1", "Server room", "unknown", 12000000)
+test("the same title and author share an upload slot despite case or Cyrillic spelling", () => {
+  const first = uploadSlotPath("четвертый всадник", "FACE")
+  const second = uploadSlotPath("ЧЕТВЁРТЫЙ ВСАДНИК", "face")
+  const otherTitle = uploadSlotPath("другой всадник", "FACE")
   assert.equal(first, second)
-  assert.notEqual(first, otherSize)
+  assert.notEqual(first, otherTitle)
   assert.equal(first.startsWith("upload-lock/"), true)
 })

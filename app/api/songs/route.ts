@@ -11,11 +11,12 @@ import {
   lockIsStale,
   sameSongExistsMessage,
   uploadSlotPath,
+  type SongUploadConflict,
 } from "@/libs/songCreateGuard"
 import { imageFileError } from "@/libs/imageFiles"
 import { parseSongTags } from "@/libs/songTags"
 import { explainTagWriteError } from "@/libs/songTagDatabase"
-import { selectDBLatestSongUpload } from "@/libs/songUploadRow"
+import { createSongDuplicateCheck } from "@/libs/songUploadRow"
 import { MAX_SONG_UPLOAD_BYTES, SONG_CONTENT_TYPES } from "@/libs/songUploadLimits.mjs"
 import { songRequestJson } from "@/libs/songRequestHttp"
 import { cleanupSongRequestMedia } from "@/libs/songRequestMedia"
@@ -26,16 +27,9 @@ import { requireUser } from "../backup/requireUser"
 
 export const maxDuration = 60 // max on Hobby plan Vercel 60s
 
-// Same user, title, author and byte size = the same file, however long ago it was stored. A 3-minute window used to
-// let a re-send after a lost answer store the song a 2nd time.
-async function findSameSong(userId: string, title: string, author: string, size: number) {
-  const latest = await selectDBLatestSongUpload(userId, title, author, size)
-  return latest ? { id: latest.id } : null
-}
-
-function songConflict(id: number, title: string) {
+function songConflict(song: SongUploadConflict) {
   return NextResponse.json(
-    { error: sameSongExistsMessage(title), code: "song_exists", song: { id, title } },
+    { error: sameSongExistsMessage(song.title), code: "song_exists", song },
     { status: 409 },
   )
 }
@@ -60,9 +54,9 @@ async function claimUploadSlot(slotPath: string): Promise<"claimed" | "busy"> {
   return "busy"
 }
 
-async function waitForSameSong(userId: string, title: string, author: string, size: number) {
+async function waitForSameSong(findSameSong: () => Promise<SongUploadConflict | null>) {
   for (let attempt = 0; attempt < 45; attempt++) {
-    const sameSong = await findSameSong(userId, title, author, size)
+    const sameSong = await findSameSong()
     if (sameSong) return sameSong
     await new Promise(resolve => setTimeout(resolve, 1000))
   }
@@ -183,14 +177,15 @@ export async function POST(request: Request) {
         { status: 404 },
       )
     }
-    const sameSong = await findSameSong(auth.userId, songTitle, songAuthor, songFile.size)
+    const findSameSong = createSongDuplicateCheck(auth.userId, songTitle, songAuthor, songFile, replaceSongId)
+    const sameSong = await findSameSong()
     if (sameSong && sameSong.id !== replaceSongId) {
-      return songConflict(sameSong.id, songTitle)
+      return songConflict(sameSong)
     }
 
     const slotName = replacement
       ? `upload-lock/replace-${replacement.id}`
-      : uploadSlotPath(auth.userId, songTitle, songAuthor, songFile.size)
+      : uploadSlotPath(songTitle, songAuthor)
     const slot = await claimUploadSlot(slotName)
     if (slot === "busy") {
       if (replacement) {
@@ -199,11 +194,11 @@ export async function POST(request: Request) {
           { status: 409 },
         )
       }
-      const waited = await waitForSameSong(auth.userId, songTitle, songAuthor, songFile.size)
+      const waited = await waitForSameSong(findSameSong)
       if (!waited) {
         return NextResponse.json({ error: "This song is already uploading. Wait for it to finish." }, { status: 409 })
       }
-      return songConflict(waited.id, songTitle)
+      return songConflict(waited)
     }
     slotPath = slotName
 
@@ -244,13 +239,19 @@ export async function POST(request: Request) {
 
     // checked again after the files are stored: a 2nd request for this file that started before the 1st one inserted
     // its row (the browser re-sent the POST, or the lock went stale during a long upload) stops here
-    const repeatedSong = await findSameSong(auth.userId, songTitle, songAuthor, songFile.size)
+    const repeatedSong = await findSameSong().catch(async error => {
+      await Promise.allSettled([
+        supabaseAdmin.storage.from("songs").remove([songPath]),
+        supabaseAdmin.storage.from("images").remove([imagePath]),
+      ])
+      throw error
+    })
     if (repeatedSong && repeatedSong.id !== replaceSongId) {
       await Promise.all([
         supabaseAdmin.storage.from("songs").remove([songPath]),
         supabaseAdmin.storage.from("images").remove([imagePath]),
       ])
-      return songConflict(repeatedSong.id, songTitle)
+      return songConflict(repeatedSong)
     }
 
     if (isUploadId(songRequestId)) {

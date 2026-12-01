@@ -2,7 +2,10 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import test from "node:test"
 import ts from "typescript"
+import { Mp3Encoder } from "@breezystack/lamejs"
+import * as musicMetadata from "music-metadata"
 import * as guard from "../libs/songCreateGuard.ts"
+import * as musicTextMatch from "../libs/musicTextMatch.ts"
 import * as limits from "../libs/songUploadLimits.mjs"
 import * as songTags from "../libs/songTags.ts"
 
@@ -30,7 +33,7 @@ const originalSong = {
   song_path: "old.mp3", image_path: "old.png", created_at: "2020-01-01T00:00:00Z", tags: ["ambient"],
 }
 
-async function setup({ fail = () => null, membership = true, owner = "admin", concurrent = false, simulateGenreTrigger = false, databaseTagLimit = 64 } = {}) {
+async function setup({ fail = () => null, membership = true, owner = "admin", concurrent = false, simulateGenreTrigger = false, databaseTagLimit = 64, isAdmin = true } = {}) {
   const tables = {
     "19_playlists": [{ id: "playlist-1", user_id: "admin", title: "Mix", slug: "mix" }],
     "19_songs": [{ ...originalSong, user_id: owner }],
@@ -55,6 +58,11 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     const query = {
       select: () => query,
       eq: (key, value) => { filters.push([key, value]); return query },
+      filter: (key, operator, pattern) => {
+        assert.equal(operator, "imatch")
+        filters.push([key, new RegExp(pattern, "i")])
+        return query
+      },
       is: (key, value) => { filters.push([key, value]); return query },
       order: (key, options) => { order = [key, options.ascending]; return query },
       limit: count => { limit = count; return query },
@@ -71,7 +79,9 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
       events.push(event)
       const error = fail(event)
       if (error) return { data: null, error: typeof error === "string" ? { message: error } : error }
-      let rows = tables[table].filter(row => filters.every(([key, value]) => row[key] === value))
+      let rows = tables[table].filter(row => filters.every(([key, value]) =>
+        value instanceof RegExp ? typeof row[key] === "string" && value.test(row[key]) : row[key] === value
+      ))
       if (operation === "insert" || operation === "upsert") {
         const existing = operation === "upsert" && tables[table].find(row => row.song_id === values.song_id && row.playlist_id === values.playlist_id)
         if (existing) {
@@ -100,6 +110,13 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
   const admin = {
     from,
     storage: { from: bucket => ({
+      download: path => ({
+        asStream: async () => {
+          events.push({ bucket, operation: "download", path })
+          const file = files[bucket].get(path)
+          return { data: file instanceof Blob ? file.stream() : null, error: null }
+        },
+      }),
       upload: async (path, file, options) => {
         events.push({ bucket, operation: "upload", path, options })
         const error = fail({ bucket, operation: "upload", path })
@@ -115,7 +132,11 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
       },
     }) },
   }
-  const row = await load("../libs/songUploadRow.ts", { "@/libs/supabaseAdmin": { supabaseAdmin: admin } })
+  const row = await load("../libs/songUploadRow.ts", {
+    "@/libs/supabaseAdmin": { supabaseAdmin: admin },
+    "@/libs/musicTextMatch": musicTextMatch,
+    "music-metadata": musicMetadata,
+  })
   const dependencies = {
     "next/server": { NextResponse },
     uniqid: () => "unique",
@@ -128,6 +149,10 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     "@/libs/songTags": { ...songTags, inferPlaylistGenreTags: () => simulateGenreTrigger ? ["chill", "hip-hop"] : [] },
     "@/libs/songTagDatabase": { explainTagWriteError: (error, tags) => songTags.diagnoseSongTagDatabaseError(error, tags, async probe => probe.length <= databaseTagLimit) },
     "@/libs/songUploadRow": row,
+    "@/libs/commerceHttp": {
+      privateNoStore: { "Cache-Control": "private, no-store" },
+      requireCommerceUser: async ownerOnly => ownerOnly && isAdmin ? { id: "admin" } : NextResponse.json({ error: "Forbidden" }, { status: 403 }),
+    },
     "@/libs/songUploadLimits.mjs": limits,
     "@/libs/songRequests": {},
     "@/libs/songRequestHttp": {},
@@ -138,12 +163,13 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
   }
   const route = await load("../app/api/songs/route.ts", dependencies)
   const status = await load("../app/api/songs/upload-status/route.ts", dependencies)
-  async function post({ replaceSongId, title = "Server room", size = 5, name = "audio.mp3", type = "audio/mpeg", requiresLogin = false, tags = ["ambient"] } = {}) {
+  const duplicate = await load("../app/api/songs/duplicate/route.ts", dependencies)
+  async function post({ replaceSongId, title = "Server room", author = "unknown", size = 5, name = "audio.mp3", type = "audio/mpeg", bytes = new Uint8Array(size), requiresLogin = false, tags = ["ambient"] } = {}) {
     const data = new FormData()
-    data.set("song", new File([new Uint8Array(size)], name, { type }))
+    data.set("song", new File([bytes], name, { type }))
     data.set("image", new File(["cover"], "cover.png", { type: "image/png" }))
     data.set("title", title)
-    data.set("author", "unknown")
+    data.set("author", author)
     data.set("playlistId", "playlist-1")
     data.set("isPaid", "false")
     data.set("requiresLogin", String(requiresLogin))
@@ -156,7 +182,12 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     const query = new URLSearchParams({ title: "Server room", author: "unknown", size: String(size), playlistId: "playlist-1", since: String(Date.now()), uploadId: id })
     return status.GET(new Request(`https://music.example/api/songs/upload-status?${query}`))
   }
-  return { post, poll, tables, files, events }
+  async function check(details) {
+    return duplicate.POST(new Request("https://music.example/api/songs/duplicate", {
+      method: "POST", body: JSON.stringify(details),
+    }))
+  }
+  return { post, poll, check, tables, files, events }
 }
 
 test("stores an M4A with its original extension and content type", async () => {
@@ -183,6 +214,55 @@ test("a duplicate returns the existing song ID for the choice dialog, without wr
   assert.equal(response.status, 409)
   assert.deepEqual(guard.readSongUploadConflict(await response.text()), { id: 7, title: "Server room" })
   assert.equal(state.events.some(event => event.operation !== "select"), false)
+})
+
+function mp3WithDuration(seconds) {
+  const encoder = new Mp3Encoder(1, 44_100, 128)
+  const frames = encoder.encodeBuffer(new Int16Array(44_100 * seconds))
+  return Buffer.concat([Buffer.from(frames), Buffer.from(encoder.flush())])
+}
+
+test("the early check accepts duration metadata and finds an existing song without uploading files", async () => {
+  const state = await setup()
+  const existing = mp3WithDuration(4)
+  state.tables["19_songs"][0].size_bytes = existing.length
+  state.files.songs.set("old.mp3", new Blob([existing], { type: "audio/mpeg" }))
+  const response = await state.check({ title: "Server room", size: 20, duration: 4 })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { song: { id: 7, title: "Server room" } })
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store")
+  assert.equal(state.events.every(event => event.operation === "select" || event.operation === "download"), true)
+})
+
+test("a non-admin cannot run the early duplicate check", async () => {
+  const state = await setup({ isAdmin: false })
+  const response = await state.check({ title: "Server room", author: "unknown", size: 5 })
+  assert.equal(response.status, 403)
+  assert.equal(state.events.length, 0)
+})
+
+test("a duration match warns about a legacy track of another format and Cyrillic spelling", async () => {
+  const state = await setup({ owner: "other-admin" })
+  const title = "ЧЕТВЁРТЫЙ ВСАДНИК (Оригинал)"
+  const bytes = await readFile(new URL("./fixtures/song-upload.m4a", import.meta.url))
+  Object.assign(state.tables["19_songs"][0], { title, author: "FACE", size_bytes: null, song_path: "old.m4a" })
+  state.files.songs.set("old.m4a", new Blob([bytes], { type: "audio/mp4" }))
+
+  const response = await state.post({ title: "четвертый всадник (оригинал)", author: "face", bytes: mp3WithDuration(1) })
+  assert.equal(response.status, 409)
+  assert.deepEqual(guard.readSongUploadConflict(await response.text()), { id: 7, title, canReplace: false })
+  assert.equal(state.events.some(event => event.path === "old.m4a" && event.operation === "download"), true)
+  assert.equal(state.events.some(event => event.operation === "upload"), false)
+})
+
+test("matching metadata does not block audio with a different duration", async () => {
+  const state = await setup()
+  const existing = mp3WithDuration(1)
+  state.tables["19_songs"][0].size_bytes = existing.length
+  state.files.songs.set("old.mp3", new Blob([existing], { type: "audio/mpeg" }))
+  const response = await state.post({ bytes: mp3WithDuration(4) })
+  assert.equal(response.status, 200)
+  assert.equal(state.tables["19_songs"].length, 2)
 })
 
 test("uploading with a new name creates a separate song and leaves the original intact", async () => {
