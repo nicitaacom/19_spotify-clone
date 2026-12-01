@@ -20,11 +20,11 @@ export function AreYouSureModalsProvider() {
         <AreYouSureModal
           isOpen={isOpen.areYouSureDeletePlaylist}
           label="Delete playlist?"
+          requiredConfirmation="DELETE PLAYLIST"
           message={
             <>
-              This permanently deletes{" "}
-              <span className="font-semibold text-white">{modalData.areYouSureDeletePlaylist?.title}</span>. This cannot be
-              undone.
+              This permanently deletes only the playlist{" "}
+              <span className="font-semibold text-white">“{modalData.areYouSureDeletePlaylist?.title}”</span>. Its songs stay in your library.
             </>
           }
         />
