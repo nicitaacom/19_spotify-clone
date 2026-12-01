@@ -1,5 +1,36 @@
 Use the edit tool (`apply_patch`) to make file changes. Do not use Python scripts to edit files.
 
+## Check scope and side effects before acting
+
+Before choosing a fix, identify what the user asked to change and what else the action could affect.
+An action can achieve the requested result and still be the wrong fix. Choose the smallest
+reversible action that fixes the cause within the authorized scope. Consider the effects of
+testing, retrying, and undoing it too. If the in-scope options are exhausted and the remaining
+action could cause harm or significantly affect anything outside scope, explain the consequence
+and get explicit permission before acting.
+
+For app-specific playback issues, work on the app's player and verify with mocked audio or an
+isolated test. Changing files can refresh an open development tab. If that could start music,
+develop and test in a separate checkout. Ask before changing browser or system audio. If music
+is playing while Chrome is muted, unmuting it can suddenly play that music at full volume, even
+from other tabs. Check for that risk before undoing an audio change too.
+
+### Examples from the user
+
+> bro whole world not ends on that fixing pattern so I don't hear music every time you make a change
+> you muted browser but not considered if it's right fix
+
+> also you not fixed pattern
+> I asked to NOT play music on THIS website not on EVERY website
+
+> you enable music without asking if it's right or wrong or may cause ear damadge and which may require some help in hospital
+
+> it's as if I ask you to make money you would kill people just because it makes money without asking if it's right or wrong
+
+> that paperclips analogy - you would just demolish my car just to make paperclips without asking if it's right - whole world not ends on paperclips
+
+## Commits
+
 Before every commit, including automatic commits, amendments, and rebases, read `commit-patterns.md`
 and follow its subject and description requirements.
 
