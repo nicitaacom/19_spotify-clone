@@ -9,6 +9,16 @@ testing, retrying, and undoing it too. If the in-scope options are exhausted and
 action could cause harm or significantly affect anything outside scope, explain the consequence
 and get explicit permission before acting.
 
+When a matching rule treats different characters or spellings as equivalent, consider comparable
+cases before deciding where to stop. Ask the user which related cases to include when the choice
+would change results. For example, a request to match Cyrillic `е` and `ё` raises the question of
+whether German `ä`, `ö`, and `ü` should also match plain vowels or alternate spellings. Consider
+the effect on search and duplicate detection separately.
+
+Keep helpers private when their callers are in one module. Before adding an export, check
+whether the callers belong in the same module or can use an existing function. Share one
+implementation when independent modules need the same behavior.
+
 ### Examples from the user
 
 > bro whole world not ends on that fixing pattern so I don't hear music every time you make a change
@@ -22,6 +32,14 @@ and get explicit permission before acting.
 > it's as if I ask you to make money you would kill people just because it makes money without asking if it's right or wrong
 
 > that paperclips analogy - you would just demolish my car just to make paperclips without asking if it's right - whole world not ends on paperclips
+
+> 1. export function musicTextPattern
+> pointless export used in 2 places only
+>
+> 2. why you not considered german a u o
+> why you stopped here?
+> not asked right
+> why you not asked if I want that or not?
 
 For app-specific playback issues, work on the app's player and verify with mocked audio or an
 isolated test. Changing files can refresh an open development tab. If that could start music,
