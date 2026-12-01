@@ -1,0 +1,16 @@
+[Unit]
+Description=Jokik Music full-site backup worker
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/jokik-site-backup
+EnvironmentFile=/etc/jokik-site-backup.secrets
+ExecStart=/usr/bin/node /opt/jokik-site-backup/worker.mjs
+UMask=0077
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

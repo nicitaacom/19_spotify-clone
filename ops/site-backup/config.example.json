@@ -1,0 +1,15 @@
+{
+  "project": "jpi1t531bq9zxhjaui5bv931",
+  "composeFile": "/opt/supabase-jokik/docker-compose.yml",
+  "spool": "/var/lib/jokik-site-backup",
+  "destination": "music.jokik.fi",
+  "healthUrl": "https://supabase.music.jokik.fi",
+  "bind": "127.0.0.1",
+  "port": 8789,
+  "maxArchiveBytes": 107374182400,
+  "database": { "key": "postgres" },
+  "volumes": [
+    { "key": "postgres", "service": "supabase-db", "target": "/var/lib/postgresql/data" },
+    { "key": "media", "service": "minio", "target": "/data" }
+  ]
+}

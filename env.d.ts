@@ -2,6 +2,7 @@ declare global {
   namespace NodeJS {
     interface ProcessEnv {
       NEXT_PUBLIC_PRODUCTION_URL: string
+      SITE_BACKUP_WORKER_URL: string
 
       NEXT_PUBLIC_SUPABASE_URL: string
       NEXT_PUBLIC_SUPABASE_ANON_KEY: string
@@ -24,12 +25,13 @@ declare global {
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: string
       TURNSTILE_SECRET_KEY: string
 
-      // eslint-disable-next-line local-rules/no-defined-unused-envs -- used by libs/requestTagTranslations.mjs
       OPENAI_API_KEY: string
 
       OWNER_IDS_ARR: string
 
       DEVICE_ID_ENCRYPTION_KEY: string
+
+      SITE_BACKUP_WORKER_TOKEN: string
     }
   }
 

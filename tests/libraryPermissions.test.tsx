@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { GET as readSongRequestReview, PATCH as reviewSongRequest } from "@/app/api/admin/song-requests/[id]/route"
 import { GET as exportRows, POST as importRows } from "@/app/api/backup/rows/route"
 import { GET as exportFiles, POST as importFiles } from "@/app/api/backup/files/route"
-import { GET as exportSongs } from "@/app/api/backup/songs/route"
+import { GET as exportSongs, POST as signSongs } from "@/app/api/backup/songs/route"
+import { GET as siteBackupStatus, POST as startSiteBackup } from "@/app/api/backup/site/[[...parts]]/route"
 import { POST as createPlaylist } from "@/app/api/playlists/manage/route"
 import { POST as uploadSong } from "@/app/api/songs/route"
 import { GET as readSongRequestForm, POST as startSongRequest } from "@/app/api/song-requests/route"
@@ -52,7 +53,10 @@ beforeEach(() => {
   vi.resetAllMocks()
 })
 
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+})
 
 const testDeniedRoles = test.each([
   { user: null, status: 401 },
@@ -302,6 +306,69 @@ test("song export continues past a page containing only unpurchased songs", asyn
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ files: [], skipped: 0, nextAfter: 8 })
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
+})
+
+test("guest inventory groups public playlists without exposing unlisted or private names", async () => {
+  fixture.rpc.mockResolvedValueOnce({ data: [{ id: 1, title: "A track", song_path: "a.mp3" }, { id: 2, title: "B track", song_path: "b.m4a" }], error: null })
+    .mockResolvedValueOnce({ data: [1, 2].map(song_id => ({ song_id, can_play: true, is_paid: false, login_restricted: false })), error: null })
+  const rows = [
+    { song_id: 1, playlist: { id: foreignId, slug: "public-mix", visibility: "public", user_id: "admin" } },
+    { song_id: 1, playlist: { id: foreignId, slug: "private-name", visibility: "private", user_id: "admin" } },
+    { song_id: 2, playlist: { id: foreignId, slug: "unlisted-name", visibility: "unlisted", user_id: "admin" } },
+  ]
+  const query = { select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range: vi.fn().mockResolvedValue({ data: rows, error: null }) }
+  fixture.from.mockReturnValue(query)
+  const response = await exportSongs(new Request("https://music.example.test/api/backup/songs?inventory=1"))
+  expect(await response.json()).toEqual({ nextAfter: 2, files: [
+    { id: 1, names: ["Songs/public-mix/1-a-track.mp3"] }, { id: 2, names: ["Songs/Other Songs/2-b-track.m4a"] },
+  ] })
+  expect(fixture.signedDownloads).not.toHaveBeenCalled()
+})
+
+test("the signing endpoint rechecks access after the guest inventory was prepared", async () => {
+  const songs = [{ id: 1, title: "Free", song_path: "free.mp3" }, { id: 2, title: "Restricted", song_path: "restricted.mp3" }]
+  fixture.from.mockReturnValue({ select: vi.fn().mockReturnThis(), in: vi.fn().mockResolvedValue({ data: songs, error: null }) })
+  fixture.rpc.mockResolvedValueOnce({ data: [
+    { song_id: 1, can_play: true, is_paid: false, login_restricted: false }, { song_id: 2, can_play: false, is_paid: true, login_restricted: true },
+  ], error: null })
+  fixture.signedDownloads.mockResolvedValueOnce({ data: [{ path: "free.mp3", signedUrl: "https://storage.example.test/free.mp3" }], error: null })
+  const response = await signSongs(post("/api/backup/songs", { ids: [1, 2] }))
+  expect(await response.json()).toEqual({ files: [{ id: 1, url: "https://storage.example.test/free.mp3" }] })
+  expect(fixture.signedDownloads).toHaveBeenCalledExactlyOnceWith(["free.mp3"], 900)
+})
+
+test("only same-origin verified site owners can start full backups", async () => {
+  const fetchWorker = vi.fn(async () => new Response("{}", { status: 201 }))
+  vi.stubGlobal("fetch", fetchWorker)
+  vi.stubEnv("SITE_BACKUP_WORKER_URL", "http://worker.invalid")
+  vi.stubEnv("SITE_BACKUP_WORKER_TOKEN", "test-token")
+  const start = (origin: string, host = "music.example.test") => startSiteBackup(new Request("https://music.example.test/api/backup/site", {
+    method: "POST", headers: { Host: host, Origin: origin }, body: JSON.stringify({ kind: "export" }),
+  }), { params: Promise.resolve({}) })
+  expect((await start("https://music.example.test")).status).toBe(401)
+  fixture.user = { id: "listener" }
+  expect((await start("https://music.example.test")).status).toBe(403)
+  fixture.user = { id: "admin" }
+  expect((await start("https://other.example.test")).status).toBe(403)
+  expect(fetchWorker).not.toHaveBeenCalled()
+  expect((await start("https://music.example.test")).status).toBe(201)
+  expect(fetchWorker).toHaveBeenCalledOnce()
+  vi.stubEnv("NEXT_PUBLIC_PRODUCTION_URL", "https://music.example.test/")
+  expect((await start("https://music.example.test", "0.0.0.0:3000")).status).toBe(201)
+})
+
+test("the scoped job token reaches status during auth downtime and cannot retrieve archives", async () => {
+  const fetchWorker = vi.fn(async () => new Response("{}"))
+  vi.stubGlobal("fetch", fetchWorker)
+  vi.stubEnv("SITE_BACKUP_WORKER_URL", "http://worker.invalid")
+  vi.stubEnv("SITE_BACKUP_WORKER_TOKEN", "test-token")
+  const headers = { "X-Backup-Status-Token": "a".repeat(43) }
+  const url = `https://music.example.test/api/backup/site/${foreignId}`
+  const status = await siteBackupStatus(new Request(url, { headers }), { params: Promise.resolve({ parts: [foreignId] }) })
+  expect(status.status).toBe(200)
+  const download = await siteBackupStatus(new Request(`${url}/download`, { headers }), { params: Promise.resolve({ parts: [foreignId, "download"] }) })
+  expect(download.status).toBe(401)
+  expect(fetchWorker).toHaveBeenCalledOnce()
 })
 
 function deletePlaylistRequest(id = foreignId) {

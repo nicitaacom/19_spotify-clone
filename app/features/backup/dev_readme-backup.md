@@ -1,8 +1,14 @@
 # DB Backup & Restore
 
-Admins open **Backup & Restore** from `/account`. Export or restore tables and files separately.
-Restore the tables first, then the files. The server scopes backups to the verified admin's account
-and signs upload URLs only for paths referenced exclusively by that account's songs or playlist covers.
+Admins open **Backup & Restore** from `/account`. **Download full backup** takes a consistent snapshot
+of the self-hosted PostgreSQL cluster and storage volumes. **Save backup archive** downloads the
+encrypted `.musicbackup` after the site returns online. **Restore full backup** uploads and verifies that archive,
+shows the snapshot date and destination, and asks for confirmation before replacing both volumes.
+The host worker setup and rollback procedure are in [Full-site backup operations](../../../ops/site-backup/README.md).
+
+**Legacy table and file backups** opens the earlier account-scoped CSV and media tools. Restore the
+tables before the files. The server signs upload URLs for paths referenced exclusively by the
+verified admin's songs or playlist covers.
 
 Table archives include songs, likes, playlists, track memberships, playlist commerce settings, and
 paid and sign-in access flags. Purchase orders stay in the database that recorded them. Older CSV
@@ -10,8 +16,9 @@ archives still restore their rows and files. If an old archive recreates a membe
 access flags, review the track in the playlist editor and save its intended access before listeners
 can play it.
 
-**Export available songs** is available to everyone from the same page. It downloads one `.tar.gz`
-of eligible audio files. Before signing file URLs for each page, the server verifies playback access
+**Download available songs** is available to everyone from the same page. It downloads one `.tar.gz`
+of eligible audio files grouped in playlist folders. Each eligible track with no visible playlist is
+under `Songs/Other Songs/`. Before signing file URLs for each batch, the server verifies playback access
 for the current viewer. A paid song is eligible when it belongs to at least one playlist with a paid
 order for that viewer, even if the song also belongs to other playlists. A verified sign-in is required
 for login-restricted songs. Chromium can write the archive directly to disk. Other supported browsers

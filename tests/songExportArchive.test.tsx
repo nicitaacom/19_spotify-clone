@@ -5,7 +5,7 @@ import { exportPlayableSongs } from "@/app/features/backup/exportPlayableSongs"
 import { parseTar } from "@/app/features/backup/tarClient"
 
 const downloadBlob = vi.hoisted(() => vi.fn<(blob: Blob, name: string) => void>())
-vi.mock("@/app/features/backup/downloadBlob", () => ({ downloadBlob }))
+vi.mock("@/app/features/backup/downloadBlob", async importOriginal => ({ ...await importOriginal<typeof import("@/app/features/backup/downloadBlob")>(), downloadBlob }))
 
 afterEach(() => {
   downloadBlob.mockClear()
@@ -16,14 +16,16 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   vi.stubGlobal("window", {})
   const requests = vi.fn(async (path: string) => {
     switch (path) {
-      case "/api/backup/songs?after=0":
-        return new Response(JSON.stringify({ nextAfter: 2, skipped: 1, files: [
-          { name: "1-free.mp3", url: "https://storage.example.test/first" }, { name: "2-unavailable.mp3", url: "https://storage.example.test/unavailable" },
+      case "/api/backup/songs?after=0&inventory=1":
+        return new Response(JSON.stringify({ nextAfter: 2, files: [
+          { id: 1, names: ["Songs/free/1-free.mp3", "Songs/mix/1-free.mp3"] }, { id: 2, names: ["Songs/free/2-unavailable.mp3"] },
         ] }))
-      case "/api/backup/songs?after=2":
-        return new Response(JSON.stringify({ nextAfter: 3, skipped: 0, files: [] }))
-      case "/api/backup/songs?after=3":
-        return new Response(JSON.stringify({ nextAfter: null, skipped: 0, files: [{ name: "4-purchased.m4a", url: "https://storage.example.test/second" }] }))
+      case "/api/backup/songs?after=2&inventory=1":
+        return new Response(JSON.stringify({ nextAfter: 3, files: [] }))
+      case "/api/backup/songs?after=3&inventory=1":
+        return new Response(JSON.stringify({ nextAfter: null, files: [{ id: 4, names: ["Songs/Other Songs/4-purchased.m4a"] }, { id: 5, names: ["Songs/Other Songs/5-missing.mp3"] }] }))
+      case "/api/backup/songs":
+        return new Response(JSON.stringify({ files: [{ id: 1, url: "https://storage.example.test/first" }, { id: 2, url: "https://storage.example.test/unavailable" }, { id: 4, url: "https://storage.example.test/second" }] }))
       case "https://storage.example.test/first": return new Response("First audio")
       case "https://storage.example.test/unavailable": throw new TypeError("The storage request disconnected")
       case "https://storage.example.test/second": return new Response("Second audio")
@@ -38,9 +40,10 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   expect(fileName).toMatch(/^playable-songs-.*\.tar\.gz$/)
   const entries = parseTar(gunzipSync(Buffer.from(await blob.arrayBuffer())))
   expect(Array.from(entries, ([name, bytes]) => [name, bytes.toString()])).toEqual([
-    ["1-free.mp3", "First audio"], ["4-purchased.m4a", "Second audio"],
+    ["Songs/free/1-free.mp3", "First audio"], ["Songs/mix/1-free.mp3", "First audio"], ["Songs/Other Songs/4-purchased.m4a", "Second audio"],
   ])
-  expect(onProgress).toHaveBeenLastCalledWith({ downloaded: 2, skipped: 2 })
+  expect(onProgress).toHaveBeenLastCalledWith({ downloaded: 2, skipped: 2, total: 4 })
+  expect(requests.mock.calls.filter(([url]) => url.endsWith("/first"))).toHaveLength(1)
 })
 
 test("the native file picker streams the archive to a single file", async () => {
@@ -49,11 +52,13 @@ test("the native file picker streams the archive to a single file", async () => 
   const picker = vi.fn(async () => ({ createWritable: async () => target }))
   const browser = { showSaveFilePicker: picker, get top() { return this } }
   vi.stubGlobal("window", browser)
-  vi.stubGlobal("fetch", vi.fn(async (path: string) => path.startsWith("/api/")
-    ? new Response(JSON.stringify({ nextAfter: null, skipped: 0, files: [{ name: "audio.mp3", url: "/audio" }] }))
-    : new Response("Audio")))
+  vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+    if (path.includes("inventory=1")) return new Response(JSON.stringify({ nextAfter: null, files: [{ id: 1, names: ["Songs/folder/audio.mp3"] }] }))
+    if (path === "/api/backup/songs") return new Response(JSON.stringify({ files: [{ id: 1, url: "/audio" }] }))
+    return new Response("Audio")
+  }))
   expect(await exportPlayableSongs(vi.fn())).toEqual({ downloaded: 1, skipped: 0 })
   expect(picker).toHaveBeenCalledOnce()
   expect(downloadBlob).not.toHaveBeenCalled()
-  expect(parseTar(gunzipSync(Buffer.concat(chunks))).get("audio.mp3")?.toString()).toBe("Audio")
+  expect(parseTar(gunzipSync(Buffer.concat(chunks))).get("Songs/folder/audio.mp3")?.toString()).toBe("Audio")
 })

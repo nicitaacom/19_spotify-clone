@@ -75,15 +75,6 @@ export function useDbBackup() {
     filesExportPhase === "exporting" ||
     filesImportPhase === "importing"
 
-  useEffect(() => {
-    if (!isBusy) return
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-    }
-    window.addEventListener("beforeunload", handler)
-    return () => window.removeEventListener("beforeunload", handler)
-  }, [isBusy])
-
   const [prevIsBusy, setPrevIsBusy] = useState(isBusy)
   if (isBusy !== prevIsBusy) {
     setPrevIsBusy(isBusy)

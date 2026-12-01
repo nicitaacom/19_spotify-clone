@@ -1,19 +1,14 @@
 import { readJsonBody } from "@/libs/errorText"
-import { downloadBlob } from "./downloadBlob"
+import { downloadBlob, openArchiveFile } from "./downloadBlob"
 import { tarEntryHeaders, tarEntryPadding } from "./tarClient"
 
 type ExportPage = {
-  files: { name: string; url: string }[]
-  skipped: number
+  files: { id: number; names: string[] }[]
   nextAfter: number | null
 }
 
-type SaveFilePicker = (options: {
-  suggestedName: string
-  types: { description: string; accept: Record<string, string[]> }[]
-}) => Promise<{ createWritable: () => Promise<WritableStream<Uint8Array>> }>
-
-export type SongExportProgress = { downloaded: number; skipped: number }
+type SongExportResult = { downloaded: number; skipped: number }
+export type SongExportProgress = SongExportResult & { total: number | null }
 
 async function downloadSong(url: string) {
   try {
@@ -24,41 +19,68 @@ async function downloadSong(url: string) {
   }
 }
 
+async function songUrls(ids: number[]) {
+  const response = await fetch("/api/backup/songs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  })
+  const { files } = await readJsonBody<{ files: { id: number; url: string }[] }>(response, "Get song files")
+  return new Map(files.map(file => [file.id, file.url]))
+}
+
 async function* songArchive(progress: (current: SongExportProgress) => void) {
   let after: number | null = 0
   let downloaded = 0
   let skipped = 0
+  const pages: ExportPage["files"][] = []
+  let total = 0
+  progress({ downloaded, skipped, total: null })
 
   while (after !== null) {
-    const response = await fetch(`/api/backup/songs?after=${after}`)
+    const response = await fetch(`/api/backup/songs?after=${after}&inventory=1`)
     const page = await readJsonBody<ExportPage>(response, "Prepare song export")
     if (page.nextAfter !== null && (!Number.isSafeInteger(page.nextAfter) || page.nextAfter <= after)) {
       throw new Error("The song export stopped because the next page was invalid.")
     }
-    skipped += page.skipped
+    pages.push(page.files)
+    total += page.files.length
     after = page.nextAfter
+  }
 
-    for (const { name, url } of page.files) {
+  progress({ downloaded, skipped, total })
+  for (const page of pages) {
+    if (!page.length) continue
+    const urls = await songUrls(page.map(song => song.id))
+    for (const { id, names } of page) {
       // Keep one song in memory so the TAR header can use its actual size.
-      const blob = await downloadSong(url)
+      const url = urls.get(id)
+      let blob = url ? await downloadSong(url) : null
+      if (url && !blob?.size) {
+        const refreshed = await songUrls([id]).catch(() => null)
+        const freshUrl = refreshed?.get(id)
+        if (freshUrl) blob = await downloadSong(freshUrl)
+      }
       if (blob?.size) {
-        yield* tarEntryHeaders(name, blob.size)
-        const reader = blob.stream().getReader()
-        try {
-          while (true) {
-            const { value, done } = await reader.read()
-            if (done) break
-            yield value
+        for (const name of names) {
+          yield* tarEntryHeaders(name, blob.size)
+          const reader = blob.stream().getReader()
+          try {
+            while (true) {
+              const { value, done } = await reader.read()
+              if (done) break
+              yield value
+            }
+          } finally {
+            reader.releaseLock()
           }
-        } finally {
-          reader.releaseLock()
+          yield new Uint8Array(tarEntryPadding(blob.size))
         }
-        yield new Uint8Array(tarEntryPadding(blob.size))
         downloaded++
       } else {
         skipped++
       }
-      progress({ downloaded, skipped })
+      progress({ downloaded, skipped, total })
     }
   }
 
@@ -67,27 +89,12 @@ async function* songArchive(progress: (current: SongExportProgress) => void) {
   return { downloaded, skipped }
 }
 
-async function openArchiveFile(fileName: string) {
-  const picker = (window as Window & { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
-  if (!picker || window.top !== window) return null
-  try {
-    const file = await picker.call(window, {
-      suggestedName: fileName,
-      types: [{ description: "Compressed song archive", accept: { "application/gzip": [".tar.gz"] } }],
-    })
-    return await file.createWritable()
-  } catch (error) {
-    if (error instanceof DOMException && (error.name === "SecurityError" || error.name === "NotAllowedError")) return null
-    throw error
-  }
-}
-
 export async function exportPlayableSongs(onProgress: (progress: SongExportProgress) => void) {
   const fileName = `playable-songs-${new Date().toISOString().slice(0, 10)}.tar.gz`
-  const target = await openArchiveFile(fileName)
+  const target = await openArchiveFile(fileName, "Compressed song archive", ".tar.gz", "application/gzip")
 
   const chunks = songArchive(onProgress)
-  let result: SongExportProgress = { downloaded: 0, skipped: 0 }
+  let result: SongExportResult = { downloaded: 0, skipped: 0 }
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const chunk = await chunks.next()

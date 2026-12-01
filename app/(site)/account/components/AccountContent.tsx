@@ -9,6 +9,7 @@ import toast from "react-hot-toast"
 import { useLayoutPreference } from "@/app/providers/LayoutPreferenceProvider"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
 import { PlayableSongExport } from "@/app/features/backup/PlayableSongExport"
+import { useTransfer } from "@/app/features/backup/TransferProgress"
 import Button from "@/components/Button"
 import useExclusivePlaybackPreference from "@/hooks/useExclusivePlaybackPreference"
 import useUploadModal from "@/hooks/useUploadModal"
@@ -115,6 +116,7 @@ function PlaybackSettings({ userId }: { userId: string }) {
 export default function AccountContent({ isOwner }: { isOwner: boolean }) {
   const { isLoading, subscription, user } = useUser()
   const dbBackupModal = useDbBackupModal()
+  const transferActive = useTransfer(state => state.active)
   const uploadModal = useUploadModal()
   const [openingPortal, setOpeningPortal] = useState(false)
   const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
@@ -136,7 +138,9 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       {user && <p className="break-words text-sm text-neutral-400">Signed in as <span className="font-medium text-white">{user.email ?? "your account"}</span></p>}
       <LayoutSettings />
       {user && <PlaybackSettings userId={user.id} />}
-      <SettingsSection title="Downloads" description="Save available free songs and tracks from playlists you bought as one compressed archive. Some songs require sign-in." icon={FiDownload}>
+      <SettingsSection title="Downloads" description={user && !user.is_anonymous
+        ? "Save available free songs and tracks from playlists you bought, organized by playlist."
+        : "Save available free songs in playlist folders. Sign in to access more tracks."} icon={FiDownload}>
         <PlayableSongExport className={actionClassName} />
       </SettingsSection>
       {canAdminister && (
@@ -148,8 +152,8 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
         </SettingsSection>
       )}
       {canAdminister && (
-        <SettingsSection title="Data backup" description="Export or restore your library records and source files." icon={FiDownload}>
-          <Button className={actionClassName} onClick={dbBackupModal.onOpen}><FiDownload aria-hidden="true" /> Backup &amp; Restore</Button>
+        <SettingsSection title="Site backup" description="Download or restore the complete database and media as one archive." icon={FiDownload}>
+          <Button className={actionClassName} disabled={transferActive} onClick={dbBackupModal.onOpen}><FiDownload aria-hidden="true" /> Backup &amp; Restore</Button>
         </SettingsSection>
       )}
       {subscription && (

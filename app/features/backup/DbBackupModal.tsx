@@ -6,6 +6,7 @@ import { FiDownload, FiUpload, FiCheckCircle, FiAlertCircle, FiClock } from "rea
 import { ModalContainer } from "./ModalContainer"
 import useDbBackupModal from "./useDbBackupModal"
 import { useDbBackup } from "./useDbBackup"
+import { runTransfer, transferWarning } from "./TransferProgress"
 
 type BackupMode = "tables" | "files"
 
@@ -17,20 +18,21 @@ export function DbBackupModal() {
   const filesInputRef = useRef<HTMLInputElement>(null)
 
   const handleClose = () => {
+    if (backup.isBusy) return
     backup.reset()
-    modal.onClose()
+    modal.setLegacy(false)
   }
 
   // Kick off the import, then clear the input so re-selecting the same file fires onChange again.
   const handleTablesFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
-    if (files?.length) backup.startImportTables(files)
+    if (files?.length) void runTransfer(() => backup.startImportTables(files))
     e.target.value = ""
   }
 
   const handleFilesFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
-    if (files?.length) backup.startImportFiles(files)
+    if (files?.length) void runTransfer(() => backup.startImportFiles(files))
     e.target.value = ""
   }
 
@@ -43,12 +45,14 @@ export function DbBackupModal() {
 
   return (
     <ModalContainer
-      isOpen={modal.isOpen}
+      isOpen={modal.isOpen && modal.legacy}
       onClose={handleClose}
-      label="My Data Backup"
+      label="Legacy backup tools"
       description="Back up your rows and your files separately — each has its own export and import."
-      closeOnBackdrop={!isBusy}>
+      closeOnBackdrop={!isBusy}
+      isShowCloseButton={!isBusy}>
       <div className="flex flex-col gap-y-4 min-h-0">
+        {isBusy && <p className="text-xs text-amber-300">{transferWarning}</p>}
         {/* Mode switch — pick which backup to work with; only that card renders, so the modal never
             has to hold both at once (which is what used to overflow it). */}
         <div className="flex gap-x-2 rounded-lg border border-white/10 bg-elevated/40 p-1">
@@ -95,7 +99,7 @@ export function DbBackupModal() {
               <div className="flex flex-col gap-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Export</p>
                 <button
-                  onClick={backup.startExportTables}
+                  onClick={() => runTransfer(backup.startExportTables)}
                   disabled={isBusy}
                   className="
                 flex items-center justify-center gap-x-2
@@ -238,7 +242,7 @@ export function DbBackupModal() {
                 </label>
 
                 <button
-                  onClick={backup.startExportFiles}
+                  onClick={() => runTransfer(backup.startExportFiles)}
                   disabled={isBusy}
                   className="
                 flex items-center justify-center gap-x-2

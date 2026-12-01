@@ -5,6 +5,9 @@ import AuthModal from "../../components/AuthModal"
 import AddToPlaylistModal from "../../components/AddToPlaylistModal"
 import CreatePlaylistModal from "../../components/CreatePlaylistModal"
 import { DbBackupModal } from "@/app/features/backup/DbBackupModal"
+import { SiteBackupModal } from "@/app/features/backup/SiteBackupModal"
+import { PlayableSongTransfer } from "@/app/features/backup/PlayableSongExport"
+import { TransferGuard } from "@/app/features/backup/TransferProgress"
 import { useUser } from "@/hooks/useUser"
 import EditSongModal from "../../components/EditSongModal"
 import SuggestSongEditModal from "../../components/SuggestSongEditModal"
@@ -33,6 +36,9 @@ export default function ModalProvider({ isOwner }: { isOwner: boolean }) {
       <AuthModal />
       {canAdminister && <CreatePlaylistModal />}
       <AddToPlaylistModal />
+      <TransferGuard />
+      <PlayableSongTransfer />
+      <SiteBackupModal canAdminister={canAdminister} />
       {canAdminister && <DbBackupModal />}
       <EditSongModal />
       <SuggestSongEditModal />
