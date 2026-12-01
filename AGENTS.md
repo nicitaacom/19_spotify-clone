@@ -9,12 +9,6 @@ testing, retrying, and undoing it too. If the in-scope options are exhausted and
 action could cause harm or significantly affect anything outside scope, explain the consequence
 and get explicit permission before acting.
 
-For app-specific playback issues, work on the app's player and verify with mocked audio or an
-isolated test. Changing files can refresh an open development tab. If that could start music,
-develop and test in a separate checkout. Ask before changing browser or system audio. If music
-is playing while Chrome is muted, unmuting it can suddenly play that music at full volume, even
-from other tabs. Check for that risk before undoing an audio change too.
-
 ### Examples from the user
 
 > bro whole world not ends on that fixing pattern so I don't hear music every time you make a change
@@ -29,7 +23,11 @@ from other tabs. Check for that risk before undoing an audio change too.
 
 > that paperclips analogy - you would just demolish my car just to make paperclips without asking if it's right - whole world not ends on paperclips
 
-## Commits
+For app-specific playback issues, work on the app's player and verify with mocked audio or an
+isolated test. Changing files can refresh an open development tab. If that could start music,
+develop and test in a separate checkout. Ask before changing browser or system audio. If music
+is playing while Chrome is muted, unmuting it can suddenly play that music at full volume, even
+from other tabs. Check for that risk before undoing an audio change too.
 
 Before every commit, including automatic commits, amendments, and rebases, read `commit-patterns.md`
 and follow its subject and description requirements.
