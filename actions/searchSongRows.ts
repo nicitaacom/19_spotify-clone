@@ -1,5 +1,6 @@
 import "server-only"
 
+import { musicTextPattern } from "@/libs/musicTextMatch"
 import { songTagSearchValues } from "@/libs/songTags"
 import type { createServerComponentClient } from "@/libs/supabaseServer"
 import type { Song } from "@/types"
@@ -8,13 +9,11 @@ type SearchClient = Awaited<ReturnType<typeof createServerComponentClient>>
 
 const SONG_SEARCH_LIMIT = 100
 const SEARCH_WORD = new RegExp("[\\p{L}\\p{M}\\p{N}]+", "gu")
-const containsText = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`
-
-export const normalizeSongSearchQuery = (query: string) => query.trim().slice(0, 200)
+export const normalizeSongSearchQuery = (query: string) => query.trim().normalize("NFC").slice(0, 200)
 
 function findSongsByText(supabase: SearchClient, column: "title" | "author", terms: string[]) {
   const request = supabase.from("19_songs").select("*")
-  for (const term of terms) request.ilike(column, containsText(term))
+  for (const term of terms) request.filter(column, "imatch", musicTextPattern(term))
   return request.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(SONG_SEARCH_LIMIT)
 }
 
@@ -25,7 +24,7 @@ export async function searchSongRows(supabase: SearchClient, query: string): Pro
   const phraseMatches = (data as Song[] | null) ?? []
   const words = Array.from(new Set(query.match(SEARCH_WORD) ?? []))
   const terms = words.length ? words : [query]
-  const searchByTerms = terms.length > 1 || terms[0] !== query
+  const searchByTerms = terms.length > 1 || terms[0] !== query || /[её]/i.test(query)
   if (phraseMatches.length >= SONG_SEARCH_LIMIT || (phraseMatches.length > 0 && !searchByTerms)) return phraseMatches
 
   if (error) console.log("searchSongRows RPC error - ", error.message)

@@ -7,6 +7,7 @@ import { getUserSongPlaylists } from "@/actions/playlists"
 import { normalizeSongSearchQuery, searchSongRows } from "@/actions/searchSongRows"
 import { withSongEditContexts } from "@/actions/songEditContexts"
 import { isOwnerId } from "@/libs/getOwnerIds"
+import { musicTextPattern } from "@/libs/musicTextMatch"
 
 type SongPlaylistRef = Pick<PlaylistOption, "id" | "slug" | "title">
 
@@ -19,7 +20,7 @@ const searchSongsAndPlaylistsAction = async (
   const supabase = await createServerComponentClient()
   const [songs, { data: playlists, error: playlistsError }] = await Promise.all([
     searchSongRows(supabase, normalizedQuery),
-    supabase.from("19_playlists").select("*").ilike("title", `%${normalizedQuery}%`).order("created_at", { ascending: false }),
+    supabase.from("19_playlists").select("*").filter("title", "imatch", musicTextPattern(normalizedQuery)).order("created_at", { ascending: false }),
   ])
 
   if (typeof songs === "string") return songs

@@ -40,7 +40,7 @@ function mockCatalog(songs: Song[], phraseMatches: Song[] | null = []) {
     expect(url.pathname).toBe("/rest/v1/19_songs")
     const matches = songs.filter(item => {
       const textMatches = (["title", "author"] as const).every(column =>
-        url.searchParams.getAll(column).every(filter => item[column].toLowerCase().includes(filter.slice(7, -1).toLowerCase()))
+        url.searchParams.getAll(column).every(filter => new RegExp(filter.slice("imatch.".length), "i").test(item[column]))
       )
       const tags = url.searchParams.get("tags")?.slice(4, -1).split(",")
       return textMatches && (!tags || tags.some(tag => item.tags?.includes(tag)))
@@ -80,6 +80,16 @@ test("uses the same matching on the search page", async () => {
   mockCatalog([everyday])
 
   expect(await getSongsByTitle("everyday ev")).toEqual([everyday])
+})
+
+test("includes both Cyrillic е and ё spellings even when exact spelling already matched", async () => {
+  const plainE = song("26", "четвертый всадник *slowed & reverb*", "FACE")
+  const dottedE = song("27", "ЧЕТВЁРТЫЙ ВСАДНИК", "FACE")
+  mockCatalog([plainE, dottedE], [plainE])
+  expect(await searchSongsAndPlaylistsAction("четве")).toMatchObject({ songs: [plainE, dottedE] })
+
+  mockCatalog([plainE, dottedE], [dottedE])
+  expect(await getSongsByTitle("четвё")).toEqual([dottedE, plainE])
 })
 
 test("keeps song tag aliases searchable when the database function is unavailable", async () => {
