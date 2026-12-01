@@ -194,7 +194,7 @@ NEXT_PUBLIC_PUSHER_APP_KEY=''
 PUSHER_SECRET=''
 ```
 
-## Keyboard shortcuts (Player.tsx)
+## Keyboard shortcuts
 
 | Key | Action |
 |-----|--------|
@@ -206,6 +206,8 @@ PUSHER_SECRET=''
 | `ArrowLeft` | Seek back 5 seconds |
 | `Shift` + `ArrowRight` | Next song |
 | `Shift` + `ArrowLeft` | Previous song |
+
+Tap either arrow to seek 5 seconds. Holding an arrow previews the destination in 5-second steps while audio keeps playing. Repeated key presses move the preview at most once every 150 ms. Releasing the arrow seeks once to the previewed position. Howler pauses and restarts the HTML5 stream on each seek, so applying every key repeat directly can break playback into short fragments.
 
 Shift+Arrow follows the on-screen playlist order. Reordering or removing a row in the playlist that is playing updates that order, so the next press plays the next row.
 

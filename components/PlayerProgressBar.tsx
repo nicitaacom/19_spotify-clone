@@ -7,7 +7,7 @@ import usePlayerProgress from "@/hooks/usePlayerProgress"
 
 // The one reader of progress - it renders every 400ms, Player and PlayerContent no longer do
 const PlayerProgressBar = () => {
-  const { progress, setProgress } = usePlayerProgress()
+  const { progress, seekPreview, setProgress } = usePlayerProgress()
   const { requestSeek } = usePlayer()
 
   // where the bar is dragged to, null = not dragged - apart from progress, which the 400ms interval sets
@@ -59,7 +59,7 @@ const PlayerProgressBar = () => {
         group/progress
       ">
       <div className="relative h-[3px] w-full bg-elevated">
-        <div style={{ width: `${(dragProgress ?? progress) * 100}%` }} className="relative h-full bg-neon shadow-neon-sm">
+        <div style={{ width: `${(dragProgress ?? seekPreview ?? progress) * 100}%` }} className="relative h-full bg-neon shadow-neon-sm">
           <div
             className="absolute right-0 top-1/2 h-4 w-4 -translate-y-1/2 translate-x-1/2 rounded-full border-2 border-white bg-neon shadow-neon-sm transition-transform hover:scale-110"
           />

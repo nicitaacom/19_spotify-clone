@@ -47,7 +47,10 @@ const MAX_AUDIO_SKIPS = 3
 const openAttemptsBySong = new Map<string, number>()
 let skippedInARow = 0
 const SEEK_STEP_SECONDS = 5
+const SEEK_REPEAT_INTERVAL_MS = 150
 const SHIFT_MODIFIER: Array<"shift"> = ["shift"]
+
+type SeekKey = "ArrowLeft" | "ArrowRight"
 
 const setMediaPlaybackState = (playbackState: "playing" | "paused") => {
   if (!("mediaSession" in navigator)) return
@@ -109,6 +112,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   const lastNativePositionRef = useRef(-1)
   const suppressRestartRef = useRef(false)
   const sameSongReplayRef = useRef(false)
+  const keyboardSeekRef = useRef<{ key: SeekKey; position: number; lastStepAt: number } | null>(null)
+
+  const clearKeyboardSeek = useCallback(() => {
+    if (!keyboardSeekRef.current) return
+    keyboardSeekRef.current = null
+    usePlayerProgress.getState().setSeekPreview(null)
+  }, [])
 
   const seekCurrentSound = useCallback((position?: number) => {
     const currentSound = soundRef.current
@@ -116,11 +126,12 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     const soundId = activeSoundIdRef.current
     if (position === undefined) return soundId === null ? currentSound.seek() : currentSound.seek(soundId)
     if (typeof position === "number" && Number.isFinite(position)) {
+      clearKeyboardSeek()
       suppressRestartRef.current = true
       lastNativePositionRef.current = position
     }
     return soundId === null ? currentSound.seek(position) : currentSound.seek(position, soundId)
-  }, [])
+  }, [clearKeyboardSeek])
 
   // ?playOnPhone=1 - outreach-tool's music panel plays this song on a phone; see hooks/usePlayOnPhone.ts
   const { postNowPlaying, volumeForHowl } = usePlayOnPhone({
@@ -380,22 +391,55 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     playTrack(ids[previousIndex])
   }, [activeId, ids, playTrack])
 
-  const seekBySeconds = useCallback((deltaSeconds: number) => {
-    const currentSound = soundRef.current
-    if (!currentSound) return
-    const duration = currentSound.duration()
-    if (!Number.isFinite(duration) || duration <= 0) return
-    const currentPosition = seekCurrentSound()
-    if (typeof currentPosition !== "number" || !Number.isFinite(currentPosition)) return
-    const position = Math.max(0, Math.min(duration, currentPosition + deltaSeconds))
+  const commitSeek = useCallback((target: number, duration: number) => {
+    const position = Math.max(0, Math.min(duration, target))
     seekCurrentSound(position)
     setSavedPosition(position)
     usePlayerProgress.getState().setProgress(position / duration)
     postNowPlayingRef.current(isPlayingRef.current)
   }, [seekCurrentSound, setSavedPosition])
 
-  useHotkey({ hotkey: "ArrowRight", ignoreInputs: true, onKeyPressFn: () => seekBySeconds(SEEK_STEP_SECONDS) })
-  useHotkey({ hotkey: "ArrowLeft", ignoreInputs: true, onKeyPressFn: () => seekBySeconds(-SEEK_STEP_SECONDS) })
+  const previewKeyboardSeek = (key: SeekKey) => {
+    const pending = keyboardSeekRef.current
+    const now = performance.now()
+    if (pending?.key === key && now - pending.lastStepAt < SEEK_REPEAT_INTERVAL_MS) return
+
+    const duration = soundRef.current?.duration()
+    if (!duration || !Number.isFinite(duration) || duration <= 0) return
+    const currentPosition = pending?.position ?? seekCurrentSound()
+    if (typeof currentPosition !== "number" || !Number.isFinite(currentPosition)) return
+
+    const step = key === "ArrowRight" ? SEEK_STEP_SECONDS : -SEEK_STEP_SECONDS
+    const position = Math.max(0, Math.min(duration, currentPosition + step))
+    keyboardSeekRef.current = { key, position, lastStepAt: now }
+    usePlayerProgress.getState().setSeekPreview(position / duration)
+  }
+
+  // Howler pauses and restarts the HTML5 stream on seek. Apply the accumulated target once on release.
+  useEffect(() => {
+    const finishKeyboardSeek = (event: KeyboardEvent) => {
+      const pending = keyboardSeekRef.current
+      if (!pending || event.key !== pending.key) return
+
+      const duration = soundRef.current?.duration()
+      if (!duration || !Number.isFinite(duration) || duration <= 0) {
+        clearKeyboardSeek()
+        return
+      }
+      commitSeek(pending.position, duration)
+    }
+
+    document.addEventListener("keyup", finishKeyboardSeek, true)
+    window.addEventListener("blur", clearKeyboardSeek)
+    return () => {
+      document.removeEventListener("keyup", finishKeyboardSeek, true)
+      window.removeEventListener("blur", clearKeyboardSeek)
+      clearKeyboardSeek()
+    }
+  }, [clearKeyboardSeek, commitSeek])
+
+  useHotkey({ hotkey: "ArrowRight", ignoreInputs: true, onKeyPressFn: () => previewKeyboardSeek("ArrowRight") })
+  useHotkey({ hotkey: "ArrowLeft", ignoreInputs: true, onKeyPressFn: () => previewKeyboardSeek("ArrowLeft") })
   useHotkey({ hotkey: "ArrowRight", modifiers: SHIFT_MODIFIER, ignoreInputs: true, onKeyPressFn: onPlayNext })
   useHotkey({ hotkey: "ArrowLeft", modifiers: SHIFT_MODIFIER, ignoreInputs: true, onKeyPressFn: onPlayPrevious })
 
@@ -745,18 +789,14 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     const applySeek = () => {
       const duration = sound.duration()
       if (!Number.isFinite(duration) || duration <= 0) return
-      const position = Math.max(0, Math.min(duration, seekValue * duration))
-      seekCurrentSound(position)
-      setSavedPosition(position)
-      usePlayerProgress.getState().setProgress(position / duration)
-      postNowPlayingRef.current(isPlayingRef.current)
+      commitSeek(seekValue * duration, duration)
     }
     if (sound.duration() > 0) applySeek()
     else {
       sound.once("load", applySeek)
       return () => { sound.off("load", applySeek) }
     }
-  }, [activeId, seekCurrentSound, seekId, seekValue, sound, song.id, setSavedPosition])
+  }, [activeId, commitSeek, seekId, seekValue, sound, song.id])
 
   const handlePlay = () => {
     if (isLoading && !isPlayingRef.current) return
