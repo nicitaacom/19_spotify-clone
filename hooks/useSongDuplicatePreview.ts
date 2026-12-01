@@ -2,13 +2,15 @@ import { useEffect, useState } from "react"
 import { readJsonBody } from "@/libs/errorText"
 import type { SongUploadConflict } from "@/libs/songCreateGuard"
 
-type Preview = { file: File; title: string; author: string; song: SongUploadConflict | null }
+export type SelectedSongMetadata = { file: File; title: string; author: string; duration?: number }
 
-export function useSongDuplicatePreview(file: File | undefined, title: string, author: string, duration?: number) {
+type Preview = { metadata: SelectedSongMetadata; song: SongUploadConflict | null }
+
+export function useSongDuplicatePreview(metadata: SelectedSongMetadata | null) {
   const [preview, setPreview] = useState<Preview | null>(null)
-
   useEffect(() => {
-    if (!file || !title) return
+    if (!metadata?.title) return
+    const { file, title, author, duration } = metadata
     const controller = new AbortController()
     const check = async () => {
       let song: SongUploadConflict | null = null
@@ -24,15 +26,12 @@ export function useSongDuplicatePreview(file: File | undefined, title: string, a
       } catch {
         // The upload route still verifies duplicates if the early check is unavailable.
       }
-      if (!controller.signal.aborted) setPreview({ file, title, author, song })
+      if (!controller.signal.aborted) setPreview({ metadata, song })
     }
-    const timer = window.setTimeout(check, 200)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [file, title, author, duration])
+    void check()
+    return () => controller.abort()
+  }, [metadata])
 
-  const current = preview?.file === file && preview?.title === title && preview?.author === author ? preview : null
-  return { song: current?.song ?? null, isChecking: Boolean(file && title && !current) }
+  const current = preview?.metadata === metadata ? preview : null
+  return { song: current?.song ?? null, isChecking: Boolean(metadata?.title && !current) }
 }

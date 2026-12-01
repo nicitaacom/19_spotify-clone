@@ -18,7 +18,7 @@ While `Inserting song in DB…` shows, the modal asks `GET /api/songs/upload-sta
 
 Matching title and artist ignore case and treat Cyrillic `е` and `ё` alike. A matching track opens `components/DuplicateSongModal.tsx` when the audio is the same byte size or its duration is within one second. The server reads duration from the original stored audio when needed. When duration cannot be read, it shows the matching track for review.
 
-Selecting or dropping audio fills empty title and author fields from tags or an `Artist - Title` filename. The form sends the title, author, size, and duration to `POST /api/songs/duplicate` and shows matches under the file picker. With no author yet, the preview checks title and duration. Create opens the existing choice dialog for a match and the upload route still verifies the prepared file before saving.
+Selecting or dropping audio fills empty title and author fields from tags or an `Artist - Title` filename. The form sends the title, author, size, and duration to `POST /api/songs/duplicate` once for that selection and shows matches in the modal header. Title and author edits use the existing result when the fields match the checked values. Create opens the choice dialog for that match, and the upload route verifies the prepared file before saving.
 
 - **Upload with new name:** edit the suggested `<title> (copy)` and upload a separate song. Empty or unchanged titles stay in the dialog with an explanation.
 - **Replace existing song:** available for songs you own. Upload the selected audio, cover, and details into the existing song row. Its ID, likes, and playlist positions stay intact. The selected playlist's paid and login settings are applied. If needed, the song is also added to the selected playlist.

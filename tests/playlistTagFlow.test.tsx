@@ -86,6 +86,20 @@ test('dropping a song checks its inferred title, author, and duration before Cre
   expect(url).toBe('/api/songs/duplicate')
   expect(JSON.parse(String(options?.body))).toEqual({ title: 'ЧЕТВЁРТЫЙ ВСАДНИК', author: 'FACE', size: audio.size, duration: 193 })
 
+  const title = screen.getByLabelText('Song title')
+  const author = screen.getByLabelText('Song author')
+  await userEvent.type(title, ' (copy)')
+  expect(screen.queryByText(/Checking for matching songs/)).toBeNull()
+  expect(screen.queryByText(/Possible duplicate/)).toBeNull()
+  await userEvent.type(author, ' Remix')
+  expect(screen.queryByText(/Checking for matching songs/)).toBeNull()
+
+  fireEvent.change(title, { target: { value: 'ЧЕТВЁРТЫЙ ВСАДНИК' } })
+  expect(screen.queryByText(/Possible duplicate/)).toBeNull()
+  fireEvent.change(author, { target: { value: 'FACE' } })
+  expect(screen.getByText(/Possible duplicate/)).toBeTruthy()
+  expect(lookup).toHaveBeenCalledOnce()
+
   await userEvent.click(screen.getByRole('button', { name: /^Create.*Ctrl\+Enter/ }))
   expect(await screen.findByRole('dialog', { name: 'Song already exists' })).toBeTruthy()
   expect(lookup).toHaveBeenCalledOnce()

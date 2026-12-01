@@ -47,7 +47,7 @@ import { useDocumentDrag } from "@/app/(site)/slow-and-reverb/hooks/useDocumentD
 import { IMAGE_MIME_BY_EXTENSION } from "@/libs/imageFiles"
 import { SONG_FILE_ACCEPT, coverTypeToStamp, isCoverImageFile, songInputError, splitDroppedFiles } from "@/libs/droppedFileKind"
 import { useWarnBeforeUnload } from "@/hooks/useWarnBeforeUnload"
-import { useSongDuplicatePreview } from "@/hooks/useSongDuplicatePreview"
+import { useSongDuplicatePreview, type SelectedSongMetadata } from "@/hooks/useSongDuplicatePreview"
 
 // Show Turnstile challenge on ~10% of uploads
 const TURNSTILE_PROBABILITY = 0.1
@@ -172,7 +172,7 @@ const AddASongModal = () => {
   }
   const [embeddedImage, setEmbeddedImage] = useState<File | null>(null)
   const [readingMetadata, setReadingMetadata] = useState(false)
-  const [songMetadata, setSongMetadata] = useState<{ file: File; duration?: number } | null>(null)
+  const [songMetadata, setSongMetadata] = useState<SelectedSongMetadata | null>(null)
   const [tags, setTags] = useState<string[]>([])
   const [translatingTags, setTranslatingTags] = useState(false)
   const [uploadTagPreview, setUploadTagPreview] = useState<{ tags: string[]; added: number; full: boolean } | null>(null)
@@ -262,8 +262,9 @@ const AddASongModal = () => {
   const author = String(useWatch({ control, name: "author" }) ?? "").trim()
   const previewTitle = title || "Song title"
   const previewAuthor = author || "Song author"
-  const readySong = uploadModal.isOpen && songMetadata?.file === selectedSong ? selectedSong : undefined
-  const duplicatePreview = useSongDuplicatePreview(readySong, title, author, songMetadata?.duration)
+  const readySong = uploadModal.isOpen && songMetadata?.file === selectedSong ? songMetadata : null
+  const duplicatePreview = useSongDuplicatePreview(readySong)
+  const matchingDuplicate = readySong?.title === title && readySong.author === author ? duplicatePreview.song : null
   const isCreateDisabled = isCreateBlocked || readingMetadata || !selectedPlaylist || duplicateSong !== null
 
   useHotkey({
@@ -564,7 +565,12 @@ const AddASongModal = () => {
       }
       const duration = metadata?.format?.duration
       const durationKnown = typeof duration === "number" && Number.isFinite(duration) && duration > 0
-      setSongMetadata({ file, duration: durationKnown ? duration : undefined })
+      setSongMetadata({
+        file,
+        title: String(getValues("title") ?? "").trim(),
+        author: String(getValues("author") ?? "").trim(),
+        duration: durationKnown ? duration : undefined,
+      })
 
       const picture = metadata?.common.picture?.[0]
       if (keepCover || !picture?.data.length) return
@@ -1054,7 +1060,7 @@ const AddASongModal = () => {
   const onSubmit: SubmitHandler<FieldValues> = values => {
     const submittedTitle = String(values.title).trim()
     const submittedAuthor = String(values.author).trim()
-    const sameFields = values.song?.[0] === readySong && submittedTitle === title && submittedAuthor === author
+    const sameFields = values.song?.[0] === readySong?.file && submittedTitle === readySong?.title && submittedAuthor === readySong.author
     if (sameFields && duplicatePreview.song) {
       setDuplicateSong(duplicatePreview.song)
       return
@@ -1122,9 +1128,9 @@ const AddASongModal = () => {
           {duplicatePreview.isChecking && (
             <p role="status" className={`${UPLOAD_BANNER_CLASS} border-white/10 bg-white/5 text-neutral-300`}>Checking for matching songs…</p>
           )}
-          {duplicatePreview.song && (
+          {matchingDuplicate && (
             <p role="status" className={`${UPLOAD_BANNER_CLASS} border-amber-500/40 bg-amber-500/10 text-amber-200`}>
-              Possible duplicate. “{duplicatePreview.song.title}” is already in the library. Rename it or select Create to review your options.
+              Possible duplicate. “{matchingDuplicate.title}” is already in the library. Rename it or select Create to review your options.
             </p>
           )}
         </div>
