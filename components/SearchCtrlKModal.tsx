@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import toast from "react-hot-toast"
@@ -8,6 +8,7 @@ import { TbPlaylistAdd } from "react-icons/tb"
 import { FiLoader, FiSearch } from "react-icons/fi"
 
 import useSearchModal from "@/hooks/useSearchModal"
+import { useAutoFocus } from "@/hooks/useAutoFocus"
 import useDebounce from "@/hooks/useDebounce"
 import useOnPlay from "@/hooks/useOnPlay"
 import useEditSongModal from "@/hooks/useEditSongModal"
@@ -29,6 +30,25 @@ import SongRequestLink from "./SongRequestLink"
 type SearchResponse = Awaited<ReturnType<typeof searchSongsAndPlaylistsAction>>
 const emptyResults: Exclude<SearchResponse, string> = { songs: [], playlists: [], songPlaylists: {} }
 type SearchOutcome = { status: "success" } | { status: "error"; message: string }
+
+function SearchInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const isOpen = useSearchModal(state => state.isOpen)
+  const inputRef = useRef<HTMLInputElement>(null)
+  useAutoFocus(inputRef, isOpen)
+
+  return (
+    <div className="relative shrink-0">
+      <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neon/70" size={16} />
+      <Input
+        ref={inputRef}
+        className="pl-9"
+        placeholder="Search songs, tags and playlists..."
+        value={value}
+        onChange={event => onChange(event.target.value)}
+      />
+    </div>
+  )
+}
 
 function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string, editingSong: boolean) {
   const [results, setResults] = useState(emptyResults)
@@ -135,16 +155,7 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
         if (!isOpen) setSearchValue("")
       }}>
       <div className="flex min-h-0 flex-1 flex-col gap-y-4">
-        <div className="relative shrink-0">
-          <FiSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neon/70" size={16} />
-          <Input
-            className="pl-9"
-            placeholder="Search songs, tags and playlists..."
-            value={searchValue}
-            onChange={event => setSearchValue(event.target.value)}
-            autoFocus
-          />
-        </div>
+        <SearchInput value={searchValue} onChange={setSearchValue} />
 
         <SongRequestLink isOwner={isOwner} onClick={onClose} />
         {isSearching && (

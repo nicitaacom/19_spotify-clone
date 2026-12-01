@@ -1,6 +1,6 @@
 import React from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import SearchCtrlKModal from '@/components/SearchCtrlKModal'
 import { useHotkey } from '@/hooks/useHotkey'
 import useSearchModal from '@/hooks/useSearchModal'
@@ -13,7 +13,6 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({}
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: null }) }))
 vi.mock('@/hooks/useOnPlay', () => ({ default: () => vi.fn() }))
 vi.mock('@/hooks/useCurrentPlaylist', () => ({ useCurrentPlaylist: () => null }))
-vi.mock('@/components/Modal', () => ({ default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) => isOpen ? <div>{children}</div> : null }))
 
 const CTRL: Array<'ctrl'> = ['ctrl']
 function Shortcut({ onPress }: { onPress: () => void }) {
@@ -36,6 +35,22 @@ test('matches the physical K key with a non-English layout and prevents browser 
   expect(event.defaultPrevented).toBe(true)
   fireEvent.keyDown(document, { key: 'k', code: 'KeyL', ctrlKey: true })
   expect(onPress).toHaveBeenCalledOnce()
+})
+
+test('focuses the search input each time Ctrl+K opens the dialog', async () => {
+  render(<><Shortcut onPress={useSearchModal.getState().onOpen} /><SearchCtrlKModal isOwner={false} /></>)
+  const opener = screen.getByLabelText('Search')
+  const shortcut = { key: 'k', code: 'KeyK', ctrlKey: true }
+  opener.focus()
+  fireEvent.keyDown(opener, shortcut)
+  const input = screen.getByPlaceholderText('Search songs, tags and playlists...')
+  expect(document.activeElement).toBe(input)
+
+  act(() => useSearchModal.getState().onClose())
+  await waitFor(() => expect(input.isConnected).toBe(false))
+  opener.focus()
+  fireEvent.keyDown(opener, shortcut)
+  expect(document.activeElement).toBe(screen.getByPlaceholderText('Search songs, tags and playlists...'))
 })
 
 const advanceDebounce = () => act(async () => { vi.advanceTimersByTime(500) })
