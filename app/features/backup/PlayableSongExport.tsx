@@ -31,7 +31,7 @@ export function PlayableSongExport({ className }: { className: string }) {
   return (
     <div>
       <Button className={className} disabled={busy} onClick={startExport}>
-        <FiDownload aria-hidden="true" /> {busy ? "Exporting songs…" : "Export playable songs"}
+        <FiDownload aria-hidden="true" /> {busy ? "Exporting songs…" : "Export available songs"}
       </Button>
       {status && <p className="mt-2 text-xs text-neutral-300" role="status">{status}</p>}
       {error && <p className="mt-2 text-xs text-red-300" role="alert">{error}</p>}

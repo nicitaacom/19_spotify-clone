@@ -10,9 +10,12 @@ archives still restore their rows and files. If an old archive recreates a membe
 access flags, review the track in the playlist editor and save its intended access before listeners
 can play it.
 
-**Export playable songs** is available to everyone from the same page. It downloads one `.tar.gz`
-of audio files. Each page of the export uses the playback rules in the library permissions migration.
-Chromium can write the archive directly to disk. Other supported browsers assemble the download in memory.
+**Export available songs** is available to everyone from the same page. It downloads one `.tar.gz`
+of eligible audio files. Before signing file URLs for each page, the server verifies playback access
+for the current viewer. A paid song is eligible when it belongs to at least one playlist with a paid
+order for that viewer, even if the song also belongs to other playlists. A verified sign-in is required
+for login-restricted songs. Chromium can write the archive directly to disk. Other supported browsers
+assemble the download in memory.
 
 The implementation and porting notes below record the earlier shared backup design.
 

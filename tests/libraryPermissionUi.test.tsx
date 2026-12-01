@@ -47,7 +47,7 @@ testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async 
     </LayoutPreferenceProvider>,
   )
 
-  expect(screen.getByRole("button", { name: "Export playable songs" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "Export available songs" })).toBeTruthy()
   expect(Boolean(screen.queryByRole("button", { name: "Create playlist" }))).toBe(fixture.admin)
   expect(Boolean(screen.queryByRole("button", { name: "Upload song" }))).toBe(fixture.admin)
   expect(Boolean(screen.queryByRole("button", { name: "Backup & Restore" }))).toBe(fixture.admin)

@@ -21,7 +21,9 @@ test("one archive contains audio from multiple entitlement pages and skips unava
           { name: "1-free.mp3", url: "https://storage.example.test/first" }, { name: "2-unavailable.mp3", url: "https://storage.example.test/unavailable" },
         ] }))
       case "/api/backup/songs?after=2":
-        return new Response(JSON.stringify({ nextAfter: null, skipped: 0, files: [{ name: "4-purchase.m4a", url: "https://storage.example.test/second" }] }))
+        return new Response(JSON.stringify({ nextAfter: 3, skipped: 0, files: [] }))
+      case "/api/backup/songs?after=3":
+        return new Response(JSON.stringify({ nextAfter: null, skipped: 0, files: [{ name: "4-purchased.m4a", url: "https://storage.example.test/second" }] }))
       case "https://storage.example.test/first": return new Response("First audio")
       case "https://storage.example.test/unavailable": throw new TypeError("The storage request disconnected")
       case "https://storage.example.test/second": return new Response("Second audio")
@@ -36,7 +38,7 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   expect(fileName).toMatch(/^playable-songs-.*\.tar\.gz$/)
   const entries = parseTar(gunzipSync(Buffer.from(await blob.arrayBuffer())))
   expect(Array.from(entries, ([name, bytes]) => [name, bytes.toString()])).toEqual([
-    ["1-free.mp3", "First audio"], ["4-purchase.m4a", "Second audio"],
+    ["1-free.mp3", "First audio"], ["4-purchased.m4a", "Second audio"],
   ])
   expect(onProgress).toHaveBeenLastCalledWith({ downloaded: 2, skipped: 2 })
 })

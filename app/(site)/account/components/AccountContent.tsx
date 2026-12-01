@@ -136,7 +136,7 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       {user && <p className="break-words text-sm text-neutral-400">Signed in as <span className="font-medium text-white">{user.email ?? "your account"}</span></p>}
       <LayoutSettings />
       {user && <PlaybackSettings userId={user.id} />}
-      <SettingsSection title="Downloads" description="Save the songs you can play right now as one compressed archive." icon={FiDownload}>
+      <SettingsSection title="Downloads" description="Save available free songs and tracks from playlists you bought as one compressed archive. Some songs require sign-in." icon={FiDownload}>
         <PlayableSongExport className={actionClassName} />
       </SettingsSection>
       {canAdminister && (

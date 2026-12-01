@@ -62,7 +62,7 @@ async function* songArchive(progress: (current: SongExportProgress) => void) {
     }
   }
 
-  if (!downloaded) throw new Error(skipped ? "The available audio files could not be downloaded." : "There are no playable songs to export.")
+  if (!downloaded) throw new Error(skipped ? "The available audio files could not be downloaded." : "There are no available songs to export.")
   yield new Uint8Array(1024)
   return { downloaded, skipped }
 }
