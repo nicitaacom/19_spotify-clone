@@ -62,26 +62,26 @@ Why it moved: streaming a song through the Cloudflare Worker hit the Worker's CP
 
 Files:
 
-- **`Dockerfile`** - two steps. `builder`: `node:25-alpine`, pnpm 11.5.0, `pnpm install --frozen-lockfile --ignore-scripts`, every env var as `ARG` + `ENV`, `pnpm build`. Runner: copies `.next/standalone`, `.next/static` and `public`, installs `sharp` fresh with npm (pnpm's `.pnpm` symlinks do not survive standalone tracing), `curl` for Coolify's healthcheck, `CMD ["node", "server.js"]` on port 3000.
+- **`Dockerfile`** builds the standalone Next.js app with public configuration. The runner serves it on port 3000 with `sharp` for images and `curl` for Coolify's health check.
 - **`next.config.js`** - `output: "standalone"` is what the runner step copies. The OpenNext import at the bottom still only matters for `pnpm dev`.
-- **`docker-compose.yml`** - the same build args + runtime env, host port 3010 (outreach-tool's compose already takes 3000). For a local run, not used by Coolify.
+- **`docker-compose.yml`** passes public variables to the build and server credentials at runtime. It exposes port 3010 for local runs.
 - **`.dockerignore`** - keeps `.git`, `node_modules`, `.next`, `.open-next`, `.wrangler`, `.env*` and the TODO screenshots out of the build context.
 
 Inside this image `request.url` in a route handler is `https://0.0.0.0:<PORT>/...`, not the public URL: Next standalone builds it from the container's own HOSTNAME + PORT (`next-server.js` `attachRequestMeta`). A redirect made from `url.origin` sends the browser to 0.0.0.0 - that was the login loop on 2026-11-02. Public URLs on the server come from `x-forwarded-host` + `x-forwarded-proto` (Traefik sets both) - see `app/auth/callback/oauth/route.ts` `publicOrigin`.
 
-Every env var is needed at BUILD time too, not only at runtime: `NEXT_PUBLIC_*` are inlined by `next build`, and `libs/stripe.ts`, `libs/deviceIdRedis.ts` and the Supabase clients are created at import time while pages render during the build. In Coolify, tick "Build Variable" on each one. The list is `.env.example`.
+Next.js inlines `NEXT_PUBLIC_*` variables during the build. The server initializes the admin Supabase and Stripe clients on first use, so their credentials and other server configuration are supplied when the container starts.
 
 Coolify setup:
 
 1. New resource → the GitHub repo, branch `production`, build pack **Dockerfile**, port `3000`.
-2. Environment variables: all of `.env.example`, each marked as a build variable as well.
+2. In **Environment Variables**, keep the variables in `.env.example` available at runtime. Enable **Build time** for `NEXT_PUBLIC_*` variables only. For server variables such as `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY_LIVE` and `OPENAI_API_KEY`, select **Not available during build**. Redeploy and check the build log and health check.
 3. Domain `https://music.jokik.fi`. In Cloudflare DNS point the record at the VPS and remove the Worker's custom domain / route for `music.jokik.fi`, otherwise the Worker keeps answering instead of the VPS.
 4. Healthcheck: Coolify's default `curl` on `/` works (the image has curl; alpine's wget stops at `::1` while Next listens on IPv4 only).
 
 Local test of the exact image:
 
 ```bash
-docker compose --env-file .env.local up --build   # → http://localhost:3010
+docker compose --env-file /path/to/your/runtime.env up --build
 ```
 
 Do not use `pnpm deploy` / `pnpm upload` any more - both still push to Cloudflare Workers (see the retired section below) and would put the old setup back in front of the domain.

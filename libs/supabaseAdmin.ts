@@ -7,12 +7,13 @@ import { Price, Product } from "@/types"
 import { stripe } from "./stripe"
 import { toDateTime } from "./helpers"
 import { supabaseClientOptions } from "./supabaseFetch"
+import { lazyServerClient } from "./lazyServerClient"
 
-export const supabaseAdmin = createClient<Database>(
+export const supabaseAdmin = lazyServerClient(() => createClient<Database>(
   process.env.NEXT_PUBLIC_SUPABASE_URL || "",
   process.env.SUPABASE_SERVICE_ROLE_KEY || "",
   supabaseClientOptions,
-)
+))
 
 const upsertProductRecord = async (product: Stripe.Product) => {
   const productData: Product = {
