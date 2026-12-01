@@ -109,3 +109,20 @@ test("a remount leaves a previously playing track paused until Play is pressed",
   expect(next.play).toHaveBeenCalledOnce()
   expect(next.once).toHaveBeenCalledWith("play", expect.any(Function))
 })
+
+test("leaving and restoring the page pauses the track even if the player stays mounted", () => {
+  const sound = createSound("original.mp3")
+  usePlayer.getState().startPlayback(song.id, [song])
+  render(renderPlayer("original.mp3"))
+  act(sound.onplay)
+
+  act(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+  })
+
+  expect(sound.pause).toHaveBeenCalledOnce()
+  expect(sound.play).toHaveBeenCalledOnce()
+  expect(usePlayer.getState().playbackCommand).toBe("pause")
+  expect(screen.getByRole("button", { name: "Play" })).toBeTruthy()
+})

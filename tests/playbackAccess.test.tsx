@@ -64,3 +64,22 @@ test('opening a song link selects the accessible song paused', async () => {
     playbackCommand: 'pause',
   })
 })
+
+test('a late song access response cannot start playback after the page is left', async () => {
+  let finish!: (response: Response) => void
+  const request = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(resolve => { finish = resolve }))
+  vi.stubGlobal('fetch', request)
+  const { result } = renderHook(() => useOnPlay([makeSong(1)]))
+  let pending!: Promise<void>
+  act(() => { pending = result.current('1') })
+
+  await act(async () => {
+    window.dispatchEvent(new Event('pagehide'))
+    finish(new Response(JSON.stringify({ access: { '1': { can_play: true } } })))
+    await pending
+  })
+
+  expect(request.mock.calls[0][1].signal?.aborted).toBe(true)
+  expect(usePlayer.getState().activeId).toBeUndefined()
+  expect(mocks.error).not.toHaveBeenCalled()
+})

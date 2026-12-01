@@ -64,6 +64,8 @@ The player stores the latest play or pause intent independently of the current a
 
 Playlist song links select a track in the paused state. The song ID stays in the address for sharing. The shared player store records which commands were handled, so a page or player refresh cannot replay a previous Play command.
 
+On `pagehide`, the site pauses its player and cancels pending song access requests. A page restored from the browser's back or forward cache waits for a new Play action.
+
 ---
 
 ### Bug: Duplicate playback and next track failing to start

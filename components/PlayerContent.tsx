@@ -663,14 +663,22 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       clearRecoveryTimer()
       recoverStalledPlaybackRef.current()
     }
+    const pauseOnPageExit = () => {
+      const state = usePlayer.getState()
+      if (state.activeId !== song.id) return
+      resumeOnRecoveryRef.current = false
+      pausePlayback()
+    }
 
     window.addEventListener("online", handleOnline)
+    window.addEventListener("pagehide", pauseOnPageExit)
     return () => {
       window.removeEventListener("online", handleOnline)
+      window.removeEventListener("pagehide", pauseOnPageExit)
       clearRecoveryTimer()
       detachNativeAudioListeners()
     }
-  }, [clearRecoveryTimer, detachNativeAudioListeners])
+  }, [clearRecoveryTimer, detachNativeAudioListeners, pausePlayback, song.id])
 
   useEffect(() => {
     const progressStore = usePlayerProgress.getState()

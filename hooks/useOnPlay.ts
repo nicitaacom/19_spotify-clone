@@ -26,6 +26,8 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
     }
     const controller = new AbortController()
     pendingPlayback = controller
+    const abortOnPageExit = () => controller.abort()
+    window.addEventListener("pagehide", abortOnPageExit, { once: true })
     try {
       const access: Record<string, Pick<Song, "can_play" | "is_paid" | "requires_login" | "login_required" | "unlock_slug">> = {}
       let nextStart = 0
@@ -59,7 +61,7 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
       }
       const workers = Math.min(ACCESS_CONCURRENCY, Math.ceil(songs.length / ACCESS_BATCH_SIZE))
       await Promise.all(Array.from({ length: workers }, loadBatch))
-      if (request !== playbackRequest) return
+      if (controller.signal.aborted || request !== playbackRequest) return
       if (!access[id]?.can_play) {
         if (access[id]?.login_required) {
           toast("Sign in to listen to this song.")
@@ -78,10 +80,11 @@ const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, pla
       const queue = songs.map(s => ({ ...s, id: String(s.id), ...access[String(s.id)] })).filter(s => s.can_play)
       player.startPlayback(id, queue, playlistId, autoplay)
     } catch (error) {
-      if (request !== playbackRequest) return
+      if (controller.signal.aborted || request !== playbackRequest) return
       controller.abort()
       toast.error(errorText(error))
     } finally {
+      window.removeEventListener("pagehide", abortOnPageExit)
       if (request === playbackRequest) pendingPlayback = null
     }
   }

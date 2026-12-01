@@ -101,6 +101,12 @@ const Player = () => {
 
   usePlayerKeyboard(requestSeek, togglePlayback, stopPlayback)
 
+  useEffect(() => {
+    const pauseOnPageExit = () => usePlayer.getState().markPlaybackPaused()
+    window.addEventListener("pagehide", pauseOnPageExit)
+    return () => window.removeEventListener("pagehide", pauseOnPageExit)
+  }, [])
+
   const { url: songUrl, error: audioError, unlockSlug, expiresAt, retry } = useSongPlayUrl(song)
 
   if (!activeId) {
