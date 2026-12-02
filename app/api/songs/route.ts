@@ -67,7 +67,7 @@ export async function POST(request: Request) {
   let slotPath = ""
   let tags: string[] = []
   try {
-    const auth = await requireUser()
+    const auth = await requireUser(request)
     if (auth instanceof NextResponse) return auth
 
     if (!isOwnerId(auth.userId)) {

@@ -48,6 +48,7 @@ import { IMAGE_MIME_BY_EXTENSION } from "@/libs/imageFiles"
 import { SONG_FILE_ACCEPT, coverTypeToStamp, isCoverImageFile, songInputError, splitDroppedFiles } from "@/libs/droppedFileKind"
 import { useWarnBeforeUnload } from "@/hooks/useWarnBeforeUnload"
 import { useSongDuplicatePreview, type SelectedSongMetadata } from "@/hooks/useSongDuplicatePreview"
+import { useScreenHeight } from "@/hooks/useScreenHeight"
 
 // Show Turnstile challenge on ~10% of uploads
 const TURNSTILE_PROBABILITY = 0.1
@@ -147,6 +148,7 @@ function useSelectCreatedPlaylist(
 }
 
 const AddASongModal = () => {
+  const { isCompact } = useScreenHeight(900)
   const [isLoading, setIsLoading] = useState(false)
   const [isPreparingAudio, setIsPreparingAudio] = useState(false)
   const [compressSizes, setCompressSizes] = useState<{ fromBytes: number; toBytes: number } | null>(null)
@@ -718,6 +720,7 @@ const AddASongModal = () => {
     songName: string,
     files: File[],
     storedQuery: URLSearchParams,
+    accessToken: string,
   ): Promise<{ id: number }> => {
     setIsStoringSong(false)
     setUploadProgress(0)
@@ -748,7 +751,7 @@ const AddASongModal = () => {
       // song was stored, and "Send it again" then stored it a 2nd time
       const selectStoredSongId = async () => {
         try {
-          const response = await fetch(`/api/songs/upload-status?${storedQuery}&since=${sendStarted}`, { cache: "no-store" })
+          const response = await fetch(`/api/songs/upload-status?${storedQuery}&since=${sendStarted}`, { cache: "no-store", headers: { Authorization: `Bearer ${accessToken}` } })
           const bodyText = await response.text()
           if (!response.ok) {
             console.warn("[upload] stored check", response.status, bodyText.slice(0, 300))
@@ -865,6 +868,7 @@ const AddASongModal = () => {
         finish(() => reject(new Error(stopReason || `Upload of "${songName}" stopped before the song row existed.`)))
       }
       xhr.open("POST", "/api/songs")
+      xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`)
       xhr.send(formData)
     })
   }
@@ -1031,6 +1035,8 @@ const AddASongModal = () => {
       }
 
       await Promise.all([ensureFileIsReadable(songFile, "song"), ensureFileIsReadable(imageFile, "image")])
+      const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession()
+      if (sessionError || !session) throw new Error("Your session could not be verified. Sign in again before uploading.")
       const storedQuery = new URLSearchParams({
         title: String(values.title ?? "").trim(),
         author: String(values.author ?? "").trim(),
@@ -1039,7 +1045,7 @@ const AddASongModal = () => {
         uploadId,
       })
       if (songRequestId) storedQuery.set("songRequestId", songRequestId)
-      const uploaded = await uploadViaApi(formData, songFile.name, [songFile, imageFile], storedQuery)
+      const uploaded = await uploadViaApi(formData, songFile.name, [songFile, imageFile], storedQuery, session.access_token)
       if (replaceSongId !== undefined) invalidateSongPlayUrl(String(uploaded.id))
       if (songRequestId) uploadModal.clearSongRequest()
 
@@ -1425,8 +1431,8 @@ const AddASongModal = () => {
           </section>
         </aside>
 
-        <div className="sticky bottom-0 z-10 min-w-0 border-t border-white/10 bg-surface pt-3 md:col-span-2">
-          <Button disabled={isCreateDisabled} type="submit" className="relative w-full overflow-hidden rounded-md">
+        <div className={`${isCompact ? "relative" : "sticky bottom-0"} z-10 min-w-0 border-t border-white/10 bg-surface pt-3 md:col-span-2`}>
+          <Button disabled={isCreateDisabled} type="submit" aria-busy={isLoading} className="relative w-full overflow-hidden rounded-md">
             {isLoading && (
               <span style={{ width: `${uploadProgress}%` }} className="absolute inset-y-0 left-0 bg-black/15" aria-hidden="true" />
             )}

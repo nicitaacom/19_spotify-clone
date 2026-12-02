@@ -32,7 +32,7 @@ vi.mock('@/libs/songUpload', async importOriginal => {
 })
 vi.mock('@/libs/droppedFileKind', async importOriginal => ({ ...(await importOriginal<typeof import('@/libs/droppedFileKind')>()), coverTypeToStamp: () => null }))
 vi.mock('music-metadata', () => ({ parseBlob: async () => ({ common: {}, format: { duration: 193 } }) }))
-vi.mock('@/libs/supabaseClient', () => ({ default: { from(table: string) {
+vi.mock('@/libs/supabaseClient', () => ({ default: { auth: { getSession: async () => ({ data: { session: { access_token: 'test-token' } }, error: null }) }, from(table: string) {
   fixture.queries.push(table)
   const rows = table === '19_playlists' ? [{ id: 'p1', slug: 'test', title: 'Test', updated_at: '', visibility: 'private' }]
     : table === '19_playlist_songs' ? Array.from({ length: 11 }, (_, i) => ({ song_id: i + 1, created_at: `2026-01-${String(20-i).padStart(2, '0')}` }))
@@ -68,6 +68,21 @@ afterEach(() => {
   cleanup(); localStorage.clear(); vi.unstubAllGlobals()
   fixture.translate = false; fixture.translationGate = null; fixture.audioGate = null; fixture.pathname = '/playlists/test'
   fixture.translations = 0; fixture.audioPreparations = 0; fixture.translationSignal = undefined
+})
+
+test('places Create after the content on screens shorter than 900px', async () => {
+  const originalHeight = window.innerHeight
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 899 })
+  useUploadModal.setState({ isOpen: true })
+  render(<AddASongModal />)
+  const footer = document.querySelector('button[type=submit]')!.parentElement!
+  expect(footer.className).toContain('relative')
+  expect(footer.className).not.toContain('sticky')
+  expect(footer.previousElementSibling?.textContent).toContain('This is paid song')
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 900 })
+  act(() => window.dispatchEvent(new Event('resize')))
+  expect(footer.className).toContain('sticky')
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: originalHeight })
 })
 
 test('choosing a playlist alone closes without a discard warning', async () => {
@@ -192,6 +207,7 @@ testPreparationOrder('conversion and translation run together (%s)', async outco
   class FakeXHR {
     upload: Record<string, unknown> = {}; status = 400; responseText = JSON.stringify({ error: 'The database rejected the song tags. Apply the latest song-tag database update.' }); responseURL = '/api/songs'; onload: (() => void) | null = null
     open() {}
+    setRequestHeader(name: string, value: string) { expect([name, value]).toEqual(['Authorization', 'Bearer test-token']) }
     getResponseHeader() { return 'application/json' }
     send(data: FormData) { fixture.uploads.push(data); if (succeed) { this.status = 200; this.responseText = JSON.stringify({ id: 7 }) }; finishUpload = () => this.onload?.() }
   }
@@ -238,6 +254,7 @@ testPreparationOrder('conversion and translation run together (%s)', async outco
     act(() => finishTranslation())
   }
   await waitFor(() => expect(fixture.uploads).toHaveLength(1))
+  expect(screen.getByRole('button', { name: /Uploading/ }).getAttribute('aria-busy')).toBe('true')
   expect(screen.getByText('14 translated tags added.')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Remove tag метка0' })).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /^Remove tag / })).toHaveLength(64)
@@ -311,6 +328,7 @@ testUploadModes('removed playlist tags stay suppressed through upload (replace=%
   class FakeXHR {
     upload: Record<string, unknown> = {}; status = 0; responseText = ''; onload: (() => void) | null = null
     open() {}
+    setRequestHeader(name: string, value: string) { expect([name, value]).toEqual(['Authorization', 'Bearer test-token']) }
     send(data: FormData) {
       fixture.uploads.push(data)
       if (replace && fixture.uploads.length === 1) {

@@ -15,7 +15,7 @@ import { requireUser } from "../../backup/requireUser"
 // The song counts as stored once its 19_song_access row exists - the last row POST /api/songs inserts.
 export async function GET(request: Request) {
   try {
-    const auth = await requireUser()
+    const auth = await requireUser(request)
     if (auth instanceof NextResponse) return auth
     if (!isOwnerId(auth.userId)) return NextResponse.json({ error: "Only the site admin can upload songs." }, { status: 403 })
 
