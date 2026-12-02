@@ -4,12 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { FieldValues, SubmitHandler, useForm, useWatch } from "react-hook-form"
 import toast from "react-hot-toast"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { FiX } from "react-icons/fi"
 
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useOwnerStore from "@/hooks/useOwnerStore"
+import { useCurrentPlaylist } from "@/hooks/useCurrentPlaylist"
+import { useUser } from "@/hooks/useUser"
 import { addSongToPlaylist } from "@/libs/addSongToPlaylist"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import { fetchBilingualSongTags } from "@/libs/fetchBilingualSongTags"
@@ -39,7 +41,7 @@ function useCoverPreview(song: Song | null, files: FileList | null) {
 }
 
 const EditSongModal = () => {
-  const { isOpen, song, playlistId, currentPlaylist, onUpdate, onClose } = useEditSongModal()
+  const { isOpen, song, playlistId, currentPlaylist: suppliedPlaylist, onUpdate, onClose } = useEditSongModal()
 
   const router = useRouter()
   const [addingCurrentPlaylist, setAddingCurrentPlaylist] = useState(false)
@@ -49,6 +51,11 @@ const EditSongModal = () => {
   const [songPlaylistRows, setSongPlaylistRows] = useState<{ songId: string; complete: boolean; items: { id: string; slug: string; title: string; canRemove: boolean }[] } | null>(null)
   const [tagDraft, setTagDraft] = useState<{ songId: string; tags: string[] } | null>(null)
   const { isOwner } = useOwnerStore()
+  const { user } = useUser()
+  const pathname = usePathname()
+  const routeSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
+  const routePlaylist = useCurrentPlaylist(isOpen && isOwner && !suppliedPlaylist, user?.id, routeSlug)
+  const currentPlaylist = suppliedPlaylist ?? (routePlaylist ? { ...routePlaylist, canRemove: true } : null)
   const addToPlaylistModal = useAddToPlaylistModal()
   const canEditTags = isOwner && Array.isArray(song?.tags)
   const addToPlaylistOpen = addToPlaylistModal.isOpen

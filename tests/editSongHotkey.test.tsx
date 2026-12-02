@@ -88,6 +88,16 @@ test('offers to add the song to the current playlist and refreshes memberships',
   expect(screen.queryByRole('button', { name: '+ Add to this playlist (Current playlist)' })).toBeNull()
 })
 
+test('finds the current playlist when the editor opens without playlist context', async () => {
+  mocks.pathname = '/playlists/current'
+  mocks.currentPlaylist = { id: 'p2', title: 'Current playlist', slug: 'current' }
+  useEditSongModal.getState().onOpen({ id: '1', title: 'Song', author: 'Artist', tags: [], image_path: '', user_id: 'user1', song_path: '', edit_context: { playlists: mocks.memberships, similarSongs: [] } } as Song, vi.fn())
+  render(<EditSongModal />)
+  await userEvent.click(await screen.findByRole('button', { name: '+ Add to this playlist (Current playlist)' }))
+  await waitFor(() => expect(mocks.add).toHaveBeenCalledWith('p2', '1'))
+  expect(screen.queryByRole('button', { name: '+ Add to this playlist (Current playlist)' })).toBeNull()
+})
+
 test('updates the playlist list after adding from the picker without reloading it', async () => {
   const request = vi.fn()
   vi.stubGlobal('fetch', request)
