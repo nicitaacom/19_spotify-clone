@@ -99,7 +99,7 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
       : "border-transparent hover:border-white/5 hover:bg-elevated"
   return (
     <div className={`playlist-track group relative rounded-md border py-0.5 ${rowTone}`}>
-      {dropEdge && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-neon ${dropEdge === "top" ? "-top-px" : "-bottom-px"}`} />}
+      {dropEdge && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-neon ${dropEdge === "top" ? "top-0" : "bottom-0"}`} />}
       <div className="flex min-w-0 items-center gap-1 sm:gap-3">
         {canManage && (
           <button type="button" disabled={!canReorder} aria-label={`Reorder ${item.song.title}`}
@@ -311,9 +311,13 @@ export default function PlaylistDetailContent({
   const commerceUnavailable = commerce?.ready === false
   const showPurchase =
     !commerceUnavailable && Boolean(commerce?.purchased || (commerce?.sales_enabled && !commerce?.can_manage))
-  const filtered = orderedSongs.filter(item =>
-    !deletedIds.has(String(item.song_id)) && `${item.song.title} ${item.song.author}`.toLowerCase().includes(query.toLowerCase().trim())
-  )
+  const filtered = useMemo(() => {
+    const normalizedQuery = query.toLowerCase().trim()
+    return orderedSongs
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => !deletedIds.has(String(item.song_id)) &&
+        `${item.song.title} ${item.song.author}`.toLowerCase().includes(normalizedQuery))
+  }, [orderedSongs, deletedIds, query])
   const dropMarker = useMemo(() => {
     if (!dragPreview) return null
     const source = orderedSongs.findIndex(item => item.song_id === dragPreview.songId)
@@ -552,8 +556,8 @@ export default function PlaylistDetailContent({
             </div>
           )}
           <div ref={listRef}>
-            {filtered.map(item => (
-              <PlaylistTrackRow key={item.song_id} item={item} index={orderedSongs.indexOf(item)} playlistTitle={playlist.title} playlistSlug={playlist.slug}
+            {filtered.map(({ item, index }) => (
+              <PlaylistTrackRow key={item.song_id} item={item} index={index} playlistTitle={playlist.title} playlistSlug={playlist.slug}
                 canManage={canManage} canDeleteSong={isOwner} canEditSong={canManage && (item.song.user_id === viewerId || Boolean(commerce?.can_manage))}
                 canReorder={canManage && !savingOrder && !query.trim()}
                 removing={savingOrder || removingSongId !== null}

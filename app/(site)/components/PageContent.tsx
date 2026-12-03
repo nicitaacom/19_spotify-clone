@@ -2,7 +2,6 @@
 
 import { Song } from "@/types"
 import useOnPlay from "@/hooks/useOnPlay"
-import usePlayer from "@/hooks/usePlayer"
 import SongItem from "@/components/SongItem"
 
 interface PageContentProps {
@@ -11,7 +10,6 @@ interface PageContentProps {
 
 const PageContent: React.FC<PageContentProps> = ({ songs }) => {
   const onPlay = useOnPlay(songs)
-  const { activeId, isLoading: isPlayerLoading, isPlaying: isPlayerPlaying } = usePlayer()
 
   if (songs.length === 0) {
     return <div className="mt-4 text-neutral-400">No songs available.</div>
@@ -21,11 +19,9 @@ const PageContent: React.FC<PageContentProps> = ({ songs }) => {
     <div className="catalog-grid mt-4">
       {songs.map((item, index) => (
         <SongItem
-          onPlay={(id: string) => onPlay(id)}
+          onPlay={onPlay}
           key={item.id}
           data={item}
-          isLoading={isPlayerLoading && activeId === item.id}
-          isPlaying={isPlayerPlaying && activeId === item.id}
           priority={index === 0}
         />
       ))}

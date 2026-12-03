@@ -19,21 +19,20 @@ interface PlaylistCardProps {
 const PlaylistCard: React.FC<PlaylistCardProps> = ({ playlist, showVisibility = false }) => {
   const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
   const authorName = playlist.author.full_name || playlist.author.username
-  const { sourcePlaylistId, isPlaying } = usePlayer()
-  const isSourcePlaying = sourcePlaylistId === playlist.id && isPlaying
+  const isSourcePlaying = usePlayer(state => state.sourcePlaylistId === playlist.id && state.isPlaying)
 
   return (
     <Link
       href={`/playlists/${playlist.slug}`}
       prefetch={false}
       className={twMerge(
-        "group flex flex-col overflow-hidden rounded-xl border border-white/5 bg-elevated/40 transition duration-200 hover:border-neon/40 hover:bg-elevated hover:shadow-neon-sm focus-visible:outline-neon",
-        isSourcePlaying && "animate-playing-glow border-neon/25",
+        "flex flex-col overflow-hidden rounded-xl border border-white/5 bg-elevated/40 transition-colors duration-200 hover:border-neon/40 hover:bg-elevated focus-visible:outline-neon",
+        isSourcePlaying && "border-neon/40",
       )}>
-      <div className="relative aspect-square w-full overflow-hidden">
+      <div className="catalog-cover relative aspect-square w-full overflow-hidden">
         {coverUrl ? (
           <CoverImage
-            className="object-cover transition duration-300 group-hover:scale-105"
+            className="object-cover"
             fill
             sizes="(min-width: 1024px) 16vw, (min-width: 640px) 25vw, 50vw"
             src={coverUrl}

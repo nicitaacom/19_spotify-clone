@@ -27,7 +27,7 @@ interface MediaItemProps {
 }
 
 const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleClassName, playlists = [], onPlaylistClick, matchedTags = [], songHref = "", onEdit, showMetadataIcons = false, editIconSize = 22, compactOnMobile = false }) => {
-  const player = usePlayer()
+  const isActive = usePlayer(state => state.activeId === data.id)
   const imageUrl = useLoadImage(data)
   const lockedPaid = data.is_paid === true && data.can_play === false
   const playSong = useOnPlay([data])
@@ -37,6 +37,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
       return onClick(data.id)
     }
 
+    const player = usePlayer.getState()
     if (player.activeId === data.id) {
       if (!player.activeSong) {
         player.setActiveSong(data)
@@ -55,7 +56,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
   const href = songHref || (playlists[0]
     ? `/playlists/${encodeURIComponent(playlists[0].slug)}?songId=${encodeURIComponent(data.id)}`
     : "")
-  const titleClass = twMerge("truncate text-white", player.activeId === data.id && "text-neon", titleClassName)
+  const titleClass = twMerge("truncate text-white", isActive && "text-neon", titleClassName)
 
   const title = lockedPaid
     ? <span className="inline-block max-w-full truncate pr-3 align-bottom blur-sm">{data.title}</span>
@@ -86,11 +87,10 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
         ) : (
           <CoverImage
             fill
-            sizes={`${size * 2}px`}
+            sizes={compactOnMobile ? `(max-width: 767px) 36px, ${size}px` : `${size}px`}
             src={imageUrl}
             alt="MediaItem"
             className="object-cover"
-            loading="eager"
           />
         )}
       </div>

@@ -5,6 +5,7 @@ import { twMerge } from "tailwind-merge"
 
 import useLoadImage from "@/hooks/useLoadImage"
 import useOwnerStore from "@/hooks/useOwnerStore"
+import usePlayer from "@/hooks/usePlayer"
 import { Song } from "@/types"
 import CoverImage from "@/components/CoverImage"
 import LockedArtwork from "@/components/LockedArtwork"
@@ -19,15 +20,15 @@ interface SongItemProps {
   onPlay?: (id: string) => void
   onAddToPlaylist?: (song: Song) => void
   onLike?: (songId: string, isLiked: boolean) => void
-  isLoading?: boolean
-  isPlaying?: boolean
   className?: string
   priority?: boolean
 }
 
-const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLike, isLoading = false, isPlaying = false, className, priority = false }) => {
+const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLike, className, priority = false }) => {
   const imagePath = useLoadImage(data)
   const { isOwner } = useOwnerStore()
+  const isLoading = usePlayer(state => state.activeId === data.id && state.isLoading)
+  const isPlaying = usePlayer(state => state.activeId === data.id && state.isPlaying)
   const lockedPaid = data.is_paid === true && data.can_play === false
   const handlePlay = () => onPlay?.(data.id)
 
@@ -38,19 +39,18 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
       onClick={handlePlay}
       className={twMerge(
         `group relative flex flex-col overflow-hidden rounded-xl border border-white/5 bg-surface
-        shadow-[0_4px_12px_rgba(0,0,0,0.5)]
-        transition duration-200 hover:border-neon/40 hover:bg-elevated hover:shadow-neon-sm
+        transition-colors duration-200 hover:border-neon/40 hover:bg-elevated
         focus:outline-none focus-visible:ring-1 focus-visible:ring-neon/40`,
         className,
       )}>
 
       {/* Image */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden">
+      <div className="catalog-cover relative aspect-[4/3] w-full overflow-hidden">
         {lockedPaid ? (
           <LockedArtwork className="absolute inset-0 text-4xl" />
         ) : (
           <CoverImage
-            className="object-cover transition duration-300 group-hover:scale-105"
+            className="object-cover"
             src={imagePath}
             fill
             sizes="(min-width: 1280px) 14vw, (min-width: 1024px) 20vw, (min-width: 640px) 25vw, 50vw"
@@ -63,7 +63,7 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
 
         {/* Top-left SONG badge */}
         <div className="absolute left-2 top-2">
-          <span className="rounded-full bg-black/60 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest text-neutral-300 backdrop-blur-sm">
+          <span className="rounded-full bg-black/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest text-neutral-300">
             {data.access_unavailable ? "Unavailable" : lockedPaid ? "Paid" : data.is_paid ? "Unlocked" : "Song"}
           </span>
         </div>
@@ -75,7 +75,7 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
               songId={data.id}
               size={14}
               onToggle={isLiked => onLike?.(data.id, isLiked)}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 backdrop-blur-sm transition hover:text-red-400"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/80"
             />
           </span>
           <span onClick={e => e.stopPropagation()}>
@@ -83,7 +83,7 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
               song={data}
               onClick={onAddToPlaylist}
               size={14}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-neutral-200 backdrop-blur-sm transition hover:text-white"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/80 text-neutral-200 transition-colors hover:text-white"
             />
           </span>
           {isOwner && (
@@ -91,14 +91,14 @@ const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLi
               <DeleteSongButton
                 song={data}
                 size={14}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-neutral-200 backdrop-blur-sm transition hover:text-red-400"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/80 text-neutral-200 transition-colors hover:text-red-400"
               />
             </span>
           )}
         </div>
 
         {/* Centered play button */}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition duration-200 group-hover:opacity-100">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100">
           {isLoading ? (
             <div className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-neon text-black">
               <AiOutlineLoading3Quarters size={20} className="animate-spin" />

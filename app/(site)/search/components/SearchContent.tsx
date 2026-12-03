@@ -41,10 +41,10 @@ const SearchContent: React.FC<SearchContentProps> = ({ songs }) => {
   return (
     <div className="flex flex-col gap-y-2 w-full px-6">
       {songs.map((song: Song) => (
-        <div key={song.id} className="flex items-center gap-x-4 w-full">
+        <div key={song.id} className="song-list-row flex items-center gap-x-4 w-full">
           <div className="flex-1">
             <MediaItem
-              onClick={(id: string) => onPlay(id)}
+              onClick={onPlay}
               data={song}
               onEdit={isOwner ? () => editSongModal.onOpen(song, () => router.refresh()) : undefined}
             />

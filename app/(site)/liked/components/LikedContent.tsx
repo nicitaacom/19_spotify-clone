@@ -6,7 +6,6 @@ import { AiFillHeart } from "react-icons/ai"
 import { FaPlay } from "react-icons/fa"
 
 import { Song } from "@/types"
-import usePlayer from "@/hooks/usePlayer"
 import { useUser } from "@/hooks/useUser"
 import useOnPlay from "@/hooks/useOnPlay"
 import Button from "@/components/Button"
@@ -19,7 +18,6 @@ interface LikedContentProps {
 const LikedContent: React.FC<LikedContentProps> = ({ songs }) => {
   const router = useRouter()
   const { isLoading, user } = useUser()
-  const { activeId, isLoading: isPlayerLoading, isPlaying: isPlayerPlaying } = usePlayer()
 
   const onPlay = useOnPlay(songs)
 
@@ -63,8 +61,6 @@ const LikedContent: React.FC<LikedContentProps> = ({ songs }) => {
             key={song.id}
             data={song}
             onPlay={onPlay}
-            isLoading={isPlayerLoading && activeId === song.id}
-            isPlaying={isPlayerPlaying && activeId === song.id}
           />
         ))}
       </div>

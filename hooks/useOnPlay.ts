@@ -11,11 +11,11 @@ const ACCESS_BATCH_SIZE = 500
 const ACCESS_CONCURRENCY = 3
 
 const useOnPlay = (songs: Song[], onLocked?: (id: string) => boolean | void, playlistId?: string) => {
-  const player = usePlayer()
   const router = useRouter()
-  const authModal = useAuthModal()
 
   return async (id: string, autoplay = true) => {
+    const player = usePlayer.getState()
+    const authModal = useAuthModal.getState()
     id = String(id)
     const request = ++playbackRequest
     pendingPlayback?.abort()

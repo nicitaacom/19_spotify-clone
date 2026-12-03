@@ -51,9 +51,9 @@ const Library = ({ songs }: LibraryProps) => {
       </div>
       <div className="mt-3 flex flex-col gap-y-2 px-3">
         {visibleSongs.map(song => (
-          <div key={song.id} className="flex items-center gap-x-3">
+          <div key={song.id} className="song-list-row flex items-center gap-x-3">
             <div className="flex-1 min-w-0">
-              <MediaItem onClick={(id: string) => onPlay(id)} data={song} />
+              <MediaItem onClick={onPlay} data={song} />
             </div>
             {canUpload ? (
               <button

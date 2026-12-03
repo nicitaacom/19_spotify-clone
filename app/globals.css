@@ -83,9 +83,21 @@
   container: tracks / inline-size;
 }
 
+/* Artwork has an aspect ratio. Rows reserve space until the browser lays out their contents. */
+.catalog-cover,
+.song-list-row,
+.playlist-track {
+  content-visibility: auto;
+}
+
+.song-list-row {
+  contain-intrinsic-block-size: auto 4rem;
+}
+
 .playlist-track {
   @apply grid items-center gap-x-1 px-1 sm:gap-x-3 sm:px-3;
   grid-template-columns: minmax(0, 1fr) auto;
+  contain-intrinsic-block-size: auto 6.5rem;
 }
 
 .playlist-track-actions {
@@ -93,9 +105,16 @@
   grid-column: 1 / -1;
 }
 
+@media (min-width: 640px) {
+  .playlist-track {
+    contain-intrinsic-block-size: auto 6rem;
+  }
+}
+
 @container tracks (min-width: 44rem) {
   .playlist-track {
     grid-template-columns: minmax(0, 1fr) auto calc(var(--track-action-count) * 2.25rem - 0.25rem);
+    contain-intrinsic-block-size: auto 4rem;
   }
 
   .playlist-track-actions {

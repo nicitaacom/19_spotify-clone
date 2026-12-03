@@ -48,8 +48,6 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassNam
   const { user } = useUser()
   const isIframe = useIsIframeAuth()
 
-  const [isHovered, setIsHovered] = useState(false)
-
   const [isLiked, setIsLiked] = useState<boolean>(false)
 
   const [prevUserId, setPrevUserId] = useState(user?.id)
@@ -99,11 +97,9 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassNam
     <button
       type="button"
       aria-label={isLiked ? "Unlike song" : "Like song"}
-      className={twMerge(`cursor-pointer transition hover:opacity-100`, className)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      className={twMerge("group/like cursor-pointer transition hover:opacity-100", className)}
       onClick={handleLike}>
-      <Icon className={iconClassName} color={isHovered ? "#ef4444" : isLiked ? "#22c55e" : "white"} size={size} />
+      <Icon className={twMerge(isLiked ? "text-green-500" : "text-white", "group-hover/like:text-red-500", iconClassName)} size={size} />
     </button>
   )
 }
