@@ -101,6 +101,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   const isBufferingRef = useRef(false)
   const isRecoveringRef = useRef(false)
   const playRequestPendingRef = useRef(false)
+  const loadFailedRef = useRef(false)
   const resumeOnRecoveryRef = useRef(false)
   const ignoredPauseEventsRef = useRef(0)
   const recoveryAttemptsRef = useRef(0)
@@ -629,6 +630,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     onloaderror: (_id: number, err: unknown) => {
       const activeIdAtLoadError = usePlayer.getState().activeId
       if (activeIdAtLoadError !== song.id) return
+      loadFailedRef.current = true
       playRequestPendingRef.current = false
       console.error("[player] media error for", songUrl, err)
       failSongRef.current(err)
@@ -775,6 +777,12 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       return () => { cancelled = true }
     }
     if (playbackCommand !== "play") return
+    if (loadFailedRef.current) {
+      const position = seekCurrentSound()
+      if (typeof position === "number" && position > 0) setSavedPosition(position)
+      refreshAudioForRecovery()
+      return
+    }
     let removeRestoreListener: (() => void) | undefined
     if (savedPosition > 0) {
       const restorePosition = () => {
@@ -797,6 +805,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     playSound,
     playbackCommand,
     playbackCommandId,
+    refreshAudioForRecovery,
     seekCurrentSound,
     setSavedPosition,
     song.id,

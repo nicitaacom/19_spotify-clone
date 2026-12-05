@@ -6,10 +6,10 @@ import type { Song } from "@/types"
 
 const engine = vi.hoisted(() => ({
   sounds: new Map<string, unknown>(),
-  listeners: new Map<string, { onplay: (id: number) => void; onpause: () => void }>(),
+  listeners: new Map<string, { onplay: (id: number) => void; onpause: () => void; onloaderror: (id: number, error: unknown) => void }>(),
 }))
 vi.mock("use-sound", () => ({
-  default: (url: string, listeners: { onplay: (id: number) => void; onpause: () => void }) => {
+  default: (url: string, listeners: { onplay: (id: number) => void; onpause: () => void; onloaderror: (id: number, error: unknown) => void }) => {
     engine.listeners.set(url, listeners)
     return [() => {}, { sound: engine.sounds.get(url) }]
   },
@@ -125,4 +125,39 @@ test("leaving and restoring the page pauses the track even if the player stays m
   expect(sound.play).toHaveBeenCalledOnce()
   expect(usePlayer.getState().playbackCommand).toBe("pause")
   expect(screen.getByRole("button", { name: "Play" })).toBeTruthy()
+})
+
+test("Play refreshes audio that failed while paused and resumes the same track", async () => {
+  const failed = createSound("failed.mp3")
+  const replacement = createSound("replacement.mp3")
+  const refresh = vi.fn()
+  usePlayer.getState().startPlayback(song.id, [song], undefined, false)
+  const view = render(<PlayerContent key="failed" song={song} songUrl="failed.mp3" onRefreshUrl={refresh} />)
+
+  act(() => { engine.listeners.get("failed.mp3")?.onloaderror(1, 4) })
+  expect(refresh).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "Play" }))
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(failed.play).not.toHaveBeenCalled()
+
+  await act(async () => {
+    view.rerender(<PlayerContent key="replacement" song={song} songUrl="replacement.mp3" onRefreshUrl={refresh} />)
+  })
+  expect(replacement.play).toHaveBeenCalledOnce()
+  act(replacement.onplay)
+  expect(usePlayer.getState().isPlaying).toBe(true)
+})
+
+test("pause and resume use the same audio instance", async () => {
+  const sound = createSound("playing.mp3")
+  usePlayer.getState().startPlayback(song.id, [song])
+  render(renderPlayer("playing.mp3"))
+  act(sound.onplay)
+
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pause" })) })
+  act(sound.onpause)
+  fireEvent.click(screen.getByRole("button", { name: "Play" }))
+  expect(sound.play).toHaveBeenCalledTimes(2)
+  act(sound.onplay)
+  expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy()
 })

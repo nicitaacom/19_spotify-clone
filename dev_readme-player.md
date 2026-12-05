@@ -64,6 +64,8 @@ The player stores the latest play or pause intent independently of the current a
 
 Playlist song links select a track in the paused state. The song ID stays in the address for sharing. The shared player store records which commands were handled, so a page or player refresh cannot replay a previous Play command.
 
+If the audio fails to load while paused, the player remembers that failure without starting music. The next Play request obtains a fresh audio URL and resumes through the normal recovery path instead of trying to play the failed Howl.
+
 On `pagehide`, the site pauses its player and cancels pending song access requests. A page restored from the browser's back or forward cache waits for a new Play action.
 
 ---
