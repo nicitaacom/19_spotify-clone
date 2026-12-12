@@ -1,5 +1,7 @@
 Use the edit tool (`apply_patch`) to make file changes. Do not use Python scripts to edit files.
 
+- Before sending a chat reply, save the full draft to `/tmp/hot-delivery-response-draft.txt`, run the repository wording rule from `tests/utils/lint/rules/no-banned-words.js` against it, revise until it passes, and send only the checked text.
+
 ## Check scope and side effects before acting
 
 Before choosing a fix, identify what the user asked to change and what else the action could affect.
