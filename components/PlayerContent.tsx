@@ -6,6 +6,7 @@ import { BsPauseFill, BsPlayFill, BsSkipStartFill } from "react-icons/bs"
 import { HiSpeakerWave, HiSpeakerXMark } from "react-icons/hi2"
 import { AiFillStepBackward, AiFillStepForward, AiOutlineLoading3Quarters } from "react-icons/ai"
 import { FiRepeat } from "react-icons/fi"
+import { TbRepeatOnce } from "react-icons/tb"
 import { RiGooglePlayLine } from "react-icons/ri"
 
 import { Song } from "@/types"
@@ -20,7 +21,7 @@ import { nextAudioFailureStep } from "@/libs/playerAudioFailure"
 import { playbackStep, trackFinished } from "@/libs/playerTrackEnd"
 import toast from "react-hot-toast"
 
-import { NextSongIcon, RepeatSongIcon } from "./PlayerAdvanceIcons"
+import { NextSongIcon } from "./PlayerAdvanceIcons"
 import AddToPlaylistButton from "./AddToPlaylistButton"
 import LikeButton from "./LikeButton"
 import MediaItem from "./MediaItem"
@@ -870,8 +871,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
         <button type="button" onClick={toggleAdvanceMode} aria-label="Repeat current song" aria-pressed={repeatsThisSong}
           title={repeatLabel}
           className={`relative grid h-10 w-10 place-items-center rounded-full transition md:hidden ${repeatsThisSong ? "text-neon" : "text-neutral-400"}`}>
-          <FiRepeat size={22} aria-hidden="true" />
-          {repeatsThisSong && <span aria-hidden="true" className="absolute bottom-0 right-0 text-[10px] font-bold text-neon">1</span>}
+          {repeatsThisSong ? <TbRepeatOnce size={22} aria-hidden="true" /> : <FiRepeat size={22} aria-hidden="true" />}
         </button>
         <button
           type="button"
@@ -889,10 +889,10 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
           type="button"
           onClick={toggleAdvanceMode}
           title={repeatLabel}
-          aria-label={repeatLabel}
+          aria-label="Repeat current song"
           aria-pressed={repeatsThisSong}
           className={`hidden h-8 w-12 cursor-pointer place-items-center border-0 bg-transparent p-0 transition md:grid ${repeatsThisSong ? "text-neon drop-shadow-[0_0_4px_rgba(74,222,128,0.3)]" : "text-neutral-400 hover:text-neon"}`}>
-          {repeatsThisSong ? <RepeatSongIcon /> : <NextSongIcon />}
+          {repeatsThisSong ? <TbRepeatOnce size={24} aria-hidden="true" /> : <NextSongIcon />}
         </button>
       </div>
 

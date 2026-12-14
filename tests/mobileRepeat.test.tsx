@@ -15,18 +15,38 @@ vi.mock('@/components/Slider', () => ({ default: () => null }))
 import PlayerContent from '@/components/PlayerContent'
 import usePlayer from '@/hooks/usePlayer'
 
-afterEach(() => { cleanup(); usePlayer.getState().reset() })
+afterEach(() => {
+  cleanup()
+  usePlayer.getState().reset()
+  usePlayer.getState().setRepeatMode('next')
+  localStorage.clear()
+})
 
 test('mobile repeat toggles the same player mode used by desktop playback', async () => {
   const song = { id: '1', title: 'Test song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '' } as Song
   render(<PlayerContent song={song} songUrl="test.mp3" onRefreshUrl={() => {}} />)
-  const button = screen.getByRole('button', { name: 'Repeat current song' })
+  const [button, desktopButton] = screen.getAllByRole('button', { name: 'Repeat current song' })
   expect(button.getAttribute('aria-pressed')).toBe('false')
   await userEvent.click(button)
   expect(usePlayer.getState().repeatMode).toBe('one')
   expect(button.getAttribute('aria-pressed')).toBe('true')
-  expect(screen.getByRole('button', { name: 'This song repeats' }).getAttribute('aria-pressed')).toBe('true')
-  await userEvent.click(button)
+  expect(desktopButton.getAttribute('aria-pressed')).toBe('true')
+  await userEvent.click(desktopButton)
   expect(usePlayer.getState().repeatMode).toBe('next')
   expect(button.getAttribute('aria-pressed')).toBe('false')
+})
+
+test('a new player restores repeat without restoring playback', async () => {
+  usePlayer.getState().setRepeatMode('one')
+  usePlayer.getState().reset()
+  expect(usePlayer.getState().repeatMode).toBe('one')
+
+  vi.resetModules()
+  const { default: reopenedPlayer } = await import('@/hooks/usePlayer')
+  expect(reopenedPlayer.getState()).toMatchObject({ repeatMode: 'one', isPlaying: false, activeId: undefined })
+
+  localStorage.setItem('player-repeat-mode', 'invalid')
+  vi.resetModules()
+  const { default: playerWithInvalidPreference } = await import('@/hooks/usePlayer')
+  expect(playerWithInvalidPreference.getState().repeatMode).toBe('next')
 })

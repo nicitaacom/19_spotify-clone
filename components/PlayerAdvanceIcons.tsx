@@ -9,21 +9,3 @@ export function NextSongIcon() {
     </svg>
   )
 }
-
-export function RepeatSongIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="h-7 w-7">
-      <path
-        d="M12 2.6a9.4 9.4 0 1 1-8.4 5.1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      <path d="M3.2 3v4.4h4.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <ellipse cx="11.3" cy="15.4" rx="3" ry="2.15" fill="currentColor" />
-      <path d="M14.1 14.5V7.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <path d="M14.1 7.4c1.8.9 3 1.4 3 2.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  )
-}

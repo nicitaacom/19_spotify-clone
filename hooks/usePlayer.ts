@@ -6,6 +6,18 @@ import usePlayerProgress from "./usePlayerProgress"
 
 type RepeatMode = "next" | "one"
 
+const repeatPreferenceKey = "player-repeat-mode"
+
+function readRepeatMode(): RepeatMode {
+  if (typeof window === "undefined") return "next"
+  try {
+    const storedMode = window.localStorage.getItem(repeatPreferenceKey)
+    return storedMode === "one" ? "one" : "next"
+  } catch {
+    return "next"
+  }
+}
+
 interface PlayerStore {
   songs: Song[]
   ids: string[]
@@ -52,7 +64,7 @@ const usePlayer = create<PlayerStore>((set, get) => ({
   handledPlaybackCommandId: 0,
   seek: undefined,
   seekId: 0,
-  repeatMode: "next",
+  repeatMode: readRepeatMode(),
   savedPosition: 0,
   sourcePlaylistId: undefined,
   startPlayback: (id: string, songs?: Song[], playlistId?: string, autoplay = true) => {
@@ -79,7 +91,15 @@ const usePlayer = create<PlayerStore>((set, get) => ({
   setIsPlaying: (isPlaying: boolean) => set({ isPlaying }),
   markPlaybackPaused: () => set({ isPlaying: false, isLoading: false, playbackCommand: "pause" }),
   setPreloadedSongId: (preloadedSongId?: string) => set({ preloadedSongId }),
-  setRepeatMode: (repeatMode: RepeatMode) => set({ repeatMode }),
+  setRepeatMode: (repeatMode: RepeatMode) => {
+    set({ repeatMode })
+    if (typeof window === "undefined") return
+    try {
+      window.localStorage.setItem(repeatPreferenceKey, repeatMode)
+    } catch {
+      // The repeat button still works for the current page if storage is blocked.
+    }
+  },
   setSavedPosition: (savedPosition: number) => set({ savedPosition }),
   togglePlayback: () =>
     set(state => ({
@@ -137,7 +157,6 @@ const usePlayer = create<PlayerStore>((set, get) => ({
       handledPlaybackCommandId: 0,
       seek: undefined,
       seekId: 0,
-      repeatMode: "next",
       savedPosition: 0,
       sourcePlaylistId: undefined,
     })
