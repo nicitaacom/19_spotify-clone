@@ -292,6 +292,7 @@ const readPlaylistSongLinks = async (
     .select("playlist_id, song_id, position, created_at")
     .eq("playlist_id", playlistId)
     .order("position", { ascending: true })
+    .order("song_id", { ascending: true })
   if (!songLinkRead.error) return songLinkRead
   console.error(`getPlaylistBySlug song-link read failed for "${playlistId}": ${songLinkRead.error.message}`)
   return commerceAdmin
@@ -299,6 +300,7 @@ const readPlaylistSongLinks = async (
     .select("playlist_id, song_id, position, created_at")
     .eq("playlist_id", playlistId)
     .order("position", { ascending: true })
+    .order("song_id", { ascending: true })
 }
 
 export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | null> => {

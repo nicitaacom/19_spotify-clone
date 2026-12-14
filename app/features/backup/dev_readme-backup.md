@@ -17,7 +17,9 @@ access flags, review the track in the playlist editor and save its intended acce
 can play it.
 
 **Download available songs** is available to everyone from the same page. It downloads one `.tar.gz`
-of eligible audio files grouped in playlist folders. Each eligible track with no visible playlist is
+of eligible audio files grouped in playlist folders. Playlist filenames start with the track number
+shown on the playlist page, such as `01-entropy.mp3`. Sorting by name follows playlist order.
+Skipped tracks leave gaps in the numbering. Each eligible track with no visible playlist is
 under `Songs/Other Songs/`. Before signing file URLs for each batch, the server verifies playback access
 for the current viewer. A paid song is eligible when it belongs to at least one playlist with a paid
 order for that viewer, even if the song also belongs to other playlists. A verified sign-in is required

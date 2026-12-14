@@ -20,9 +20,9 @@ async function eligibleSongs(songs: ExportSong[], viewer: { id: string | null })
   return playable.filter(song => accessById.get(String(song.id))?.is_paid === false || purchased.has(song.id))
 }
 
-function exportName(song: ExportSong) {
+function exportName(song: ExportSong, prefix = String(song.id)) {
   const extension = song.song_path?.toLowerCase().endsWith(".m4a") ? "m4a" : "mp3"
-  return `${song.id}-${getPlaylistSlug(song.title ?? "song").slice(0, 100)}.${extension}`
+  return `${prefix}-${getPlaylistSlug(song.title ?? "song").slice(0, 100)}.${extension}`
 }
 
 function playlistFolder(slug: string, id: string) {
@@ -32,23 +32,56 @@ function playlistFolder(slug: string, id: string) {
 }
 
 async function playlistFolders(songs: ExportSong[], viewer: { id: string | null }) {
-  const folders = new Map<number, Set<string>>()
+  const folders = new Map<string, string>()
   if (!songs.length) return folders
+  const songIds = songs.map(song => song.id)
   for (let from = 0; ; from += 200) {
     const { data, error } = await commerceAdmin.from("19_playlist_songs")
-      .select("song_id,playlist:19_playlists!inner(id,slug,visibility,user_id)")
-      .in("song_id", songs.map(song => song.id)).order("song_id").order("playlist_id").range(from, from + 199)
+      .select("playlist:19_playlists!inner(id,slug,visibility,user_id)")
+      .in("song_id", songIds).order("song_id").order("playlist_id").range(from, from + 199)
     if (error) throw error
-    const rows = (data ?? []) as unknown as { song_id: number; playlist: { id: string; slug: string; visibility: string; user_id: string } }[]
-    for (const { song_id, playlist } of rows) {
+    const rows = (data ?? []) as unknown as { playlist: { id: string; slug: string; visibility: string; user_id: string } }[]
+    for (const { playlist } of rows) {
       if (playlist.visibility !== "public" && playlist.user_id !== viewer.id) continue
-      const folder = playlistFolder(playlist.slug, playlist.id)
-      const existing = folders.get(song_id) ?? new Set<string>()
-      existing.add(folder)
-      folders.set(song_id, existing)
+      folders.set(playlist.id, playlistFolder(playlist.slug, playlist.id))
     }
     if (rows.length < 200) return folders
   }
+}
+
+async function playlistExportNames(songs: ExportSong[], viewer: { id: string | null }) {
+  const folders = await playlistFolders(songs, viewer)
+  const playlistIds = Array.from(folders.keys())
+  const songsById = new Map(songs.map(song => [song.id, song]))
+  const namesBySong = new Map<number, Set<string>>()
+  for (let start = 0; start < playlistIds.length; start += 100) {
+    const batch = playlistIds.slice(start, start + 100)
+    const counts = new Map<string, number>()
+    const tracks: { playlistId: string; song: ExportSong; trackNumber: number }[] = []
+    // Count every playlist row in display order so skipped tracks keep their places.
+    for (let from = 0; ; from += 200) {
+      const { data, error } = await commerceAdmin.from("19_playlist_songs")
+        .select("playlist_id,song_id")
+        .in("playlist_id", batch)
+        .order("playlist_id").order("position").order("song_id").range(from, from + 199)
+      if (error) throw error
+      for (const { playlist_id, song_id } of data ?? []) {
+        const trackNumber = (counts.get(playlist_id) ?? 0) + 1
+        counts.set(playlist_id, trackNumber)
+        const song = songsById.get(song_id)
+        if (song) tracks.push({ playlistId: playlist_id, song, trackNumber })
+      }
+      if (!data || data.length < 200) break
+    }
+    for (const { playlistId, song, trackNumber } of tracks) {
+      const width = Math.max(2, String(counts.get(playlistId)).length)
+      const name = exportName(song, String(trackNumber).padStart(width, "0"))
+      const names = namesBySong.get(song.id) ?? new Set<string>()
+      names.add(`Songs/${folders.get(playlistId)}/${name}`)
+      namesBySong.set(song.id, names)
+    }
+  }
+  return namesBySong
 }
 
 async function purchasedSongIds(userId: string | null, songIds: number[]) {
@@ -85,10 +118,10 @@ export async function GET(request: Request) {
     const exportable = await eligibleSongs(page, viewer)
     const nextAfter = page.at(-1)?.id ?? null
     if (params.get("inventory") === "1") {
-      const folders = await playlistFolders(exportable, viewer)
+      const namesBySong = await playlistExportNames(exportable, viewer)
       const files = exportable.map(song => ({
         id: song.id,
-        names: Array.from(folders.get(song.id) ?? ["Other Songs"], folder => `Songs/${folder}/${exportName(song)}`),
+        names: Array.from(namesBySong.get(song.id) ?? [`Songs/Other Songs/${exportName(song)}`]),
       }))
       return NextResponse.json({ files, nextAfter }, { headers: privateNoStore })
     }

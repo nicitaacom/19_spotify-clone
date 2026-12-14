@@ -308,20 +308,41 @@ test("song export continues past a page containing only unpurchased songs", asyn
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
 })
 
-test("guest inventory groups public playlists without exposing unlisted or private names", async () => {
-  fixture.rpc.mockResolvedValueOnce({ data: [{ id: 1, title: "A track", song_path: "a.mp3" }, { id: 2, title: "B track", song_path: "b.m4a" }], error: null })
-    .mockResolvedValueOnce({ data: [1, 2].map(song_id => ({ song_id, can_play: true, is_paid: false, login_restricted: false })), error: null })
+test("guest inventory uses playlist track numbers and hides unlisted and private playlist names", async () => {
+  fixture.rpc.mockResolvedValueOnce({ data: [
+    { id: 1, title: "A track", song_path: "a.mp3" },
+    { id: 2, title: "B track", song_path: "b.m4a" },
+    { id: 3, title: "C track", song_path: "c.m4a" },
+  ], error: null }).mockResolvedValueOnce({ data: [1, 2, 3].map(song_id => ({ song_id, can_play: true, is_paid: false, login_restricted: false })), error: null })
+  const firstPlaylist = { id: "mix-a", slug: "public-mix", visibility: "public", user_id: "admin" }
+  const secondPlaylist = { id: "mix-b", slug: "another-mix", visibility: "public", user_id: "admin" }
   const rows = [
-    { song_id: 1, playlist: { id: foreignId, slug: "public-mix", visibility: "public", user_id: "admin" } },
-    { song_id: 1, playlist: { id: foreignId, slug: "private-name", visibility: "private", user_id: "admin" } },
-    { song_id: 2, playlist: { id: foreignId, slug: "unlisted-name", visibility: "unlisted", user_id: "admin" } },
+    { playlist: firstPlaylist },
+    { playlist: { id: "private", slug: "private-name", visibility: "private", user_id: "admin" } },
+    { playlist: { id: "unlisted", slug: "unlisted-name", visibility: "unlisted", user_id: "admin" } },
+    { playlist: firstPlaylist },
+    { playlist: secondPlaylist },
   ]
-  const query = { select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(), range: vi.fn().mockResolvedValue({ data: rows, error: null }) }
+  const query = {
+    select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValueOnce({ data: rows, error: null }).mockResolvedValueOnce({ data: [
+      { playlist_id: firstPlaylist.id, song_id: 3 },
+      ...Array.from({ length: 199 }, (_, index) => ({ playlist_id: firstPlaylist.id, song_id: 100 + index })),
+    ], error: null }).mockResolvedValueOnce({ data: [
+      { playlist_id: firstPlaylist.id, song_id: 1 },
+      { playlist_id: secondPlaylist.id, song_id: 3 },
+    ], error: null }),
+  }
   fixture.from.mockReturnValue(query)
   const response = await exportSongs(new Request("https://music.example.test/api/backup/songs?inventory=1"))
-  expect(await response.json()).toEqual({ nextAfter: 2, files: [
-    { id: 1, names: ["Songs/public-mix/1-a-track.mp3"] }, { id: 2, names: ["Songs/Other Songs/2-b-track.m4a"] },
+  expect(await response.json()).toEqual({ nextAfter: 3, files: [
+    { id: 1, names: ["Songs/public-mix/201-a-track.mp3"] },
+    { id: 2, names: ["Songs/Other Songs/2-b-track.m4a"] },
+    { id: 3, names: ["Songs/public-mix/001-c-track.m4a", "Songs/another-mix/01-c-track.m4a"] },
   ] })
+  expect(query.in).toHaveBeenNthCalledWith(2, "playlist_id", [firstPlaylist.id, secondPlaylist.id])
+  expect(query.order.mock.calls.slice(2, 5)).toEqual([["playlist_id"], ["position"], ["song_id"]])
+  expect(query.range).toHaveBeenLastCalledWith(200, 399)
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
 })
 

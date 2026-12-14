@@ -18,7 +18,7 @@ test("one archive contains audio from multiple entitlement pages and skips unava
     switch (path) {
       case "/api/backup/songs?after=0&inventory=1":
         return new Response(JSON.stringify({ nextAfter: 2, files: [
-          { id: 1, names: ["Songs/free/1-free.mp3", "Songs/mix/1-free.mp3"] }, { id: 2, names: ["Songs/free/2-unavailable.mp3"] },
+          { id: 1, names: ["Songs/free/02-free.mp3", "Songs/mix/01-free.mp3"] }, { id: 2, names: ["Songs/free/01-unavailable.mp3"] },
         ] }))
       case "/api/backup/songs?after=2&inventory=1":
         return new Response(JSON.stringify({ nextAfter: 3, files: [] }))
@@ -40,7 +40,7 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   expect(fileName).toMatch(/^playable-songs-.*\.tar\.gz$/)
   const entries = parseTar(gunzipSync(Buffer.from(await blob.arrayBuffer())))
   expect(Array.from(entries, ([name, bytes]) => [name, bytes.toString()])).toEqual([
-    ["Songs/free/1-free.mp3", "First audio"], ["Songs/mix/1-free.mp3", "First audio"], ["Songs/Other Songs/4-purchased.m4a", "Second audio"],
+    ["Songs/free/02-free.mp3", "First audio"], ["Songs/mix/01-free.mp3", "First audio"], ["Songs/Other Songs/4-purchased.m4a", "Second audio"],
   ])
   expect(onProgress).toHaveBeenLastCalledWith({ downloaded: 2, skipped: 2, total: 4 })
   expect(requests.mock.calls.filter(([url]) => url.endsWith("/first"))).toHaveLength(1)
