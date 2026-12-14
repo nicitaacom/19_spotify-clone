@@ -6,12 +6,12 @@ import { useHotkey } from '@/hooks/useHotkey'
 import useSearchModal from '@/hooks/useSearchModal'
 import type { Song } from '@/types'
 
-const search = vi.hoisted(() => vi.fn())
+const { search, play } = vi.hoisted(() => ({ search: vi.fn(), play: vi.fn() }))
 vi.mock('@/actions/searchSongsAndPlaylistsAction', () => ({ default: search }))
 vi.mock('@/libs/supabaseClient', () => ({ default: {} }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({}) }))
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: null }) }))
-vi.mock('@/hooks/useOnPlay', () => ({ default: () => vi.fn() }))
+vi.mock('@/hooks/useOnPlay', () => ({ default: () => play }))
 vi.mock('@/hooks/useCurrentPlaylist', () => ({ useCurrentPlaylist: () => null }))
 
 const CTRL: Array<'ctrl'> = ['ctrl']
@@ -23,6 +23,7 @@ afterEach(() => {
   cleanup()
   useSearchModal.getState().onClose()
   search.mockReset()
+  play.mockClear()
   vi.useRealTimers()
 })
 
@@ -112,6 +113,23 @@ test('shows an empty state only when the latest request completes with no matche
   expect(screen.getByRole('status').textContent).toContain('Searching…')
   await act(async () => { finishCurrentSearch(emptyResults) })
   expect(screen.getByRole('status').textContent).toBe('No results found.')
+})
+
+test('search offers a playback button and keeps the playlist link separate', async () => {
+  const input = openSearch()
+  const song: Song = { id: '17', title: 'Naomi', author: 'Artist', user_id: 'author', song_path: '', image_path: '' }
+  search.mockResolvedValueOnce({ ...emptyResults, songs: [song], songPlaylists: { '17': [{ id: '2', slug: 'mix', title: 'Mix' }] } })
+  fireEvent.change(input, { target: { value: 'naomi' } })
+  await advanceDebounce()
+
+  expect(screen.queryByRole('link', { name: 'Naomi' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Play Naomi' }))
+  expect(play).toHaveBeenCalledExactlyOnceWith('17')
+  const playlist = screen.getByRole('link', { name: 'Mix' })
+  expect(playlist.getAttribute('href')).toBe('/playlists/mix')
+  playlist.addEventListener('click', event => event.preventDefault())
+  fireEvent.click(playlist)
+  expect(play).toHaveBeenCalledOnce()
 })
 
 test('ends loading on a search error and treats whitespace as an empty query', async () => {

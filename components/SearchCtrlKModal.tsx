@@ -184,6 +184,7 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
                         matchedTags={matchedSongTags(song.tags, debouncedQuery)}
                         onPlaylistClick={() => onChange(false)}
                         showMetadataIcons
+                        playFromRow
                         editIconSize={15}
                         compactOnMobile
                         onEdit={isOwner ? () => editSongModal.onOpen(song, updated => setResults(previous => ({

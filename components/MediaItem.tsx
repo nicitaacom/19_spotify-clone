@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { FiEdit2, FiList, FiUser } from "react-icons/fi"
+import { FaPlay } from "react-icons/fa"
 import { twMerge } from "tailwind-merge"
 
 import useLoadImage from "@/hooks/useLoadImage"
@@ -24,12 +25,15 @@ interface MediaItemProps {
   showMetadataIcons?: boolean
   editIconSize?: number
   compactOnMobile?: boolean
+  playFromRow?: boolean
 }
 
-const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleClassName, playlists = [], onPlaylistClick, matchedTags = [], songHref = "", onEdit, showMetadataIcons = false, editIconSize = 22, compactOnMobile = false }) => {
+const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleClassName, playlists = [], onPlaylistClick, matchedTags = [], songHref = "", onEdit, showMetadataIcons = false, editIconSize = 22, compactOnMobile = false, playFromRow = false }) => {
   const isActive = usePlayer(state => state.activeId === data.id)
   const imageUrl = useLoadImage(data)
   const lockedPaid = data.is_paid === true && data.can_play === false
+  const showPlayIcon = playFromRow && !data.access_unavailable && (data.can_play ?? true)
+  const playLabel = `${data.access_unavailable ? "Unavailable" : data.can_play === false ? "Unlock" : "Play"} ${lockedPaid ? "paid track" : data.title}`
   const playSong = useOnPlay([data])
 
   const handleClick = () => {
@@ -64,10 +68,10 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
 
   return (
     <div
-      role="button"
-      tabIndex={-1}
-      aria-label={`${data.access_unavailable ? "Unavailable" : data.can_play === false ? "Unlock" : "Play"} ${lockedPaid ? "paid track" : data.title}`}
-      onClick={handleClick}
+      role={playFromRow ? undefined : "button"}
+      tabIndex={playFromRow ? undefined : -1}
+      aria-label={playFromRow ? undefined : playLabel}
+      onClick={playFromRow ? undefined : handleClick}
       className={twMerge(`
         relative
         flex 
@@ -81,7 +85,18 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
         overflow-hidden
         outline-none
       `, compactOnMobile && "max-md:gap-x-2 max-md:p-1")}>
-      <div style={{ width: size, height: size }} className={twMerge("relative shrink-0 overflow-hidden rounded-md", compactOnMobile && "max-md:!h-9 max-md:!w-9")}>
+      {playFromRow && (
+        <button
+          type="button"
+          aria-label={playLabel}
+          className="peer absolute inset-0 z-10 rounded-md focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-neon"
+          onClick={handleClick}
+          onKeyDown={event => {
+            if (event.code === "Space") event.stopPropagation()
+          }}
+        />
+      )}
+      <div style={{ width: size, height: size }} className={twMerge("relative shrink-0 overflow-hidden rounded-md", compactOnMobile && "max-md:!h-9 max-md:!w-9", playFromRow && "peer-hover:[&>span]:opacity-100 peer-focus-visible:[&>span]:opacity-100")}>
         {lockedPaid ? (
           <LockedArtwork className="absolute inset-0 text-xl" />
         ) : (
@@ -93,9 +108,14 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
             className="object-cover"
           />
         )}
+        {showPlayIcon && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-white opacity-0 transition-opacity">
+            <FaPlay size={15} />
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-y-1 overflow-hidden">
-        {href ? (
+        {href && !playFromRow ? (
           <a href={href} target="_blank" rel="noopener noreferrer" onClick={event => event.stopPropagation()} className={twMerge(titleClass, "hover:underline")}>
             {title}
           </a>
@@ -122,7 +142,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
                 event.stopPropagation()
                 onPlaylistClick?.()
               }}
-              className="flex min-w-0 max-w-64 shrink items-center gap-1 text-neon hover:underline">
+              className={twMerge("flex min-w-0 max-w-64 shrink items-center gap-1 text-neon hover:underline", playFromRow && "relative z-20")}>
               {showMetadataIcons && <FiList aria-hidden="true" className="shrink-0" />}
               <span className="truncate">{playlist.title}</span>
             </Link>
@@ -133,7 +153,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
         <button
           type="button"
           aria-label={`Edit ${data.title}`}
-          className="edit-icon-button ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-md"
+          className={twMerge("edit-icon-button ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-md", playFromRow && "relative z-20")}
           onClick={event => {
             event.stopPropagation()
             onEdit()
