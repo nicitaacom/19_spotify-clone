@@ -34,7 +34,7 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   })
   vi.stubGlobal("fetch", requests)
   const onProgress = vi.fn()
-  expect(await exportPlayableSongs(onProgress)).toEqual({ downloaded: 2, skipped: 2 })
+  expect(await exportPlayableSongs(onProgress)).toEqual({ downloaded: 2, skipped: 2, savedToFile: false })
   expect(downloadBlob).toHaveBeenCalledOnce()
   const [blob, fileName] = downloadBlob.mock.calls[0]
   expect(fileName).toMatch(/^playable-songs-.*\.tar\.gz$/)
@@ -46,19 +46,88 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   expect(requests.mock.calls.filter(([url]) => url.endsWith("/first"))).toHaveLength(1)
 })
 
+function deferred() {
+  let resolve!: () => void
+  const promise = new Promise<void>(finish => { resolve = finish })
+  return { promise, resolve }
+}
+
 test("the native file picker streams the archive to a single file", async () => {
   const chunks: Uint8Array[] = []
-  const target = new WritableStream<Uint8Array>({ write: chunk => { chunks.push(chunk) } })
-  const picker = vi.fn(async () => ({ createWritable: async () => target }))
+  const closeFile = deferred()
+  const closing = deferred()
+  const picker = mockFilePicker({
+    write: chunk => { chunks.push(chunk) },
+    close: () => {
+      closing.resolve()
+      return closeFile.promise
+    },
+  })
+  mockOneSong()
+  const finished = vi.fn()
+  const transfer = exportPlayableSongs(vi.fn()).then(finished)
+  await closing.promise
+  expect(finished).not.toHaveBeenCalled()
+  closeFile.resolve()
+  await transfer
+  expect(finished).toHaveBeenCalledWith({ downloaded: 1, skipped: 0, savedToFile: true })
+  expect(picker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: expect.stringMatching(/^playable-songs-.*\.tar\.gz$/) }))
+  expect(downloadBlob).not.toHaveBeenCalled()
+  expect(parseTar(gunzipSync(Buffer.concat(chunks))).get("Songs/folder/audio.mp3")?.toString()).toBe("Audio")
+})
+
+function mockFilePicker(sink: UnderlyingSink<Uint8Array>) {
+  const picker = vi.fn(async () => ({ createWritable: async () => new WritableStream(sink) }))
   const browser = { showSaveFilePicker: picker, get top() { return this } }
   vi.stubGlobal("window", browser)
+  return picker
+}
+
+function mockOneSong() {
   vi.stubGlobal("fetch", vi.fn(async (path: string) => {
     if (path.includes("inventory=1")) return new Response(JSON.stringify({ nextAfter: null, files: [{ id: 1, names: ["Songs/folder/audio.mp3"] }] }))
     if (path === "/api/backup/songs") return new Response(JSON.stringify({ files: [{ id: 1, url: "/audio" }] }))
     return new Response("Audio")
   }))
-  expect(await exportPlayableSongs(vi.fn())).toEqual({ downloaded: 1, skipped: 0 })
-  expect(picker).toHaveBeenCalledOnce()
+}
+
+test("canceling a pending request aborts the selected file", async () => {
+  const requested = deferred()
+  const abort = vi.fn()
+  const close = vi.fn()
+  mockFilePicker({ abort, close })
+  vi.stubGlobal("fetch", vi.fn((_path: string, options: RequestInit) => new Promise((_resolve, reject) => {
+    const signal = options.signal!
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+    requested.resolve()
+  })))
+  const controller = new AbortController()
+  const transfer = exportPlayableSongs(vi.fn(), controller.signal)
+  const completion = expect(transfer).rejects.toMatchObject({ name: "AbortError" })
+  await requested.promise
+  controller.abort()
+  await completion
+  expect(abort).toHaveBeenCalledOnce()
+  expect(close).not.toHaveBeenCalled()
   expect(downloadBlob).not.toHaveBeenCalled()
-  expect(parseTar(gunzipSync(Buffer.concat(chunks))).get("Songs/folder/audio.mp3")?.toString()).toBe("Audio")
+})
+
+test("a failed file write reports the error and a new export can succeed", async () => {
+  const close = vi.fn()
+  mockFilePicker({ close, write: () => { throw new Error("No space left") } })
+  mockOneSong()
+  await expect(exportPlayableSongs(vi.fn())).rejects.toThrow("No space left")
+  expect(close).not.toHaveBeenCalled()
+  expect(downloadBlob).not.toHaveBeenCalled()
+  mockFilePicker({ close })
+  await expect(exportPlayableSongs(vi.fn())).resolves.toMatchObject({ savedToFile: true })
+  expect(close).toHaveBeenCalledOnce()
+})
+
+test("a timed out song list request aborts the selected file and explains the failure", async () => {
+  const abort = vi.fn()
+  mockFilePicker({ abort })
+  vi.stubGlobal("fetch", vi.fn(async () => { throw new DOMException("Request expired", "TimeoutError") }))
+  await expect(exportPlayableSongs(vi.fn())).rejects.toThrow("timed out after two minutes")
+  expect(abort).toHaveBeenCalledOnce()
 })

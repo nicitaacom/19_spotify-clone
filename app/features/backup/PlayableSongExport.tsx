@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { create } from "zustand"
 import { FiDownload } from "react-icons/fi"
 import Button from "@/components/Button"
@@ -27,22 +27,38 @@ export function PlayableSongTransfer() {
   const [progress, setProgress] = useState<SongExportProgress | null>(null)
   const [status, setStatus] = useState("")
   const [error, setError] = useState("")
+  const exportController = useRef<AbortController | null>(null)
 
   const startExport = () => runTransfer(async () => {
+    const controller = new AbortController()
+    exportController.current = controller
+    const cancelOnPageExit = () => controller.abort()
+    window.addEventListener("pagehide", cancelOnPageExit, { once: true })
     setBusy(true)
     setError("")
     setStatus("")
     setProgress(null)
     try {
-      const { downloaded, skipped } = await exportPlayableSongs(setProgress)
-      setStatus(`Archive ready with ${downloaded} ${downloaded === 1 ? "song" : "songs"}.${skipped ? ` ${skipped} unavailable ${skipped === 1 ? "file was" : "files were"} skipped.` : ""}`)
+      const result = await exportPlayableSongs(setProgress, controller.signal)
+      if (!result) {
+        setStatus("Export canceled.")
+        return
+      }
+      const { downloaded, skipped, savedToFile } = result
+      const message = savedToFile ? "Archive saved" : "Download started"
+      const downloadHint = savedToFile ? "" : " Check your browser’s downloads for the archive."
+      setStatus(`${message} with ${downloaded} ${downloaded === 1 ? "song" : "songs"}.${downloadHint}${skipped ? ` ${skipped} unavailable ${skipped === 1 ? "file was" : "files were"} skipped.` : ""}`)
     } catch (error) {
-      setStatus("")
-      if (!(error instanceof DOMException && error.name === "AbortError")) setError(errorText(error))
+      if (controller.signal.aborted) setStatus("Export canceled.")
+      else setError(errorText(error))
     } finally {
+      window.removeEventListener("pagehide", cancelOnPageExit)
+      exportController.current = null
       setBusy(false)
     }
   })
+
+  const cancelExport = () => exportController.current?.abort()
 
   const close = () => {
     if (busy) return
@@ -56,8 +72,13 @@ export function PlayableSongTransfer() {
 
   return (
     <Modal isOpen={open} onChange={close} title="Download songs" description="Save available audio in an archive organized by playlist." isShowCloseButton={!busy}>
-      {busy ? <TransferProgress label={total === null ? "Preparing song list…" : processed === total ? "Finishing archive…" : "Downloading songs…"}
-        completed={processed} total={processed === total ? null : total} detail={total === null ? undefined : `${processed} of ${total} songs processed`} /> : (
+      {busy ? (
+        <>
+          <TransferProgress label={total === null ? "Preparing song list…" : processed === total ? "Finishing .tar.gz archive…" : "Downloading songs…"}
+            completed={processed} total={processed === total ? null : total} detail={total === null ? undefined : `${processed} of ${total} songs processed`} />
+          <Button className="mt-3 w-full" onClick={cancelExport}>Cancel export</Button>
+        </>
+      ) : (
         <Button className="w-full" disabled={active} onClick={startExport}>Download songs</Button>
       )}
       {status && <p className="mt-3 text-sm text-neutral-300" role="status">{status}</p>}
