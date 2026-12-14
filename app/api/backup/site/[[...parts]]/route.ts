@@ -27,7 +27,8 @@ async function handle(request: Request, { params }: { params: Promise<{ parts?: 
 
   const headers = new Headers()
   const statusToken = status ? request.headers.get("x-backup-status-token") : null
-  if (statusToken && /^[\w-]{43}$/.test(statusToken)) {
+  const usesStatusToken = Boolean(statusToken && /^[\w-]{43}$/.test(statusToken))
+  if (usesStatusToken && statusToken) {
     headers.set("x-backup-status-token", statusToken)
   } else {
     if (method !== "GET") {
@@ -45,9 +46,16 @@ async function handle(request: Request, { params }: { params: Promise<{ parts?: 
     headers.set("x-backup-owner", user.id)
   }
 
-  const endpoint = process.env.SITE_BACKUP_WORKER_URL
-  const token = process.env.SITE_BACKUP_WORKER_TOKEN
-  if (!endpoint || !token) return error("Full-site backup is unavailable until the server is configured.", 503)
+  const endpoint = process.env.SITE_BACKUP_WORKER_URL?.trim()
+  const token = process.env.SITE_BACKUP_WORKER_TOKEN?.trim()
+  const unavailable = "The full-site backup service is temporarily unavailable."
+  if (!endpoint || !token) {
+    if (usesStatusToken) return error(unavailable, 503)
+    const urlStep = "Start the private backup service and set SITE_BACKUP_WORKER_URL to its reachable URL."
+    const tokenStep = "Set SITE_BACKUP_WORKER_TOKEN to the token used by that service."
+    const steps = [!endpoint && urlStep, !token && tokenStep].filter(Boolean).join(" ")
+    return error(`The website is missing backup settings. ${steps} Redeploy the website after updating its runtime settings.`, 503)
+  }
   headers.set("Authorization", `Bearer ${token}`)
 
   let body: BodyInit | undefined
@@ -85,6 +93,10 @@ async function handle(request: Request, { params }: { params: Promise<{ parts?: 
     const init: RequestInit & { duplex?: "half" } = { method, headers, body, cache: "no-store", redirect: "error", signal: request.signal }
     if (sending) init.duplex = "half"
     const response = await fetch(new URL(path, endpoint), init)
+    if (response.status === 401) {
+      await response.body?.cancel().catch(() => undefined)
+      return error(usesStatusToken ? unavailable : "The backup service rejected the website's token. Set SITE_BACKUP_WORKER_TOKEN to the token used by the backup service and redeploy the website.", 503)
+    }
     const forwarded = new Headers(privateNoStore)
     forwarded.set("X-Content-Type-Options", "nosniff")
     for (const header of responseHeaders) {
@@ -93,7 +105,7 @@ async function handle(request: Request, { params }: { params: Promise<{ parts?: 
     }
     return new Response(response.body, { status: response.status, headers: forwarded })
   } catch {
-    return error("The full-site backup service is temporarily unavailable.", 503)
+    return error(usesStatusToken ? unavailable : "The website could not reach the full-site backup service. Check that the service is running and that the website can reach SITE_BACKUP_WORKER_URL on the private network.", 503)
   }
 }
 
