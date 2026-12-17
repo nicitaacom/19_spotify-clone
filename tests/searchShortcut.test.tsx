@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import SearchCtrlKModal from '@/components/SearchCtrlKModal'
 import { useHotkey } from '@/hooks/useHotkey'
 import useSearchModal from '@/hooks/useSearchModal'
+import usePlayer from '@/hooks/usePlayer'
 import type { Song } from '@/types'
 
 const { search, play } = vi.hoisted(() => ({ search: vi.fn(), play: vi.fn() }))
@@ -21,6 +22,7 @@ function Shortcut({ onPress }: { onPress: () => void }) {
 }
 afterEach(() => {
   cleanup()
+  usePlayer.getState().reset()
   useSearchModal.getState().onClose()
   search.mockReset()
   play.mockClear()
@@ -130,6 +132,33 @@ test('search offers a playback button and keeps the playlist link separate', asy
   playlist.addEventListener('click', event => event.preventDefault())
   fireEvent.click(playlist)
   expect(play).toHaveBeenCalledOnce()
+})
+
+test('only the playing search result shows the pause icon and label', async () => {
+  const input = openSearch()
+  const song: Song = { id: '17', title: 'Deep End', author: 'Artist', user_id: 'author', song_path: '', image_path: '' }
+  const other = { ...song, id: '18', title: 'Deep Blue' }
+  search.mockResolvedValueOnce({ ...emptyResults, songs: [song, other] })
+  fireEvent.change(input, { target: { value: 'deep' } })
+  await advanceDebounce()
+
+  const button = (name: string) => screen.getByRole('button', { name })
+  const icon = (name: string) => button(name).nextElementSibling?.querySelector('span[aria-hidden] svg')?.innerHTML
+  const playIcon = icon('Play Deep End')
+  expect(playIcon).toBeTruthy()
+  act(() => usePlayer.setState({ activeId: song.id, isPlaying: true }))
+  const pauseIcon = icon('Pause Deep End')
+  expect(pauseIcon).toBeTruthy()
+  expect(pauseIcon).not.toBe(playIcon)
+  expect(icon('Play Deep Blue')).toBe(playIcon)
+  fireEvent.click(button('Pause Deep End'))
+  expect(play).toHaveBeenCalledExactlyOnceWith(song.id)
+
+  act(() => usePlayer.getState().setIsPlaying(false))
+  expect(icon('Play Deep End')).toBe(playIcon)
+  act(() => usePlayer.setState({ activeId: other.id, isPlaying: true }))
+  expect(icon('Pause Deep Blue')).toBe(pauseIcon)
+  expect(icon('Play Deep End')).toBe(playIcon)
 })
 
 test('ends loading on a search error and treats whitespace as an empty query', async () => {

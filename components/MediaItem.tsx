@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { FiEdit2, FiList, FiUser } from "react-icons/fi"
-import { FaPlay } from "react-icons/fa"
+import { FaPause, FaPlay } from "react-icons/fa"
 import { twMerge } from "tailwind-merge"
 
 import useLoadImage from "@/hooks/useLoadImage"
@@ -29,11 +29,14 @@ interface MediaItemProps {
 }
 
 const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleClassName, playlists = [], onPlaylistClick, matchedTags = [], songHref = "", onEdit, showMetadataIcons = false, editIconSize = 22, compactOnMobile = false, playFromRow = false }) => {
-  const isActive = usePlayer(state => state.activeId === data.id)
+  const isActive = usePlayer(state => state.activeId === String(data.id))
+  const isPlaying = usePlayer(state => playFromRow && isActive && state.isPlaying)
   const imageUrl = useLoadImage(data)
   const lockedPaid = data.is_paid === true && data.can_play === false
-  const showPlayIcon = playFromRow && !data.access_unavailable && (data.can_play ?? true)
-  const playLabel = `${data.access_unavailable ? "Unavailable" : data.can_play === false ? "Unlock" : "Play"} ${lockedPaid ? "paid track" : data.title}`
+  const showPlaybackIcon = playFromRow && !data.access_unavailable && (data.can_play ?? true)
+  const playbackAction = isPlaying ? "Pause" : "Play"
+  const action = data.access_unavailable ? "Unavailable" : data.can_play === false ? "Unlock" : playbackAction
+  const playLabel = `${action} ${lockedPaid ? "paid track" : data.title}`
   const playSong = useOnPlay([data])
 
   const handleClick = () => {
@@ -108,9 +111,9 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
             className="object-cover"
           />
         )}
-        {showPlayIcon && (
+        {showPlaybackIcon && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-white opacity-0 transition-opacity">
-            <FaPlay size={15} />
+            {isPlaying ? <FaPause size={15} /> : <FaPlay size={15} />}
           </span>
         )}
       </div>
