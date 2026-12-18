@@ -114,6 +114,25 @@ test("async handlers suggest the component's handlers hook across declaration st
   ))
 })
 
+test("Zustand store definitions belong in useName.ts files, including private factories", () => {
+  const rule = "zustand-file-starts-with-use"
+  const factory = [
+    'import { createStore } from "zustand/vanilla"',
+    'function createMySongsStore() {',
+    '  return createStore<State>()(set => ({ songs: [] }))',
+    '}',
+  ].join("\n")
+  const error = { messageId: "storeFilename", line: 3, column: 9, endColumn: 20 }
+  lint(rule, factory, [error], { filename: "components/MySongsContent.tsx" })
+  lint(rule, factory, [error], { filename: "store/useMySongs.tsx" })
+  lint(rule, factory, [], { filename: "store/useMySongs.ts" })
+
+  const stores = 'import { create as make } from "zustand"; const first = make(init); const second = make(other)'
+  lint(rule, stores, [{ messageId: "storeFilename" }], { filename: "store/user.ts" })
+  lint(rule, 'import { useStore } from "zustand"; const songs = useStore(store)', [], { filename: "Songs.tsx" })
+  lint(rule, 'import { create } from "zustand"; function render(create) { return create(data) }', [], { filename: "Songs.tsx" })
+})
+
 test("the project config loads the local plugin and warns on derived hook arguments", t => {
   const cwd = mkdtempSync(join(tmpdir(), "oxlint-config-"))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))

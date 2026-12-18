@@ -44,6 +44,7 @@ const rules = {
   ...require("./zustand/zustand-creator-name-matches-store"),
   ...require("./zustand/zustand-destructure"),
   ...require("./zustand/zustand-extract-set-type"),
+  ...require("./zustand/zustand-file-starts-with-use"),
   ...require("./zustand/zustand-localstorage"),
   ...require("./zustand/zustand-no-await-in-store"),
   ...require("./zustand/zustand-no-in-hooks-folder"),

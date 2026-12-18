@@ -195,6 +195,7 @@
         "local-rules/zustand-creator-name-matches-store": "warn",
         "local-rules/zustand-destructure": "warn",
         "local-rules/zustand-extract-set-type": "warn",
+        "local-rules/zustand-file-starts-with-use": "warn",
         "local-rules/zustand-localstorage": "warn",
         "local-rules/zustand-no-await-in-store": "warn",
         "local-rules/zustand-no-in-hooks-folder": "warn",

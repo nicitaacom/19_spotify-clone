@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**146 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 66 and the React Compiler plugin provides 14. A rule can report many
+**147 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 67 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -159,11 +159,11 @@ if it still shows the previous paths.
 
 ## zustand
 
-All **22 Zustand rules** run at `warn` on `.ts` and `.tsx` files. To check a store
-and a component that reads it, run the following command.
+All **23 Zustand rules** run at `warn` on `.ts` and `.tsx` files. To compare a
+store module and a component that creates its own store, run the following command.
 
 ```sh
-pnpm exec oxlint --no-ignore=vcs hooks/usePlayer.ts components/MediaItem.tsx
+pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/components/MySongsContent.tsx'
 ```
 
 ### Store definitions
@@ -171,12 +171,17 @@ pnpm exec oxlint --no-ignore=vcs hooks/usePlayer.ts components/MediaItem.tsx
 | Rule | Level | What it checks |
 | --- | --- | --- |
 | [`local-rules/zustand-no-in-hooks-folder`](./oxlint-rules/zustand/zustand-no-in-hooks-folder.js) | warn | A file directly under `hooks/` creates a Zustand store. Move the definition to `store/` and update its imports. |
+| [`local-rules/zustand-file-starts-with-use`](./oxlint-rules/zustand/zustand-file-starts-with-use.js) | warn | Define stores in a `.ts` file whose name starts with `use` and a capital letter, such as `useMySongs.ts`. The first `create` or `createStore` call in a misnamed file or any `.tsx` file gets one warning, even inside a function. Reading a store with `useStore` is allowed. |
 | [`local-rules/zustand-store-export-matches-filename`](./oxlint-rules/zustand/zustand-store-export-matches-filename.js) | warn | An exported store name differs from the filename. An `index` file can export several names. |
 | [`local-rules/zustand-creator-name-matches-store`](./oxlint-rules/zustand/zustand-creator-name-matches-store.js) | warn | A named creator differs from its hook name with `use` removed. For example, `useVolumeStore` expects `volumeStore`. |
 | [`local-rules/zustand-extract-set-type`](./oxlint-rules/zustand/zustand-extract-set-type.js) | warn | A named function with `set` as its first parameter declares inline function types for its first two parameters. Extract `SetState` and `GetState`. |
 | [`local-rules/zustand-no-await-in-store`](./oxlint-rules/zustand/zustand-no-await-in-store.js) | warn | An `async` function or `await` appears inside a creator whose first parameter is named `set`. Keep async work in a hook. |
 | [`local-rules/zustand-no-pointless-store`](./oxlint-rules/zustand/zustand-no-pointless-store.js) | warn | A small exported store has one apparent consumer or holds just one value. Check persistence and state lifetime before moving it. |
 | [`local-rules/zustand-require-method`](./oxlint-rules/zustand/zustand-require-method.js) | warn | A file with at least five `useState` pairs has a handler that only calls a setter. Check whether each component instance needs its own state. |
+
+For a component like `MySongsContent.tsx`, move the store factory to
+`store/useMySongs.ts` and keep `useState(() => createMySongsStore(initialSongs))`
+in the component. Each mounted instance keeps its own store.
 
 ### Reading a store
 
@@ -207,6 +212,11 @@ pnpm exec oxlint --no-ignore=vcs hooks/usePlayer.ts components/MediaItem.tsx
 | [`local-rules/zustand-persist-name`](./oxlint-rules/zustand/zustand-persist-name.js) | warn | The literal `name` supplied to `persist` differs from the named creator. Changing the key can make existing browser data inaccessible. |
 | [`local-rules/zustand-persist-named-store`](./oxlint-rules/zustand/zustand-persist-named-store.js) | warn | The first argument to `persist` is an inline store definition. A named creator or a callback that calls one is allowed. |
 | [`local-rules/zustand-persist-if-one-device`](./oxlint-rules/zustand/zustand-persist-if-one-device.js) | warn | A `use…Store` file persists fields written by a `useSet…` hook or an imported `…Fn` helper. Review which fields should stay on one device. |
+
+Calling `persist()` does not require the filename or hook name to end in `Store`.
+For example, `useVolume.ts` exporting `useVolume` with `persist(volume, { name: "volume" })`
+passes the naming checks. The `use…Store` pattern only limits which files
+`zustand-persist-if-one-device` examines.
 
 ### Example of a conditional read
 
