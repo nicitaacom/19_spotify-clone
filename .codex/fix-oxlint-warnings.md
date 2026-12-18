@@ -31,7 +31,7 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (166 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (159 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
 | `local-rules/require-new-lines` | 1,749 | 20 | 0 |
 | `local-rules/no-pointless-export` | 41 | 41 | 0 |
@@ -39,10 +39,10 @@ reset, rerun the report and resume from the remaining diagnostics.
 | `local-rules/no-endless-consts-fns-blob` | 20 | 20 | 0 |
 | `local-rules/no-pointless-try-catch` | 16 | 16 | 0 |
 | `local-rules/no-export-const-classname` | 11 | 11 | 0 |
-| `local-rules/no-tiny-hook-file` | 0 | 9 | 0 |
+| `local-rules/no-tiny-hook-file` | 0 | 6 | 0 |
 | `local-rules/no-rethrow-in-catch` | 5 | 5 | 0 |
 | `local-rules/no-pointless-prop` | 4 | 4 | 0 |
-| `local-rules/no-zustand-in-custom-hook` | 0 | 4 | 0 |
+| `local-rules/no-zustand-in-custom-hook` | 0 | 0 | 0 |
 | `local-rules/no-effect-in-large-component` | 1 | 2 | 0 |
 | `local-rules/no-inline-on-click` | 0 | 1 | 0 |
 | `local-rules/prefer-early-return` | 0 | 1 | 0 |

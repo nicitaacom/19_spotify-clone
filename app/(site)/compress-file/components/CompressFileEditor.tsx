@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { FaPause, FaPlay } from "react-icons/fa"
 import { IoMdDownload } from "react-icons/io"
 import { twMerge } from "tailwind-merge"
@@ -15,6 +16,7 @@ import Waveform from "../../slow-and-reverb/components/Waveform"
 import { useDocumentDrag } from "../../slow-and-reverb/hooks/useDocumentDrag"
 import { useCompressedPreview } from "../hooks/useCompressedPreview"
 import { useCompressFileEngine } from "../hooks/useCompressFileEngine"
+import { createCompressFileState } from "../store/useCompressFileEngine"
 import { estimateMp3Bytes, formatBitrate, formatBytes } from "../lib/bitrate"
 
 function formatClock(seconds: number) {
@@ -27,6 +29,7 @@ function formatClock(seconds: number) {
 }
 
 const CompressFileEditor = () => {
+  const [store] = useState(createCompressFileState)
   const {
     loadFile,
     clear,
@@ -48,7 +51,7 @@ const CompressFileEditor = () => {
     albumArtUrl,
     previewUrl,
     getKickLevel,
-  } = useCompressFileEngine()
+  } = useCompressFileEngine(store)
 
   const { isDragging } = useDocumentDrag()
 

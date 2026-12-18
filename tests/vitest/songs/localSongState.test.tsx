@@ -1,13 +1,22 @@
 import { act, cleanup, renderHook } from "@testing-library/react"
+import { useState } from "react"
 import { afterEach, expect, test } from "vitest"
-import useMySongs from "@/app/(site)/my-songs/components/useMySongs"
-import useDuplicateSong from "@/components/useDuplicateSong"
+import { useStore, type StoreApi } from "zustand"
+import { createMySongsStore } from "@/app/(site)/my-songs/store/useMySongs"
+import { createDuplicateSongState } from "@/store/useDuplicateSong"
 
 afterEach(cleanup)
 
+function mountSongStore<T>(create: () => StoreApi<T>) {
+  return renderHook(() => {
+    const [store] = useState(create)
+    return useStore(store)
+  })
+}
+
 test("song list filters stay independent for each mounted list", () => {
-  const first = renderHook(() => useMySongs([]))
-  const second = renderHook(() => useMySongs([]))
+  const first = mountSongStore(() => createMySongsStore([]))
+  const second = mountSongStore(() => createMySongsStore([]))
 
   act(() => {
     first.result.current.setSearch("ambient")
@@ -21,8 +30,8 @@ test("song list filters stay independent for each mounted list", () => {
 })
 
 test("duplicate song edits stay independent and cancellation clears the draft", () => {
-  const first = renderHook(() => useDuplicateSong("First copy"))
-  const second = renderHook(() => useDuplicateSong("Second copy"))
+  const first = mountSongStore(() => createDuplicateSongState("First copy"))
+  const second = mountSongStore(() => createDuplicateSongState("Second copy"))
 
   act(() => {
     first.result.current.setTitle("Renamed")

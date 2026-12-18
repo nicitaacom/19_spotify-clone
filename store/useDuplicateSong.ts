@@ -1,7 +1,5 @@
 "use client"
 
-import { useState } from "react"
-import { useStore } from "zustand"
 import { createStore } from "zustand/vanilla"
 
 interface DuplicateSongState {
@@ -26,7 +24,7 @@ interface DuplicateSongState {
   cancelTagEdit: () => void
 }
 
-function createDuplicateSongState(initialTitle: string) {
+export function createDuplicateSongState(initialTitle: string) {
   return createStore<DuplicateSongState>()(set => ({
     title: initialTitle,
     setTitle: title => set({ title }),
@@ -48,9 +46,4 @@ function createDuplicateSongState(initialTitle: string) {
 
     cancelTagEdit: () => set({ tagDraft: null }),
   }))
-}
-
-export default function useDuplicateSong(initialTitle: string) {
-  const [store] = useState(() => createDuplicateSongState(initialTitle))
-  return useStore(store)
 }

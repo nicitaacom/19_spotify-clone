@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { createStore } from "zustand"
 
 type AuthMode = "login" | "register" | "recover"
@@ -34,7 +33,7 @@ interface AuthStore {
   resetAuthState: () => void
 }
 
-const createAuthStore = (initialError: string) => createStore<AuthStore>(set => ({
+export const createAuthStore = (initialError: string) => createStore<AuthStore>(set => ({
   emailInputValue: "",
   setEmailInputValue: emailInputValue => set({ emailInputValue }),
 
@@ -71,8 +70,3 @@ const createAuthStore = (initialError: string) => createStore<AuthStore>(set => 
       isLoading: false,
     }),
 }))
-
-export default function useAuth(initialError: string) {
-  const [store] = useState(() => createAuthStore(initialError))
-  return store
-}

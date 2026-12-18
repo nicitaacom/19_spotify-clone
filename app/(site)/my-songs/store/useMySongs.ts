@@ -1,7 +1,5 @@
 "use client"
 
-import { useState } from "react"
-import { useStore } from "zustand"
 import { createStore } from "zustand/vanilla"
 import type { Song } from "@/types"
 
@@ -39,7 +37,7 @@ interface MySongsState {
   setPlaylistMenuOpen: (playlistMenuOpen: boolean | ((current: boolean) => boolean)) => void
 }
 
-function createMySongsStore(initialSongs: Song[]) {
+export function createMySongsStore(initialSongs: Song[]) {
   return createStore<MySongsState>()(set => ({
     sourceSongs: initialSongs,
     setSourceSongs: sourceSongs => set({ sourceSongs }),
@@ -76,9 +74,4 @@ function createMySongsStore(initialSongs: Song[]) {
       playlistMenuOpen: typeof playlistMenuOpen === "function" ? playlistMenuOpen(state.playlistMenuOpen) : playlistMenuOpen,
     })),
   }))
-}
-
-export default function useMySongs(initialSongs: Song[]) {
-  const [store] = useState(() => createMySongsStore(initialSongs))
-  return useStore(store)
 }

@@ -2,9 +2,9 @@
 
 import { createContext, useContext } from "react"
 import { useStore } from "zustand"
-import useAuth from "./useAuth"
+import type { createAuthStore } from "./useAuth"
 
-export const AuthStoreContext = createContext<ReturnType<typeof useAuth> | null>(null)
+export const AuthStoreContext = createContext<ReturnType<typeof createAuthStore> | null>(null)
 
 export function useAuthStore() {
   const store = useContext(AuthStoreContext)

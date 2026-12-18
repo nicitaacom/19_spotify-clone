@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
+import { useStore } from "zustand"
 import Modal from "./Modal"
 import Input from "./Input"
 import Button from "./Button"
@@ -9,7 +10,7 @@ import { errorText, readJsonBody } from "@/libs/errorText"
 import type { SongUploadConflict } from "@/libs/songCreateGuard"
 import { musicTextPattern } from "@/libs/musicTextMatch"
 import { songTagsWithDraft } from "@/libs/songTags"
-import useDuplicateSong from "./useDuplicateSong"
+import { createDuplicateSongState } from "@/store/useDuplicateSong"
 
 function useTagEditorFocus(editingTags: boolean) {
   const editTagsButton = useRef<HTMLButtonElement>(null)
@@ -35,7 +36,8 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
   onReplace: () => void
   onCancel: () => void
 }) {
-  const { title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft, setTagError, setSavingTags, setTagsSaved, cancelTagEdit } = useDuplicateSong(`${song.title} (copy)`)
+  const [store] = useState(() => createDuplicateSongState(`${song.title} (copy)`))
+  const { title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft, setTagError, setSavingTags, setTagsSaved, cancelTagEdit } = useStore(store)
   const savingTagsRef = useRef(false)
   const editingTags = tagDraft !== null
   const { editTagsButton, tagForm } = useTagEditorFocus(editingTags)

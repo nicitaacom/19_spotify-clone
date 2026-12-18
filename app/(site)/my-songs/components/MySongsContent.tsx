@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useStore } from "zustand"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
@@ -20,7 +21,7 @@ import Button from "@/components/Button"
 import CoverImage from "@/components/CoverImage"
 import Input from "@/components/Input"
 import useOnEscOrClickOutside from "@/hooks/useOnEscOrClickOutside"
-import useMySongs from "./useMySongs"
+import { createMySongsStore } from "../store/useMySongs"
 
 interface MySongsContentProps {
   songs: Song[]
@@ -177,7 +178,8 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
   const router = useRouter()
   const { isLoading, user } = useUser()
   const uploadModal = useUploadModal()
-  const { sourceSongs, setSourceSongs, songs: songState, setSongs, search, setSearch, uploadRange, setUploadRange, uploadCutoff, setUploadCutoff, dateOrder, setDateOrder, selectedPlaylistIds, setSelectedPlaylistIds, togglePlaylist, includeUnassigned, setIncludeUnassigned, playlistMenuOpen, setPlaylistMenuOpen } = useMySongs(initialSongs)
+  const [store] = useState(() => createMySongsStore(initialSongs))
+  const { sourceSongs, setSourceSongs, songs: songState, setSongs, search, setSearch, uploadRange, setUploadRange, uploadCutoff, setUploadCutoff, dateOrder, setDateOrder, selectedPlaylistIds, setSelectedPlaylistIds, togglePlaylist, includeUnassigned, setIncludeUnassigned, playlistMenuOpen, setPlaylistMenuOpen } = useStore(store)
   const { ids: deletedIds } = useDeletedSongs()
   const songs = useMemo(() => songState.filter(song => !deletedIds.has(String(song.id))), [songState, deletedIds])
   const playlistMenuRef = useRef<HTMLDivElement>(null)

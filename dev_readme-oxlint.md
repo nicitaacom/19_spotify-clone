@@ -165,7 +165,7 @@ run at `warn` on `.ts` and `.tsx` files. To compare a store module and a custom
 hook that creates its own store, run the following command.
 
 ```sh
-pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/components/useMySongs.ts'
+pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/store/useMySongs.ts'
 ```
 
 ### Store definitions

@@ -1,12 +1,12 @@
 "use client"
 
-import { useEffect, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { IoMdClose } from "react-icons/io"
 import { MdOutlineErrorOutline } from "react-icons/md"
 
 import { clearAuthCallbackError } from "@/app/auth/authCallbackUrl"
 import { AuthStoreContext, useAuthStore } from "@/hooks/useAuthStore"
-import useAuth from "@/store/useAuth"
+import { createAuthStore } from "@/store/useAuth"
 
 import styles from "./AuthPanel.module.css"
 import { AuthVisualPanel } from "./AuthVisualPanel"
@@ -28,7 +28,7 @@ const statusStyles = {
 }
 
 function AuthStoreProvider({ children, initialError = "" }: { children: ReactNode; initialError?: string }) {
-  const store = useAuth(initialError)
+  const [store] = useState(() => createAuthStore(initialError))
   return <AuthStoreContext.Provider value={store}>{children}</AuthStoreContext.Provider>
 }
 
