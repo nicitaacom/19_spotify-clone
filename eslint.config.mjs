@@ -1,9 +1,15 @@
+import { createRequire } from "node:module"
 import { defineConfig, globalIgnores } from "eslint/config"
 import nextVitals from "eslint-config-next/core-web-vitals"
 import nextTs from "eslint-config-next/typescript"
 
-import localRules from "./eslint-rules/index.js"
 import jsonProcessors from "./eslint-rules/json-processor.js"
+
+// ESLint reloads this flat config in the editor, but Node can still hold the previous rule list.
+const require = createRequire(import.meta.url)
+const localRulesPath = require.resolve("./eslint-rules/index.js")
+delete require.cache[localRulesPath]
+const localRules = require(localRulesPath)
 
 // One plugin object, reused by every block below. eslint 9.17 rejects a second block that
 // redefines "local-rules" with a different object, so the identity has to be shared.
@@ -28,6 +34,20 @@ const eslintConfig = defineConfig([
       "local-rules/no-effect-in-large-component": "warn",
       "local-rules/prefer-early-return": "warn",
     },
+  },
+  {
+    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+    plugins: { "local-rules": localPlugin },
+    rules: {
+      "local-rules/no-pointless-prop": "warn",
+      "local-rules/no-endless-consts-fns-blob": "warn",
+      "local-rules/use-smth-hook": "warn",
+    },
+  },
+  {
+    files: ["eslint.config.mjs"],
+    plugins: { "local-rules": localPlugin },
+    rules: { "local-rules/no-pointless-folder": "warn" },
   },
   {
     files: ["**/*.ts", "**/*.tsx"],
