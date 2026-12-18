@@ -15,6 +15,7 @@ export async function selectDBLatestSongUpload(userId: string, title: string, au
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle()
+
   if (error) throw error
   return data?.id ? { id: Number(data.id), createdAt: data.created_at as string | null, songPath: data.song_path } : null
 }
@@ -25,6 +26,7 @@ const DURATION_TOLERANCE_SECONDS = 1
 async function uploadDuration(file: File) {
   try {
     const { parseBlob } = await import("music-metadata")
+
     return (await parseBlob(file, durationOptions)).format.duration
   } catch {
     return undefined
@@ -33,10 +35,12 @@ async function uploadDuration(file: File) {
 
 async function storedDuration(path: string | null, size: number | null, signal: AbortSignal) {
   if (!path || signal.aborted) return undefined
+
   try {
     const { data, error } = await supabaseAdmin.storage.from("songs").download(path, {}, { signal }).asStream()
     if (error || !data) return undefined
     const { parseWebStream } = await import("music-metadata")
+
     return (await parseWebStream(data, { path, size: size ?? undefined }, durationOptions)).format.duration
   } catch {
     return undefined
@@ -69,6 +73,7 @@ export function createSongDuplicateCheck(
 
     let possibleDuplicate: SongUploadConflict | null = null
     let signal: AbortSignal | undefined
+
     for (const song of ordered) {
       const conflict = {
         id: song.id,
@@ -77,22 +82,27 @@ export function createSongDuplicateCheck(
         tags: song.tags ?? [],
         ...(song.user_id === userId ? {} : { canReplace: false }),
       }
+
       if (song.size_bytes === audio.size) return conflict
 
       const uploaded = "duration" in audio ? audio.duration : await (incomingDuration ??= uploadDuration(audio))
       if (!hasDuration(uploaded)) return conflict
       let stored = durations.get(song.song_path)
+
       if (!stored) {
         signal ??= AbortSignal.timeout(8_000)
         stored = storedDuration(song.song_path, song.size_bytes, signal)
         durations.set(song.song_path, stored)
       }
+
       const existing = await stored
+
       if (!hasDuration(existing)) {
         possibleDuplicate ??= conflict
         if (song.id === replaceId) return conflict
         continue
       }
+
       if (Math.abs(uploaded - existing) <= DURATION_TOLERANCE_SECONDS) return conflict
     }
 
@@ -105,7 +115,9 @@ export function createSongDuplicateCheck(
 
     const songId = String(song.id)
     const playlists = await getUserSongPlaylists([songId]).catch(() => undefined)
+
     return { ...song, playlistTitles: playlists && (playlists[songId] ?? []).map(playlist => playlist.title) }
   }
+
   return findConflict
 }
