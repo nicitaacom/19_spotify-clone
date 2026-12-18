@@ -259,29 +259,10 @@ function usePlaylistSongQuery(
   }, [activeId, deletedIds, onPlay, playlistId, queue, songId])
 }
 
-export default function PlaylistDetailContent({
-  canManage,
-  canDelete = canManage,
-  viewerId,
-  playlist,
-  songId = "",
-}: {
-  canManage: boolean
-  canDelete?: boolean
-  viewerId: string | null
-  playlist: PlaylistDetail
-  songId?: string
-}) {
+function usePlaylistTrackOrder(playlist: PlaylistDetail, canManage: boolean, deletedIds: ReadonlySet<string>) {
   const router = useRouter()
-  const { isOwner } = useOwnerStore()
-  const { ids: deletedIds } = useDeletedSongs()
   const editSongModal = useEditSongModal()
-  const suggestSongModal = useSuggestSongModal()
-  const [editing, setEditing] = useState(false)
-  const [purchaseModalOpen, setPurchaseModalOpen] = useState(false)
   const [query, setQuery] = useState("")
-  const [shuffle, setShuffle] = useState(false)
-  const [shuffleSeed, setShuffleSeed] = useState<string[]>([])
   const [sourceSongs, setSourceSongs] = useState(playlist.songs)
   const [orderedSongs, setOrderedSongs] = useState(playlist.songs)
   const [savingOrder, setSavingOrder] = useState(false)
@@ -299,33 +280,7 @@ export default function PlaylistDetailContent({
   }
 
   useEffect(() => { orderRef.current = orderedSongs }, [orderedSongs])
-  const queue = useMemo(() => {
-    const songs = orderedSongs.filter(item => !deletedIds.has(String(item.song_id))).map(item => item.song)
-    if (!shuffle) return songs
-    return [...songs].sort((a, b) => shuffleSeed.indexOf(a.id) - shuffleSeed.indexOf(b.id))
-  }, [orderedSongs, shuffle, shuffleSeed, deletedIds])
-  const commerce = playlist.commerce
 
-  const handleLockedSong = (id: string) => {
-    const song = queue.find(item => item.id === id)
-    if (!song?.is_paid) return false
-    setPurchaseModalOpen(true)
-    return true
-  }
-
-  const onPlay = useOnPlay(queue, handleLockedSong, playlist.id)
-  const player = usePlayer()
-  usePlaylistSongQuery(player.activeId, player.sourcePlaylistId, playlist.id, queue, songId, deletedIds, onPlay)
-  const playable = queue.filter(song => song.can_play)
-  // Keep the desktop actions aligned when only some tracks have a paid play button.
-  const sharedActions = 3 + Number(Boolean(viewerId))
-  const managementActions = canManage ? 1 + Number(isOwner) : 0
-  const paidActions = Number(queue.some(song => song.is_paid))
-  const trackLayout = { "--track-action-count": sharedActions + managementActions + paidActions } as CSSProperties
-  const hasAccess = Boolean(commerce?.purchased || commerce?.can_manage)
-  const commerceUnavailable = commerce?.ready === false
-  const showPurchase =
-    !commerceUnavailable && Boolean(commerce?.purchased || (commerce?.sales_enabled && !commerce?.can_manage))
   const filtered = useMemo(() => {
     const normalizedQuery = query.toLowerCase().trim()
     return orderedSongs
@@ -504,6 +459,36 @@ export default function PlaylistDetailContent({
     }
   }
 
+  return {
+    query, setQuery, orderedSongs, savingOrder, removingSongId, listRef, dragPreview,
+    filtered, dropMarker, moveSong, startDrag, updateDrag, stopDrag, cancelDrag, editSong,
+    handleDeletedSong, removeSong,
+  }
+}
+
+function usePlaylistTrackPlayback(playlistId: string, songId: string, orderedSongs: PlaylistSongWithSong[], deletedIds: ReadonlySet<string>) {
+  const [purchaseModalOpen, setPurchaseModalOpen] = useState(false)
+  const [shuffle, setShuffle] = useState(false)
+  const [shuffleSeed, setShuffleSeed] = useState<string[]>([])
+
+  const queue = useMemo(() => {
+    const songs = orderedSongs.filter(item => !deletedIds.has(String(item.song_id))).map(item => item.song)
+    if (!shuffle) return songs
+    return [...songs].sort((a, b) => shuffleSeed.indexOf(a.id) - shuffleSeed.indexOf(b.id))
+  }, [orderedSongs, shuffle, shuffleSeed, deletedIds])
+
+  const handleLockedSong = (id: string) => {
+    const song = queue.find(item => item.id === id)
+    if (!song?.is_paid) return false
+    setPurchaseModalOpen(true)
+    return true
+  }
+
+  const onPlay = useOnPlay(queue, handleLockedSong, playlistId)
+  const player = usePlayer()
+  usePlaylistSongQuery(player.activeId, player.sourcePlaylistId, playlistId, queue, songId, deletedIds, onPlay)
+  const playable = queue.filter(song => song.can_play)
+
   const toggleShuffle = () => {
     if (shuffle) {
       setShuffle(false)
@@ -521,6 +506,58 @@ export default function PlaylistDetailContent({
     setShuffleSeed(ids)
     setShuffle(true)
   }
+
+  return {
+    purchaseModalOpen, setPurchaseModalOpen, shuffle, queue, onPlay, player, playable,
+    toggleShuffle,
+  }
+}
+
+// Keep desktop actions aligned when only some tracks have a paid play button.
+function playlistTrackLayout(queue: Song[], viewerId: string | null, canManage: boolean, isOwner: boolean) {
+  const sharedActions = 3 + Number(Boolean(viewerId))
+  const managementActions = canManage ? 1 + Number(isOwner) : 0
+  const paidActions = Number(queue.some(song => song.is_paid))
+  return { "--track-action-count": sharedActions + managementActions + paidActions } as CSSProperties
+}
+
+function playlistCommerceState(commerce: PlaylistDetail["commerce"]) {
+  const unavailable = commerce?.ready === false
+  return {
+    hasAccess: Boolean(commerce?.purchased || commerce?.can_manage),
+    showPurchase: !unavailable && Boolean(commerce?.purchased || (commerce?.sales_enabled && !commerce?.can_manage)),
+  }
+}
+
+export default function PlaylistDetailContent({
+  canManage,
+  canDelete = canManage,
+  viewerId,
+  playlist,
+  songId = "",
+}: {
+  canManage: boolean
+  canDelete?: boolean
+  viewerId: string | null
+  playlist: PlaylistDetail
+  songId?: string
+}) {
+  const { isOwner } = useOwnerStore()
+  const { ids: deletedIds } = useDeletedSongs()
+  const suggestSongModal = useSuggestSongModal()
+  const [editing, setEditing] = useState(false)
+  const {
+    query, setQuery, orderedSongs, savingOrder, removingSongId, listRef, dragPreview,
+    filtered, dropMarker, moveSong, startDrag, updateDrag, stopDrag, cancelDrag, editSong,
+    handleDeletedSong, removeSong,
+  } = usePlaylistTrackOrder(playlist, canManage, deletedIds)
+  const {
+    purchaseModalOpen, setPurchaseModalOpen, shuffle, queue, onPlay, player, playable,
+    toggleShuffle,
+  } = usePlaylistTrackPlayback(playlist.id, songId, orderedSongs, deletedIds)
+  const commerce = playlist.commerce
+  const trackLayout = playlistTrackLayout(queue, viewerId, canManage, isOwner)
+  const { hasAccess, showPurchase } = playlistCommerceState(commerce)
 
   return (
     <div className="flex flex-1 flex-col px-[var(--page-inset)] pb-4 pt-3">

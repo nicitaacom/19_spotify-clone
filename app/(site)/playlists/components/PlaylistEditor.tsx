@@ -17,13 +17,12 @@ import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
 import DeletePlaylistButton from "./DeletePlaylistButton"
 
 
-export default function PlaylistEditor({ playlist, onClose }: { playlist: PlaylistDetail; onClose: () => void }) {
+function usePlaylistEditForm(playlist: PlaylistDetail, onClose: () => void) {
   const router = useRouter()
   const { currentModalId: confirmationModalId } = useAreYouSureModals()
   const confirmationOpen = confirmationModalId !== null
   const commerce = playlist.commerce
   const owner = Boolean(commerce?.can_manage)
-  const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
   const submitGuard = useRef(false)
   const [title, setTitle] = useState(playlist.title)
   const [description, setDescription] = useState(playlist.description ?? "")
@@ -113,6 +112,21 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
       setBusy(false)
     }
   }
+
+  return {
+    confirmationOpen, owner, title, setTitle, description, setDescription, visibility,
+    setVisibility, price, setPrice, youtube, setYoutube, songs, setSongs, busy, error, move,
+    save,
+  }
+}
+
+export default function PlaylistEditor({ playlist, onClose }: { playlist: PlaylistDetail; onClose: () => void }) {
+  const {
+    confirmationOpen, owner, title, setTitle, description, setDescription, visibility,
+    setVisibility, price, setPrice, youtube, setYoutube, songs, setSongs, busy, error, move,
+    save,
+  } = usePlaylistEditForm(playlist, onClose)
+  const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
 
   return (
     <EditModal

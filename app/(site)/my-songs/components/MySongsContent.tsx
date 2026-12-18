@@ -180,11 +180,11 @@ function FilterMenu<Value extends string>({ label, value, options, onChange }: {
   )
 }
 
-const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, playlistsBySong, isOwner }) => {
-  const router = useRouter()
-  const { isLoading, user } = useUser()
-  const uploadModal = useUploadModal()
-  const [store] = useState(() => createMySongsStore(initialSongs))
+function useMySongFilters(
+  store: ReturnType<typeof createMySongsStore>,
+  initialSongs: Song[],
+  playlistsBySong: MySongsContentProps["playlistsBySong"],
+) {
   const { sourceSongs, setSourceSongs, songs: songState, setSongs, search, setSearch, uploadRange, setUploadRange, uploadCutoff, setUploadCutoff, dateOrder, setDateOrder, selectedPlaylistIds, setSelectedPlaylistIds, togglePlaylist, includeUnassigned, setIncludeUnassigned, playlistMenuOpen, setPlaylistMenuOpen } = useStore(store)
   const { ids: deletedIds } = useDeletedSongs()
   const songs = useMemo(() => songState.filter(song => !deletedIds.has(String(song.id))), [songState, deletedIds])
@@ -243,6 +243,26 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
     setSelectedPlaylistIds([])
     setIncludeUnassigned(false)
   }
+
+  return {
+    songs, setSongs, search, setSearch, uploadRange, setUploadRange, setUploadCutoff,
+    dateOrder, setDateOrder, selectedPlaylistIds, togglePlaylist, includeUnassigned,
+    setIncludeUnassigned, playlistMenuOpen, setPlaylistMenuOpen, playlistMenuRef,
+    playlistChoices, unassignedCount, visibleSongs, hasActiveFilters, clearFilters,
+  }
+}
+
+const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, playlistsBySong, isOwner }) => {
+  const router = useRouter()
+  const { isLoading, user } = useUser()
+  const uploadModal = useUploadModal()
+  const [store] = useState(() => createMySongsStore(initialSongs))
+  const {
+    songs, setSongs, search, setSearch, uploadRange, setUploadRange, setUploadCutoff,
+    dateOrder, setDateOrder, selectedPlaylistIds, togglePlaylist, includeUnassigned,
+    setIncludeUnassigned, playlistMenuOpen, setPlaylistMenuOpen, playlistMenuRef,
+    playlistChoices, unassignedCount, visibleSongs, hasActiveFilters, clearFilters,
+  } = useMySongFilters(store, initialSongs, playlistsBySong)
 
   useEffect(() => {
     if (!isLoading && !user) {

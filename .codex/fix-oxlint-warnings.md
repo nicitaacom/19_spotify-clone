@@ -31,23 +31,24 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (23 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (13 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
 | `local-rules/require-new-lines` | 1,749 | 0 | 0 |
 | `local-rules/no-pointless-export` | 41 | 0 | 0 |
-| `local-rules/use-smth-hook` | 32 | 6 | 0 |
-| `local-rules/no-endless-consts-fns-blob` | 20 | 14 | 0 |
+| `local-rules/use-smth-hook` | 32 | 1 | 0 |
+| `local-rules/no-endless-consts-fns-blob` | 20 | 10 | 0 |
 | `local-rules/no-pointless-try-catch` | 16 | 0 | 0 |
 | `local-rules/no-export-const-classname` | 11 | 0 | 0 |
 | `local-rules/no-tiny-hook-file` | 0 | 0 | 0 |
 | `local-rules/no-rethrow-in-catch` | 5 | 0 | 0 |
-| `local-rules/no-pointless-prop` | 4 | 2 | 0 |
+| `local-rules/no-pointless-prop` | 4 | 1 | 0 |
 | `local-rules/no-zustand-in-custom-hook` | 0 | 0 | 0 |
 | `local-rules/no-effect-in-large-component` | 1 | 0 | 0 |
 | `local-rules/no-inline-on-click` | 0 | 1 | 0 |
 | `local-rules/prefer-early-return` | 0 | 0 | 0 |
 | `local-rules/zustand-require-method` | 0 | 0 | 0 |
 | `no-unused-vars` | 0 | 0 | 0 |
+| `local-rules/no-fn-call-in-condition` | 0 | 0 | 0 |
 
 **Before** records the original run on 449 files with 148 rules. Enabling
 `no-tiny-hook-file` and `no-zustand-in-custom-hook` added 9 and 4 warnings
@@ -207,7 +208,6 @@ tests or use a blanket rewrite to make warnings disappear.
 | `local-rules/no-empty-hooks` | 0 | 0 | 0 |
 | `local-rules/no-empty-set-cookie` | 0 | 0 | 0 |
 | `local-rules/no-filename-header-comment` | 0 | 0 | 0 |
-| `local-rules/no-fn-call-in-condition` | 0 | 0 | 0 |
 | `local-rules/no-img-element` | 0 | 0 | 0 |
 | `local-rules/no-impure-call-in-attr` | 0 | 0 | 0 |
 | `local-rules/no-plural-hedge` | 0 | 0 | 0 |

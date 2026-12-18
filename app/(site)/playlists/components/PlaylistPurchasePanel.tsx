@@ -14,9 +14,12 @@ import { errorText, httpErrorMessage } from "@/libs/errorText"
 import Button from "@/components/Button"
 
 function useConfirmPlaylistPurchase(
-  checkoutState: string | null, sessionId: string | null, userId: string | undefined, purchased: boolean | undefined,
+  params: ReturnType<typeof useSearchParams>, userId: string | undefined, purchased: boolean | undefined,
   playlistId: string, router: ReturnType<typeof useRouter>, retry: number, setMessage: React.Dispatch<React.SetStateAction<string>>,
 ) {
+  const checkoutState = params.get("checkout")
+  const sessionId = params.get("session_id")
+
   useEffect(() => {
     if (checkoutState !== "success" || !sessionId || !userId || purchased) return
     let stopped = false
@@ -69,17 +72,11 @@ function useConfirmPlaylistPurchase(
       clearTimeout(timer)
     }
   }, [userId, purchased, playlistId, router, retry, sessionId, checkoutState, setMessage])
+
+  return checkoutState
 }
 
-export default function PlaylistPurchasePanel({
-  playlist,
-  showAnchor = true,
-  onOpenCheckout,
-}: {
-  playlist: PlaylistDetail
-  showAnchor?: boolean
-  onOpenCheckout?: () => void
-}) {
+function usePlaylistCheckout(playlist: PlaylistDetail) {
   const router = useRouter()
   const params = useSearchParams()
   const { user, isLoading } = useUser()
@@ -89,8 +86,7 @@ export default function PlaylistPurchasePanel({
   const [retry, setRetry] = useState(0)
   const commerce = playlist.commerce
   const owned = Boolean(commerce?.purchased || commerce?.can_manage)
-  const sessionId = params.get("session_id")
-  const checkoutState = params.get("checkout")
+  const checkoutState = useConfirmPlaylistPurchase(params, user?.id, commerce?.purchased, playlist.id, router, retry, setMessage)
   const visibleMessage =
     message ||
     (checkoutState === "cancelled"
@@ -98,8 +94,6 @@ export default function PlaylistPurchasePanel({
       : checkoutState === "success" && !commerce?.purchased
       ? "Confirming your payment…"
       : "")
-
-  useConfirmPlaylistPurchase(checkoutState, sessionId, user?.id, commerce?.purchased, playlist.id, router, retry, setMessage)
 
   const checkout = async () => {
     if (!user) {
@@ -163,6 +157,31 @@ export default function PlaylistPurchasePanel({
     }
   }
 
+  const checkAgain = () => {
+    setRetry(n => n + 1)
+    router.refresh()
+  }
+
+  return {
+    busy, isLoading, commerce, owned, checkoutState, visibleMessage, checkout,
+    handleCopyYoutubeLink, checkAgain,
+  }
+}
+
+export default function PlaylistPurchasePanel({
+  playlist,
+  showAnchor = true,
+  onOpenCheckout,
+}: {
+  playlist: PlaylistDetail
+  showAnchor?: boolean
+  onOpenCheckout?: () => void
+}) {
+  const {
+    busy, isLoading, commerce, owned, checkoutState, visibleMessage, checkout,
+    handleCopyYoutubeLink, checkAgain,
+  } = usePlaylistCheckout(playlist)
+
   return (
     <aside
       id={showAnchor ? "playlist-access" : undefined}
@@ -207,10 +226,7 @@ export default function PlaylistPurchasePanel({
           <p>{visibleMessage}</p>
           {!commerce?.purchased && checkoutState === "success" && (
             <button
-              onClick={() => {
-                setRetry(n => n + 1)
-                router.refresh()
-              }}
+              onClick={checkAgain}
               className="text-neon">
               Check again
             </button>
