@@ -13,7 +13,7 @@ interface ExclusivePlaybackPreferenceStore {
   setEnabled: (userId: string, enabled: boolean) => void
 }
 
-const exclusivePlaybackPreference: StateCreator<ExclusivePlaybackPreferenceStore> = set => ({
+const exclusivePlaybackPreferenceStore: StateCreator<ExclusivePlaybackPreferenceStore> = set => ({
   enabledByUserId: {},
   hasHydrated: false,
   setHasHydrated: hasHydrated => set({ hasHydrated }),
@@ -27,9 +27,9 @@ const exclusivePlaybackPreference: StateCreator<ExclusivePlaybackPreferenceStore
     })),
 })
 
-const useExclusivePlaybackPreference = create<ExclusivePlaybackPreferenceStore>()(
+const useExclusivePlaybackPreferenceStore = create<ExclusivePlaybackPreferenceStore>()(
   persist(
-    exclusivePlaybackPreference,
+    exclusivePlaybackPreferenceStore,
     {
       name: EXCLUSIVE_PLAYBACK_STORAGE_KEY,
       partialize: state => ({ enabledByUserId: state.enabledByUserId }),
@@ -38,4 +38,4 @@ const useExclusivePlaybackPreference = create<ExclusivePlaybackPreferenceStore>(
   ),
 )
 
-export default useExclusivePlaybackPreference
+export default useExclusivePlaybackPreferenceStore

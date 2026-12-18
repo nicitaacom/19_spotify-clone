@@ -1,8 +1,6 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { create } from "zustand"
-import { FiDownload } from "react-icons/fi"
 import Button from "@/components/Button"
 import Modal from "@/components/Modal"
 import { errorText } from "@/libs/errorText"
@@ -10,20 +8,8 @@ import { exportPlayableSongs, type SongExportProgress } from "./exportPlayableSo
 import { runTransfer, TransferProgress } from "./TransferProgress"
 import useDbBackupModal from "./useDbBackupModal"
 
-const useSongExport = create<{ open: boolean }>(() => ({ open: false }))
-
-export function PlayableSongExport({ className }: { className: string }) {
-  const { transferActive: active } = useDbBackupModal()
-  return (
-    <Button className={className} disabled={active} onClick={() => useSongExport.setState({ open: true })}>
-      <FiDownload aria-hidden="true" /> Download available songs
-    </Button>
-  )
-}
-
 export function PlayableSongTransfer() {
-  const { open } = useSongExport()
-  const { transferActive: active } = useDbBackupModal()
+  const { songExportOpen, setSongExportOpen, transferActive: active } = useDbBackupModal()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<SongExportProgress | null>(null)
   const [status, setStatus] = useState("")
@@ -65,14 +51,14 @@ export function PlayableSongTransfer() {
     if (busy) return
     setStatus("")
     setError("")
-    useSongExport.setState({ open: false })
+    if (songExportOpen) setSongExportOpen(false)
   }
 
   const processed = progress ? progress.downloaded + progress.skipped : 0
   const total = progress?.total ?? null
 
   return (
-    <Modal isOpen={open} onChange={close} title="Download songs" description="Save available audio in an archive organized by playlist." isShowCloseButton={!busy}>
+    <Modal isOpen={songExportOpen} onChange={close} title="Download songs" description="Save available audio in an archive organized by playlist." isShowCloseButton={!busy}>
       {busy ? (
         <>
           <TransferProgress label={total === null ? "Preparing song list…" : processed === total ? "Finishing .tar.gz archive…" : "Downloading songs…"}

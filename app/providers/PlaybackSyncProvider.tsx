@@ -11,7 +11,7 @@ import {
 } from "react"
 
 import { useUser } from "@/hooks/useUser"
-import useExclusivePlaybackPreference, {
+import useExclusivePlaybackPreferenceStore, {
   EXCLUSIVE_PLAYBACK_STORAGE_KEY,
 } from "@/hooks/useExclusivePlaybackPreference"
 
@@ -40,7 +40,7 @@ const createTabId = () =>
 
 export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }) => {
   const { user } = useUser()
-  const { hasHydrated, enabledByUserId } = useExclusivePlaybackPreference()
+  const { hasHydrated, enabledByUserId } = useExclusivePlaybackPreferenceStore()
   const enabledForUser = user ? (enabledByUserId[user.id] ?? false) : false
   const enabled = hasHydrated && enabledForUser
 
@@ -59,7 +59,7 @@ export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key === EXCLUSIVE_PLAYBACK_STORAGE_KEY) {
-        void useExclusivePlaybackPreference.persist.rehydrate()
+        void useExclusivePlaybackPreferenceStore.persist.rehydrate()
       }
     }
 

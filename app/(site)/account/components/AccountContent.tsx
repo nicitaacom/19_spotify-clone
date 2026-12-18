@@ -8,9 +8,8 @@ import toast from "react-hot-toast"
 
 import { useLayoutPreference } from "@/app/providers/LayoutPreferenceProvider"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
-import { PlayableSongExport } from "@/app/features/backup/PlayableSongExport"
 import Button from "@/components/Button"
-import useExclusivePlaybackPreference from "@/hooks/useExclusivePlaybackPreference"
+import useExclusivePlaybackPreferenceStore from "@/hooks/useExclusivePlaybackPreference"
 import useUploadModal from "@/hooks/useUploadModal"
 import { useUser } from "@/hooks/useUser"
 import { errorText } from "@/libs/errorText"
@@ -77,7 +76,7 @@ function LayoutSettings() {
 }
 
 function PlaybackSettings({ userId }: { userId: string }) {
-  const { hasHydrated: hydrated, enabledByUserId, setEnabled } = useExclusivePlaybackPreference()
+  const { hasHydrated: hydrated, enabledByUserId, setEnabled } = useExclusivePlaybackPreferenceStore()
   const enabled = enabledByUserId[userId] ?? false
   const isPusherConfigured = Boolean(process.env.NEXT_PUBLIC_PUSHER_APP_KEY)
   const title = "Play in one tab at a time"
@@ -139,7 +138,12 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       <SettingsSection title="Downloads" description={user && !user.is_anonymous
         ? "Save available free songs and tracks from playlists you bought, organized by playlist."
         : "Save available free songs in playlist folders. Sign in to access more tracks."} icon={FiDownload}>
-        <PlayableSongExport className={actionClassName} />
+        <Button className={actionClassName} disabled={transferActive} onClick={() => {
+          const modal = useDbBackupModal.getState()
+          if (!modal.songExportOpen) modal.setSongExportOpen(true)
+        }}>
+          <FiDownload aria-hidden="true" /> Download available songs
+        </Button>
       </SettingsSection>
       {canAdminister && (
         <SettingsSection title="Library" description="Add songs to the library." icon={FiUpload}>

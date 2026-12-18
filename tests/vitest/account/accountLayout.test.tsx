@@ -5,7 +5,9 @@ import { LayoutPreferenceProvider } from "@/app/providers/LayoutPreferenceProvid
 import AccountContent from "@/app/(site)/account/components/AccountContent"
 import Header from "@/components/Header"
 import { LAYOUT_COOKIE, readLayoutPreset } from "@/libs/layoutPreference"
-import useExclusivePlaybackPreference from "@/hooks/useExclusivePlaybackPreference"
+import useExclusivePlaybackPreferenceStore from "@/hooks/useExclusivePlaybackPreference"
+import { PlayableSongTransfer } from "@/app/features/backup/PlayableSongExport"
+import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
 
 const fixture = vi.hoisted(() => ({ user: null as { id: string; email: string } | null }))
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
@@ -19,6 +21,8 @@ afterEach(() => {
   localStorage.clear()
   fixture.user = null
   vi.unstubAllEnvs()
+  const modal = useDbBackupModal.getState()
+  if (modal.songExportOpen) modal.setSongExportOpen(false)
 })
 
 test("guest settings update the shared layout and restore the browser choice after mounting again", async () => {
@@ -47,7 +51,7 @@ test("guest settings update the shared layout and restore the browser choice aft
 test("the playback switch explains which tab pauses and updates only the signed-in account's preference", async () => {
   fixture.user = { id: "listener", email: "listener@example.test" }
   vi.stubEnv("NEXT_PUBLIC_PUSHER_APP_KEY", "fixture")
-  useExclusivePlaybackPreference.setState({ hasHydrated: true, enabledByUserId: { other: true } })
+  useExclusivePlaybackPreferenceStore.setState({ hasHydrated: true, enabledByUserId: { other: true } })
   render(<LayoutPreferenceProvider initialPreset="16:9"><AccountContent isOwner={false} /></LayoutPreferenceProvider>)
 
   const toggle = screen.getByRole("switch", { name: "Play in one tab at a time" })
@@ -56,5 +60,18 @@ test("the playback switch explains which tab pauses and updates only the signed-
   expect(description?.textContent).toMatch(/another tab.+playback here pauses/)
   await userEvent.click(toggle)
   expect(toggle.getAttribute("aria-checked")).toBe("true")
-  expect(useExclusivePlaybackPreference.getState().enabledByUserId).toEqual({ other: true, listener: true })
+  expect(useExclusivePlaybackPreferenceStore.getState().enabledByUserId).toEqual({ other: true, listener: true })
+})
+
+test("the account download button opens the shared song export dialog", async () => {
+  render(
+    <LayoutPreferenceProvider initialPreset="16:9">
+      <AccountContent isOwner={false} />
+      <PlayableSongTransfer />
+    </LayoutPreferenceProvider>,
+  )
+
+  await userEvent.click(screen.getByRole("button", { name: "Download available songs" }))
+
+  expect(screen.getByRole("dialog", { name: "Download songs" })).toBeTruthy()
 })

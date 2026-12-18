@@ -1,8 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { useStore } from "zustand"
-import { createStore } from "zustand/vanilla"
+import { useEffect, useRef } from "react"
 import Modal from "./Modal"
 import Input from "./Input"
 import Button from "./Button"
@@ -11,6 +9,7 @@ import { errorText, readJsonBody } from "@/libs/errorText"
 import type { SongUploadConflict } from "@/libs/songCreateGuard"
 import { musicTextPattern } from "@/libs/musicTextMatch"
 import { songTagsWithDraft } from "@/libs/songTags"
+import useDuplicateSong from "./useDuplicateSong"
 
 function useTagEditorFocus(editingTags: boolean) {
   const editTagsButton = useRef<HTMLButtonElement>(null)
@@ -27,52 +26,6 @@ function useTagEditorFocus(editingTags: boolean) {
   return { editTagsButton, tagForm }
 }
 
-interface DuplicateSongState {
-  title: string
-  setTitle: (title: string) => void
-
-  error: string
-  setError: (error: string) => void
-
-  tagDraft: string[] | null
-  setTagDraft: (tagDraft: string[] | null) => void
-
-  tagError: string
-  setTagError: (tagError: string) => void
-
-  savingTags: boolean
-  setSavingTags: (savingTags: boolean) => void
-
-  tagsSaved: boolean
-  setTagsSaved: (tagsSaved: boolean) => void
-
-  cancelTagEdit: () => void
-}
-
-function createDuplicateSongState(initialTitle: string) {
-  return createStore<DuplicateSongState>()(set => ({
-    title: initialTitle,
-    setTitle: title => set({ title }),
-
-    error: "",
-    setError: error => set({ error }),
-
-    tagDraft: null,
-    setTagDraft: tagDraft => set({ tagDraft }),
-
-    tagError: "",
-    setTagError: tagError => set({ tagError }),
-
-    savingTags: false,
-    setSavingTags: savingTags => set({ savingTags }),
-
-    tagsSaved: false,
-    setTagsSaved: tagsSaved => set({ tagsSaved }),
-
-    cancelTagEdit: () => set({ tagDraft: null }),
-  }))
-}
-
 export default function DuplicateSongModal({ song, onTagsSaved, onRename, onReplace, onCancel }: {
   song: SongUploadConflict
   onTagsSaved: (id: number, tags: string[]) => void
@@ -80,8 +33,7 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
   onReplace: () => void
   onCancel: () => void
 }) {
-  const [store] = useState(() => createDuplicateSongState(`${song.title} (copy)`))
-  const { title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft, setTagError, setSavingTags, setTagsSaved, cancelTagEdit } = useStore(store)
+  const { title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft, setTagError, setSavingTags, setTagsSaved, cancelTagEdit } = useDuplicateSong(`${song.title} (copy)`)
   const savingTagsRef = useRef(false)
   const editingTags = tagDraft !== null
   const { editTagsButton, tagForm } = useTagEditorFocus(editingTags)

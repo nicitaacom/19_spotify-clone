@@ -8,6 +8,9 @@ interface DbBackupModalStore {
   transferActive: boolean
   setTransferActive: (transferActive: boolean) => void
 
+  songExportOpen: boolean
+  setSongExportOpen: (songExportOpen: boolean) => void
+
   onOpen: () => void
   onClose: () => void
 }
@@ -19,6 +22,9 @@ const useDbBackupModal = create<DbBackupModalStore>(set => ({
 
   transferActive: false,
   setTransferActive: transferActive => set({ transferActive }),
+
+  songExportOpen: false,
+  setSongExportOpen: songExportOpen => set({ songExportOpen }),
 
   onOpen: () => set({ isOpen: true, legacy: false }),
   onClose: () => set({ isOpen: false, legacy: false }),

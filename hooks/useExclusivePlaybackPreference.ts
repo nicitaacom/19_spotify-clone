@@ -1,2 +1,2 @@
-export * from "@/store/useExclusivePlaybackPreference"
-export { default } from "@/store/useExclusivePlaybackPreference"
+export * from "@/store/useExclusivePlaybackPreferenceStore"
+export { default } from "@/store/useExclusivePlaybackPreferenceStore"
