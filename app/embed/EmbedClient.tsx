@@ -43,11 +43,13 @@ function dismissRecommendation() {
 }
 
 function useEmbedSong(
-  requestedSongId: string, tags: string,
+  requestedSongId: string, searchParams: ReturnType<typeof useSearchParams>,
   streamUrlRef: React.RefObject<string>, missingRef: React.RefObject<boolean>,
   setSongId: React.Dispatch<React.SetStateAction<string>>, setTrack: React.Dispatch<React.SetStateAction<string>>,
   setTrackHref: React.Dispatch<React.SetStateAction<string>>, setPlayError: React.Dispatch<React.SetStateAction<string>>,
 ) {
+  const tags = searchParams.get("tags")?.trim() ?? ""
+
   useEffect(() => {
     const controller = new AbortController()
     missingRef.current = false
@@ -186,10 +188,9 @@ function useEmbedSong(
   }, [requestedSongId, tags, streamUrlRef, missingRef, setSongId, setTrack, setTrackHref, setPlayError])
 }
 
-export default function EmbedClient() {
+function useEmbedControls() {
   const searchParams = useSearchParams()
   const requestedSongId = searchParams.get("songId")?.trim() ?? ""
-  const tags = searchParams.get("tags")?.trim() ?? ""
   const hidden = useSyncExternalStore(subscribeHidden, readHidden, () => false)
   const [songId, setSongId] = useState(requestedSongId)
   const [track, setTrack] = useState(requestedSongId ? "Song" : "Music recommendation")
@@ -209,7 +210,7 @@ export default function EmbedClient() {
     if (hidden && window.parent !== window) window.parent.postMessage({ type: "musicRecommendationHidden" }, "*")
   }, [hidden])
 
-  useEmbedSong(requestedSongId, tags, streamUrlRef, missingRef, setSongId, setTrack, setTrackHref, setPlayError)
+  useEmbedSong(requestedSongId, searchParams, streamUrlRef, missingRef, setSongId, setTrack, setTrackHref, setPlayError)
 
   const togglePlay = () => {
     if (missingRef.current) return
@@ -248,6 +249,11 @@ export default function EmbedClient() {
     window.setTimeout(() => dismissRecommendation(), 500)
   }
 
+  return { hidden, track, trackHref, isPlaying, leaving, setLeaving, playError, persistCloseRef, togglePlay, handleClose }
+}
+
+export default function EmbedClient() {
+  const { hidden, track, trackHref, isPlaying, leaving, setLeaving, playError, persistCloseRef, togglePlay, handleClose } = useEmbedControls()
   if (hidden) return null
 
   return (

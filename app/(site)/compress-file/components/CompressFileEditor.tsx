@@ -33,6 +33,27 @@ function formatClock(seconds: number) {
   return `${minutes}:${String(remain).padStart(2, "0")}`
 }
 
+function compressionPresets(choices: readonly number[], kbpsIndex: number, duration: number, sourceBytes: number) {
+  const chosenKbps = choices[kbpsIndex]
+  const estimate = chosenKbps == null ? null : estimateMp3Bytes(duration, chosenKbps)
+  const smallerPct = estimate == null || sourceBytes <= 0
+    ? 0
+    : Math.max(0, Math.round((1 - estimate / sourceBytes) * 100))
+  const presetsHighFirst = choices.slice().reverse()
+  const leadPresets = presetsHighFirst.slice(0, 3)
+  const tailPresets = presetsHighFirst.slice(3)
+
+  return { chosenKbps, estimate, smallerPct, leadPresets, tailPresets }
+}
+
+const presetBtn = (active: boolean) =>
+  twMerge(
+    "px-4 py-1.5 rounded-md text-xs border transition",
+    active
+      ? "bg-elevated border-neon/30 text-neon shadow-neon-sm"
+      : "bg-elevated border-white/10 text-neutral-300 hover:border-neon/30 hover:text-white",
+  )
+
 const CompressFileEditor = () => {
   const [store] = useState(createCompressFileState)
   const {
@@ -62,22 +83,7 @@ const CompressFileEditor = () => {
 
   useWarnBeforeUnload(isRendering)
 
-  const chosenKbps = choices[kbpsIndex]
-  const estimate = chosenKbps == null ? null : estimateMp3Bytes(duration, chosenKbps)
-  const smallerPct = estimate == null || sourceBytes <= 0
-    ? 0
-    : Math.max(0, Math.round((1 - estimate / sourceBytes) * 100))
-  const presetsHighFirst = choices.slice().reverse()
-  const leadPresets = presetsHighFirst.slice(0, 3)
-  const tailPresets = presetsHighFirst.slice(3)
-
-  const presetBtn = (active: boolean) =>
-    twMerge(
-      "px-4 py-1.5 rounded-md text-xs border transition",
-      active
-        ? "bg-elevated border-neon/30 text-neon shadow-neon-sm"
-        : "bg-elevated border-white/10 text-neutral-300 hover:border-neon/30 hover:text-white",
-    )
+  const { chosenKbps, estimate, smallerPct, leadPresets, tailPresets } = compressionPresets(choices, kbpsIndex, duration, sourceBytes)
 
   const isEmpty = !fileName || (!buffer && !previewUrl)
   const preview = useCompressedPreview({
@@ -201,7 +207,7 @@ const CompressFileEditor = () => {
 
           <div className="flex flex-col gap-2">
             <div className="text-center text-xs uppercase tracking-widest text-neutral-400">Bitrate</div>
-            {presetsHighFirst.length === 0 ? (
+            {choices.length === 0 ? (
               <p className="text-center text-sm text-neutral-400">Already at the lowest bitrate.</p>
             ) : (
               <>

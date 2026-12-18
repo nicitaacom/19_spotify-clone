@@ -15,7 +15,7 @@ function sameTags(first: string[], second: string[]) {
   return first.length === second.length && first.every((tag, index) => tag === second[index])
 }
 
-export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS, hideDraft = false, undoScope }: {
+interface SongTagsInputProps {
   value: string[]
   // Return a callback when undo must also restore state owned by the caller.
   onChange: (tags: string[]) => void | (() => void)
@@ -30,18 +30,21 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
   maxTags?: number
   hideDraft?: boolean
   undoScope?: string
-}) {
+}
+
+function useSongTagEditor(
+  value: string[],
+  onChange: SongTagsInputProps["onChange"],
+  disabled: boolean,
+  maxTags: number,
+  undoScope?: string,
+) {
   const [draft, setDraft] = useState(""), [error, setError] = useState("")
   const [insertAfter, setInsertAfter] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const editorRef = useRef<HTMLDivElement>(null)
   const history = useRef<TagChange[]>([])
   const insertIndex = insertAfter !== null && value.includes(insertAfter) ? value.indexOf(insertAfter) + 1 : value.length
-  const suggestionsRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; scrollScale: number; moved: boolean } | null>(null)
-  const suppressClickRef = useRef(false)
-  const playlistSuggestions = playlistTags.filter(tag => !value.includes(tag))
-  const suggestions = showGeneralSuggestions ? SONG_TAG_SUGGESTIONS.filter(tag => !value.includes(tag) && !playlistTags.includes(tag) && !excludedTags.includes(tag)) : []
 
   useLayoutEffect(() => {
     history.current = []
@@ -100,18 +103,6 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     focusTags(change.before)
   }
 
-  const showMoreSuggestions = () => {
-    const suggestionsElement = suggestionsRef.current
-    if (!suggestionsElement) return
-
-    const isAtEnd = suggestionsElement.scrollLeft + suggestionsElement.clientWidth >= suggestionsElement.scrollWidth - 1
-
-    suggestionsElement.scrollBy({
-      left: isAtEnd ? -suggestionsElement.scrollLeft : Math.max(120, suggestionsElement.clientWidth * 0.75),
-      behavior: "smooth",
-    })
-  }
-
   const add = (candidate = draft) => {
     if (!candidate.trim() || disabled) return
 
@@ -141,6 +132,53 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       setDraft(combined.replace(/[\r\n]+/g, ","));
       setError(errorText(issue))
     }
+  }
+
+  const handleDraftChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setDraft(event.target.value)
+    setError("")
+  }
+
+  const insertAfterTag = (tag: string) => {
+    setInsertAfter(tag)
+    inputRef.current?.focus()
+  }
+
+  const handleDraftKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) return
+
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault()
+      event.stopPropagation()
+      add()
+    } else if (event.key === "Backspace" && !draft && insertIndex > 0) {
+      event.preventDefault()
+      remove(value[insertIndex - 1], value[insertIndex - 2] ?? null)
+    }
+  }
+
+  return {
+    draft, error, inputRef, editorRef, insertIndex, handleUndo, insertAfterTag,
+    add, remove, handlePaste, handleDraftChange, handleDraftKeyDown,
+  }
+}
+
+function useTagSuggestionScroller() {
+  const suggestionsRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<{ pointerId: number; startX: number; startScrollLeft: number; scrollScale: number; moved: boolean } | null>(null)
+  const suppressClickRef = useRef(false)
+
+  const showMoreSuggestions = () => {
+    const suggestionsElement = suggestionsRef.current
+    if (!suggestionsElement) return
+
+    const isAtEnd = suggestionsElement.scrollLeft + suggestionsElement.clientWidth >= suggestionsElement.scrollWidth - 1
+
+    suggestionsElement.scrollBy({
+      left: isAtEnd ? -suggestionsElement.scrollLeft : Math.max(120, suggestionsElement.clientWidth * 0.75),
+      behavior: "smooth",
+    })
   }
 
   const handleSuggestionsPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -185,6 +223,24 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     suppressClickRef.current = false
   }
 
+  return {
+    suggestionsRef, showMoreSuggestions, handleSuggestionsPointerDown,
+    handleSuggestionsPointerMove, finishSuggestionsDrag, handleSuggestionsClickCapture,
+  }
+}
+
+export function SongTagsInput({ value, onChange, disabled = false, id = "song-tags", playlistTags = [], excludedTags = [], playlistLabel = "", playlistNote = "", showGeneralSuggestions = true, compact = false, maxTags = MAX_ENTERED_SONG_TAGS, hideDraft = false, undoScope }: SongTagsInputProps) {
+  const {
+    draft, error, inputRef, editorRef, insertIndex, handleUndo, insertAfterTag,
+    add, remove, handlePaste, handleDraftChange, handleDraftKeyDown,
+  } = useSongTagEditor(value, onChange, disabled, maxTags, undoScope)
+  const {
+    suggestionsRef, showMoreSuggestions, handleSuggestionsPointerDown,
+    handleSuggestionsPointerMove, finishSuggestionsDrag, handleSuggestionsClickCapture,
+  } = useTagSuggestionScroller()
+  const playlistSuggestions = playlistTags.filter(tag => !value.includes(tag))
+  const suggestions = showGeneralSuggestions ? SONG_TAG_SUGGESTIONS.filter(tag => !value.includes(tag) && !playlistTags.includes(tag) && !excludedTags.includes(tag)) : []
+
   const renderTag = (tag: string, index: number) => (
     <Fragment key={tag}>
       <span className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-neon/30 bg-neon/10 py-0.5 pl-2 pr-0.5 text-[11px] text-neon">
@@ -194,10 +250,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       </span>
       {index + 1 !== insertIndex && !disabled && value.length < maxTags && (
         <button type="button" disabled={disabled || value.length >= maxTags} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
-          onClick={() => {
-            setInsertAfter(tag);
-            inputRef.current?.focus()
-          }}
+          onClick={() => insertAfterTag(tag)}
           className="relative h-6 w-1.5 shrink-0 rounded-full text-neon opacity-0 hover:z-10 hover:bg-neon/20 hover:opacity-100 focus-visible:z-10 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:z-10 [@media(hover:none)]:w-6 [@media(hover:none)]:opacity-100"><FiPlus size={14} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" /></button>
       )}
     </Fragment>
@@ -212,25 +265,9 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
           size={1}
           placeholder="Add a tag (Enter or comma)" title="Add a tag (Enter or comma)" maxLength={MAX_SONG_TAG_LENGTH * maxTags}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`} aria-invalid={Boolean(error)}
-          onChange={event => {
-            setDraft(event.target.value);
-            setError("")
-          }}
+          onChange={handleDraftChange}
           onPaste={handlePaste}
-          onKeyDown={event => {
-            if (event.nativeEvent.isComposing) return
-            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) return
-
-            if (event.key === "Enter" || event.key === ",") {
-              event.preventDefault();
-              event.stopPropagation();
-              add()
-            }
-            else if (event.key === "Backspace" && !draft && insertIndex > 0) {
-              event.preventDefault();
-              remove(value[insertIndex - 1], value[insertIndex - 2] ?? null)
-            }
-          }}
+          onKeyDown={handleDraftKeyDown}
           className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${insertIndex > 0 ? "pl-3" : ""} ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
         <button type="button" disabled={disabled || !draft.trim() || value.length >= maxTags}
           onClick={() => add()} aria-label="Add tag" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neon hover:bg-neon/10 disabled:opacity-40"><FiPlus size={16} /></button>

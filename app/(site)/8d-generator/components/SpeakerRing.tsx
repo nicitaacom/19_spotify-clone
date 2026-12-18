@@ -19,14 +19,13 @@ interface SpeakerRingProps {
 const CHIP_RADIUS = 0.46
 const DOT_MAX_RADIUS = 0.4 // radius the source dot reaches at full spread
 
-const SpeakerRing = ({
+function useSpeakerRingControls({
   enabled,
   getCurrentGains,
   getSourcePos,
-  mixerVolumes,
   onInteractionStart,
   onSourcePositionChange,
-}: SpeakerRingProps) => {
+}: Omit<SpeakerRingProps, "mixerVolumes">) {
   const ringRef = useRef<HTMLDivElement>(null)
   const chipRefs = useRef<(HTMLDivElement | null)[]>([])
   const dotRef = useRef<HTMLDivElement>(null)
@@ -144,6 +143,15 @@ const SpeakerRing = ({
       rafRef.current = null
     }
   }, [enabled, getCurrentGains, getSourcePos])
+
+  return { ringRef, chipRefs, dotRef, handlePointerDown, handlePointerMove, finishPointerInteraction, handleKeyDown }
+}
+
+const SpeakerRing = (props: SpeakerRingProps) => {
+  const { enabled, mixerVolumes } = props
+  const {
+    ringRef, chipRefs, dotRef, handlePointerDown, handlePointerMove, finishPointerInteraction, handleKeyDown,
+  } = useSpeakerRingControls(props)
 
   return (
     <div

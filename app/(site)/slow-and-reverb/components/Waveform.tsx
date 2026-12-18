@@ -21,14 +21,13 @@ interface Peak {
   max: number
 }
 
-const Waveform = ({
+function useWaveformCanvas({
   buffer,
   duration,
   isPlaying,
   getPosition,
   onSeek,
-  onTogglePlay,
-}: WaveformProps) => {
+}: Omit<WaveformProps, "onTogglePlay">) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null) // the card (with padding)
   const innerRef = useRef<HTMLDivElement>(null) // unpadded wrapper for canvas measurement
@@ -218,6 +217,13 @@ const Waveform = ({
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up, { once: true })
   }
+
+  return { canvasRef, containerRef, innerRef, currentTime, handlePointerDown }
+}
+
+const Waveform = (props: WaveformProps) => {
+  const { buffer, duration, isPlaying, onTogglePlay } = props
+  const { canvasRef, containerRef, innerRef, currentTime, handlePointerDown } = useWaveformCanvas(props)
 
   if (!buffer) {
     return null

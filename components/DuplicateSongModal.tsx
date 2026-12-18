@@ -29,21 +29,17 @@ function useTagEditorFocus(editingTags: boolean) {
   return { editTagsButton, tagForm }
 }
 
-export default function DuplicateSongModal({ song, onTagsSaved, onRename, onReplace, onCancel }: {
-  song: SongUploadConflict
-  onTagsSaved: (id: number, tags: string[]) => void
-  onRename: (title: string) => void
-  onReplace: () => void
-  onCancel: () => void
-}) {
-  const [store] = useState(() => createDuplicateSongState(`${song.title} (copy)`))
+function useDuplicateSongEditor(
+  store: ReturnType<typeof createDuplicateSongState>,
+  song: SongUploadConflict,
+  onTagsSaved: (id: number, tags: string[]) => void,
+  onRename: (title: string) => void,
+  onCancel: () => void,
+) {
   const { title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft, setTagError, setSavingTags, setTagsSaved, cancelTagEdit } = useStore(store)
   const savingTagsRef = useRef(false)
   const editingTags = tagDraft !== null
   const { editTagsButton, tagForm } = useTagEditorFocus(editingTags)
-  const canReplace = song.canReplace ?? true
-  const playlists = song.playlistTitles?.join(", ") || (song.playlistTitles ? "No playlists found" : "Playlist details unavailable")
-  const tags = song.tags?.join(", ") || (song.tags ? "No tags" : "Tag details unavailable")
 
   const editTags = () => {
     setTagError("")
@@ -97,6 +93,28 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
 
     onRename(newTitle)
   }
+
+  return {
+    title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft,
+    cancelTagEdit, editingTags, editTagsButton, tagForm, editTags, handleOpenChange, saveTags, uploadWithNewName,
+  }
+}
+
+export default function DuplicateSongModal({ song, onTagsSaved, onRename, onReplace, onCancel }: {
+  song: SongUploadConflict
+  onTagsSaved: (id: number, tags: string[]) => void
+  onRename: (title: string) => void
+  onReplace: () => void
+  onCancel: () => void
+}) {
+  const [store] = useState(() => createDuplicateSongState(`${song.title} (copy)`))
+  const {
+    title, error, tagDraft, tagError, savingTags, tagsSaved, setTitle, setError, setTagDraft,
+    cancelTagEdit, editingTags, editTagsButton, tagForm, editTags, handleOpenChange, saveTags, uploadWithNewName,
+  } = useDuplicateSongEditor(store, song, onTagsSaved, onRename, onCancel)
+  const canReplace = song.canReplace ?? true
+  const playlists = song.playlistTitles?.join(", ") || (song.playlistTitles ? "No playlists found" : "Playlist details unavailable")
+  const tags = song.tags?.join(", ") || (song.tags ? "No tags" : "Tag details unavailable")
 
   return (
     <Modal
