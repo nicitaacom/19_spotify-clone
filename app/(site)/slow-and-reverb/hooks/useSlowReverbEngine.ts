@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import { errorText } from "@/libs/errorText"
+import { closeEditorAudioContext, releaseEditorAudioGraph } from "@/libs/releaseEditorAudio"
 
 import { buildEffectsGraph, EffectsParams, semitonesToRatio } from "../lib/buildEffectsGraph"
 import { renderOffline } from "../lib/renderOffline"
@@ -94,34 +95,8 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
 
   const stopCurrent = useCallback(() => {
-    const src = sourceRef.current
-
-    if (src) {
-      // Detach onended BEFORE stopping: src.stop() fires onended asynchronously,
-      // and the natural-end handler resets pausedOffsetSecRef to 0. A manual stop
-      // (pause / seek / param restart) must never trigger that, or resume/seek
-      // would jump back to the start. (cf. dev_readme-player.md: never let a stop
-      // run the end-of-track path.)
-      src.onended = null
-      try { src.stop() } catch {}
-      try { src.disconnect() } catch {}
-    }
-
-    const ls = lowshelfRef.current
-    if (ls) { try { ls.disconnect() } catch {} }
-    const wg = wetGainRef.current
-    if (wg) { try { wg.disconnect() } catch {} }
-    const dg = dryGainRef.current
-    if (dg) { try { dg.disconnect() } catch {} }
     const ps = pitchShifterRef.current
-
-    if (ps) {
-      try { ps.input.disconnect() } catch {}
-      try { ps.output.disconnect() } catch {}
-    }
-
-    const ka = kickAnalyserRef.current
-    if (ka) { try { ka.disconnect() } catch {} }
+    releaseEditorAudioGraph(sourceRef.current, lowshelfRef.current, wetGainRef.current, dryGainRef.current, ps?.input, ps?.output, kickAnalyserRef.current)
     sourceRef.current = null
     lowshelfRef.current = null
     wetGainRef.current = null
@@ -218,7 +193,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     try {
       if (ctxRef.current) {
         stopCurrent()
-        try { await ctxRef.current.close() } catch {}
+        await closeEditorAudioContext(ctxRef.current)
         ctxRef.current = null
       }
 

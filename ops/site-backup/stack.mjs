@@ -48,7 +48,8 @@ async function command(program, args, options) {
     return stdout.trim()
   } catch (error) {
     // Docker and database errors can contain runtime connection strings. Keep them out of job status and logs.
-    throw new Error(`${program} ${args[0]} failed${Number.isInteger(error.code) ? ` (exit ${error.code})` : ""}.`)
+    if (Number.isInteger(error.code)) throw new Error(`${program} ${args[0]} failed (exit ${error.code}).`)
+    throw new Error(`${program} ${args[0]} failed.`)
   }
 }
 

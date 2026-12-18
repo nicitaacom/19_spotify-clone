@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 afterEach(() => {
   cleanup()
   const transferState = useDbBackupModal.getState()
-  if (transferState.transferActive !== false) transferState.setTransferActive(false)
+  if (transferState.transferActive === true) transferState.setTransferActive(false)
   useDbBackupModal.getState().onClose()
   sessionStorage.clear()
   vi.unstubAllGlobals()

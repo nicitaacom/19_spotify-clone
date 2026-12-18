@@ -27,6 +27,20 @@ async function gunzipBufferClient(input: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(decompressed)
 }
 
+function backupInputError(message: string, cause: unknown) {
+  const error = new Error(message + errorText(cause))
+  if (error.stack && cause instanceof Error && cause.stack) error.stack += `\nCaused by: ${cause.stack}`
+  return error
+}
+
+async function readBackupTarBytes(file: File) {
+  try {
+    return await gunzipBufferClient(new Uint8Array(await file.arrayBuffer()))
+  } catch (error) {
+    throw backupInputError(`${file.name} is not a valid .tar.gz archive: `, error)
+  }
+}
+
 /**
  * Upload a file/chunk to a Supabase signed upload URL with real progress events, using the same
  * multipart shape as the Supabase SDK's `uploadToSignedUrl` (a `cacheControl` field + the body
@@ -125,14 +139,7 @@ async function readCsvEntries(file: File): Promise<Record<string, string>> {
     return { [table]: await file.text() }
   }
 
-  let tarBytes: Uint8Array
-
-  try {
-    tarBytes = await gunzipBufferClient(new Uint8Array(await file.arrayBuffer()))
-  } catch (error: unknown) {
-    throw new Error(`${file.name} is not a valid .tar.gz archive: ${errorText(error)}`)
-  }
-
+  const tarBytes = await readBackupTarBytes(file)
   const entries = parseTar(Buffer.from(tarBytes))
   const csvEntries: Record<string, string> = Object.create(null)
 
@@ -167,7 +174,7 @@ function coerceRowsForImport(config: BackupTableConfig, rows: Record<string, str
         try {
           coerced[column] = JSON.parse(value)
         } catch (error: unknown) {
-          throw new Error(`${config.name}.csv row ${rowIndex + 1}, column "${column}": not valid JSON — ${errorText(error)}`)
+          throw backupInputError(`${config.name}.csv row ${rowIndex + 1}, column "${column}": not valid JSON — `, error)
         }
       }
     }
@@ -213,7 +220,7 @@ export async function importTables(
     try {
       rows = coerceRowsForImport(table, parseCsv(csvByTable[table.name]))
     } catch (error: unknown) {
-      throw new Error(`Failed to parse ${table.name}.csv: ${errorText(error)}`)
+      throw backupInputError(`Failed to parse ${table.name}.csv: `, error)
     }
 
     let importedRows = 0
@@ -325,14 +332,7 @@ export async function importFiles(
 ): Promise<FilesImportResult> {
   onProgress(0, 0, "Reading archive…")
 
-  let tarBytes: Uint8Array
-
-  try {
-    tarBytes = await gunzipBufferClient(new Uint8Array(await file.arrayBuffer()))
-  } catch (error: unknown) {
-    throw new Error(`${file.name} is not a valid .tar.gz archive: ${errorText(error)}`)
-  }
-
+  const tarBytes = await readBackupTarBytes(file)
   const entries = parseTar(Buffer.from(tarBytes))
 
   // Collect every storage/<bucket>/<path> entry, keeping its raw bytes in browser memory only.

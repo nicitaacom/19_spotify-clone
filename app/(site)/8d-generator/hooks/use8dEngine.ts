@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import { errorText } from "@/libs/errorText"
+import { closeEditorAudioContext, releaseEditorAudioGraph } from "@/libs/releaseEditorAudio"
 
 import { extractId3Metadata, Id3Metadata } from "../../slow-and-reverb/lib/id3AlbumArt"
 import { build8dGraph, EightDParams } from "../lib/build8dGraph"
@@ -151,21 +152,7 @@ export function use8dEngine(): EightDEngine {
   }, [])
 
   const stopCurrent = useCallback(() => {
-    const src = sourceRef.current
-
-    if (src) {
-      // Detach onended BEFORE stopping (see useSlowReverbEngine §12.3): a manual stop
-      // (pause / seek / new-file) must never run the natural-end handler, which resets
-      // pausedOffsetSecRef to 0 — that would make resume/seek jump back to the start.
-      src.onended = null
-      try { src.stop() } catch {}
-      try { src.disconnect() } catch {}
-    }
-
-    if (dryGainRef.current) { try { dryGainRef.current.disconnect() } catch {} }
-    if (wetGainRef.current) { try { wetGainRef.current.disconnect() } catch {} }
-    if (pannerRef.current) { try { pannerRef.current.disconnect() } catch {} }
-    if (masterRef.current) { try { masterRef.current.disconnect() } catch {} }
+    releaseEditorAudioGraph(sourceRef.current, dryGainRef.current, wetGainRef.current, pannerRef.current, masterRef.current)
     sourceRef.current = null
     dryGainRef.current = null
     wetGainRef.current = null
@@ -227,7 +214,7 @@ export function use8dEngine(): EightDEngine {
     try {
       if (ctxRef.current) {
         stopCurrent()
-        try { await ctxRef.current.close() } catch {}
+        await closeEditorAudioContext(ctxRef.current)
         ctxRef.current = null
       }
 
