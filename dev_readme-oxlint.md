@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**149 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 69 and the React Compiler plugin provides 14. A rule can report many
+**150 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 70 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -267,6 +267,7 @@ after that operation. Use a store subscription for values that drive rendering.
 | [`local-rules/no-pointless-prop`](./oxlint-rules/no-pointless-prop.js) | warn | A derived `const` has one read as an argument to a local hook. Pass the original inputs and compute the value in the hook. |
 | [`local-rules/use-smth-hook`](./oxlint-rules/use-smth-hook.js) | warn | A component defines an async handler, or an effect logs or loads data and sets state. Also checks the `useSet…` name for hooks that set state in an effect and return `isSkeleton`. |
 | [`local-rules/hook-naming-convention`](./oxlint-rules/hook-naming-convention.js) | warn | Checks the [Zustand persistence suffix](#persistence) and the hook filename conventions below. |
+| [`local-rules/no-tiny-hook-file`](./oxlint-rules/no-tiny-hook-file.js) | warn | A standalone `useName.ts` or `useName.tsx` hook has one to six lines of code. Blank lines, comments and the outer braces are ignored. `*Handlers` files are exempt. Inline a single-use hook. For a hook shared by unrelated callers, keep it and explain the exception with a scoped Oxlint comment. |
 | [`local-rules/no-inline-on-click`](./oxlint-rules/no-inline-on-click.js) | warn | An inline `onXxx` handler in a component has more than four lines of code in its block. This includes events such as `onChange`. |
 
 - `use…Handlers` returns at least one `handle…` function. It may also return `isLocalLoading` and `localError`. A handler that only forwards a call gets a warning.

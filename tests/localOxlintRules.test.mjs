@@ -267,3 +267,34 @@ test("an imported vanilla store is recognized by its definition even under a loc
   lint(rule, 'import { songs as state } from "./songs"; export const useMySongs = () => state', [{ messageId: "storeWrapper" }], file)
   lint(rule, 'import { other as state } from "./songs"; export const useMySongs = () => state', [], file)
 })
+
+test("tiny hook files count code in default exports and one-line arrows, excluding blank lines and comments", () => {
+  const rule = "no-tiny-hook-file"
+  const file = { filename: "useMySongs.ts" }
+  const code = [
+    'export default function useMySongs(initialSongs) {',
+    '  // useEffect() is mentioned only in a comment',
+    '  const [store] = useState(() => createMySongsStore(initialSongs))',
+    '',
+    '  /* blank and comment-only lines are ignored */',
+    '  return useStore(store) // keep this line',
+    '}',
+  ].join("\n")
+
+  lint(rule, code, [{ line: 1, column: 24, endColumn: 34, message: /2 lines of code.*share it\.$/ }], file)
+  lint(rule, 'const useMySongs = () => readSongs()', [{ message: /1 line of code/ }], file)
+  lint(rule, 'export default () => { useEffect(refresh, []) }', [{ message: /event handler/ }], file)
+  lint(rule, code, [], { filename: "useSongHandlers.tsx" })
+  lint(rule, code, [], { filename: "MySongsContent.tsx" })
+  lint(rule, 'function useMySongs() { /* empty */ }', [], file)
+  lint(rule, 'export const useMySongs = create(init)', [], file)
+})
+
+test("the tiny hook cutoff is seven lines in the hook matching the filename", () => {
+  const rule = "no-tiny-hook-file"
+  const file = { filename: "useSongs.tsx" }
+  const hook = count => 'const useOther = () => read()\nexport function useSongs() {\n' + '  step()\n'.repeat(count) + '}'
+
+  lint(rule, hook(6), [{ line: 2, message: /6 lines of code/ }], file)
+  lint(rule, hook(7), [], file)
+})
