@@ -1,0 +1,425 @@
+# Oxlint
+
+Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
+**104 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 24 and the React Compiler plugin provides 14. A rule can report many
+warnings or none at all.
+
+- **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
+- **Language and framework rules** • [JavaScript and TypeScript](#javascript-and-typescript) · [React and JSX](#react-and-jsx) · [React Compiler](#react-compiler) · [accessibility](#accessibility) · [Next.js](#nextjs)
+- **Workflow** • [Run Oxlint](#run-oxlint) · [Count warnings](#count-warnings) · [VS Code](#vs-code) · [Change a rule](#change-a-rule) · [Troubleshooting](#troubleshooting) · [Review notes](#review-notes)
+
+## Run Oxlint
+
+| Goal | Command |
+| --- | --- |
+| Install the versions in the lockfile | `pnpm install --frozen-lockfile` |
+| Run the project check | `pnpm lint` |
+| Inspect one file | `pnpm exec oxlint --no-ignore=vcs components/EditSongModal.tsx` |
+| Inspect the configuration | `pnpm exec oxlint --print-config` |
+| Check which files Oxlint sees | `pnpm exec oxlint --no-ignore=vcs --debug files` |
+
+The [lint script](./package.json) runs `oxlint --no-ignore=vcs --max-warnings 0`.
+It exits with a failure if it finds even one warning. The single-file command prints
+the same diagnostics without the warning limit. Run `pnpm build` separately to build the app.
+
+`--no-ignore=vcs` lets Oxlint check source files even when Git ignores them. The
+exclusions in `ignorePatterns` still apply, including build output and `oxlint-rules/`.
+The plugin files load through `jsPlugins` even though Oxlint skips them as lint targets.
+
+## Count warnings
+
+This prints one line per rule with warnings, lowest count first. It reads the JSON
+from Oxlint directly so the output of the package script stays out of the report.
+
+```sh
+pnpm exec oxlint --no-ignore=vcs --format json | node -e '
+  const { diagnostics } = JSON.parse(require("node:fs").readFileSync(0, "utf8"))
+  const counts = new Map()
+  for (const { severity, code } of diagnostics) {
+    if (severity !== "warning") continue
+    const rule = code ?? "(no rule ID)"
+    counts.set(rule, (counts.get(rule) ?? 0) + 1)
+  }
+  const rows = [...counts].sort(([a, x], [b, y]) => x - y || a.localeCompare(b))
+  for (const [rule, count] of rows) console.log(count, rule)
+  console.log("Total warnings", rows.reduce((sum, [, count]) => sum + count, 0))
+'
+```
+
+For example, `4 local-rules(no-pointless-prop)` means four occurrences of
+`local-rules/no-pointless-prop`. Use the slash form in the config. Run `pnpm lint`
+to check errors too. When comparing two versions of a rule, compare the affected
+files and lines as well as the totals. A missed warning and a new one can cancel out.
+
+## VS Code
+
+1. Open the folder containing `.oxlintrc.json` and install the [Oxc extension](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode).
+2. Check [the workspace settings](./.vscode/settings.json). They select `node_modules/oxlint/bin/oxlint`,
+   load `.oxlintrc.json` and run Oxlint as you type. TypeScript React files have validation marks enabled.
+3. Compare the saved file with the single-file command above. In `components/EditSongModal.tsx`,
+   a `routeSlug` calculated just for `useCurrentPlaylist` is an example of
+   [`no-pointless-prop`](#components-and-hooks). Look for the warning on the declaration.
+4. If the terminal reports a warning and the editor stays silent, run **Oxc: Restart oxlint Server**
+   from the Command Palette. Check **Output → Oxc (Lint)** for the first configuration or plugin error.
+
+## utils
+
+[`oxlint-rules/utils/`](./oxlint-rules/utils/) holds helpers. They have no severity
+and never need a rule entry in `.oxlintrc.json`.
+
+| Helper | Responsibility |
+| --- | --- |
+| [`componentFunctions.js`](./oxlint-rules/utils/componentFunctions.js) | Find function and component names, recognize React wrappers and walk a function body. |
+| [`isComponentFile.js`](./oxlint-rules/utils/isComponentFile.js) | Check for a capitalized `.tsx` filename and signs of JSX in the file. |
+| [`lineWidth.js`](./oxlint-rules/utils/lineWidth.js) | Preserve indentation, including tabs, when a fix moves code. |
+| [`functionBodyFingerprint.js`](./oxlint-rules/utils/functionBodyFingerprint.js) | Compare normalized function bodies. No enabled rule uses this helper. |
+
+Keep a helper in its rule until another module needs the same behavior.
+
+## obvious
+
+The [`obvious/`](./oxlint-rules/obvious/) folder contains the early-return rule.
+The related checks below live at the root of `oxlint-rules/`. All four run on
+`.js`, `.mjs`, `.cjs`, `.ts` and `.tsx` files.
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/prefer-early-return`](./oxlint-rules/obvious/prefer-early-return.js) | warn | A function ends with an `if` without an `else` and its statements span more than five lines. Prefer a guard clause. |
+| [`local-rules/no-call-result-call`](./oxlint-rules/no-call-result-call.js) | error | A function returned by a call or constructor is called immediately, as in `makeHandler(id)(event)`. |
+| [`local-rules/no-fn-call-in-condition`](./oxlint-rules/no-fn-call-in-condition.js) | warn | A call result is compared in a logical expression or a ternary test, or a value is compared with `!== true` or `!== false`. |
+| [`local-rules/no-complex-nested-conditions`](./oxlint-rules/no-complex-nested-conditions.js) | warn | Three or more ternaries are nested outside JSX. A function argument starts a separate expression. |
+
+For `makeHandler(id)(event)`, assign `const handler = makeHandler(id)` and call
+`handler(event)`. A call such as `client.fetch().json()` already names the method.
+When extracting a condition, keep any call that depends on a guard **after** the guard.
+
+## zustand
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/no-zustand-get-state-in-condition`](./oxlint-rules/no-zustand-get-state-in-condition.js) | warn | A direct `.getState()` call appears in an `if`, `else`, `switch` or ternary, including inside a branch. |
+
+This is the only enabled Zustand rule. It runs on `.ts` and `.tsx` files. It matches
+the method name without checking the import and skips callbacks nested in a branch.
+
+Oxlint flags the store read in this condition.
+
+```ts
+function handlePlay() {
+  if (usePlayer.getState().isPlaying) return
+  play()
+}
+```
+
+Read the store just before the condition. Keep the read inside the handler so
+it sees the value at click time.
+
+```ts
+function handlePlay() {
+  const { isPlaying } = usePlayer.getState()
+  if (isPlaying) return
+  play()
+}
+```
+
+If a branch needs the value only after an asynchronous operation, keep the read
+after that operation. Use a store subscription for values that drive rendering.
+
+### Zustand drafts
+
+These local drafts in `oxlint-rules/zustand/` are separate from the enabled rules.
+The [plugin registry](./oxlint-rules/index.js) and configuration omit them, so they
+produce no diagnostics. Some still need supporting helpers.
+
+| Topic | Draft files without the `.js` extension | Intent |
+| --- | --- | --- |
+| Store names | `zustand-creator-name-matches-store`, `zustand-store-export-matches-filename` | Match the creator, exported hook and filename. |
+| Store location and types | `zustand-no-in-hooks-folder`, `zustand-extract-set-type` | Keep store definitions out of `hooks/` and name the `set` and `get` parameter types. |
+| Render reads | `zustand-no-selector`, `zustand-destructure`, `zustand-no-top-level-getstate-in-hook` | Check selector calls, direct field access and snapshots taken while rendering. |
+| Handler reads | `zustand-read-in-handler`, `zustand-no-value-in-callback-deps` | Identify values needed only when a handler runs. |
+| Setters | `zustand-state-setter-pairing`, `zustand-state-require-setState`, `zustand-prefer-inline-setter` | Pair fields with setters, check which keys they write and simplify short setters. |
+| Redundant writes | `zustand-no-set-own-value`, `zustand-set-literal-needs-check` | Catch writes of the current value and unchecked resets to a fixed value. |
+| Ownership | `zustand-no-pointless-store`, `zustand-require-method`, `zustand-no-await-in-store` | Review single-consumer stores, handlers that only set state and async work inside a store. |
+| Persistence | `zustand-localstorage`, `zustand-persist-name`, `zustand-persist-named-store`, `zustand-persist-if-one-device` | Review direct storage access, storage keys, named creators and which data persists across devices. |
+
+## components and hooks
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/no-component-factory`](./oxlint-rules/no-component-factory.js) | warn | A function manufactures and returns a component. Define the component once and pass it props. The rule exempts hooks. |
+| [`local-rules/no-effect-in-large-component`](./oxlint-rules/no-effect-in-large-component.js) | warn | A component file has at least 100 lines and a direct `useEffect` or `useLayoutEffect` spans more than seven lines. Widget files and listed exceptions are skipped. |
+| [`local-rules/no-endless-consts-fns-blob`](./oxlint-rules/no-endless-consts-fns-blob.js) | warn | A component declares more than ten local variables and named functions at the top of its body. The warning marks the first declaration over the limit. |
+| [`local-rules/no-pointless-prop`](./oxlint-rules/no-pointless-prop.js) | warn | A derived `const` has one read as an argument to a local hook. Pass the original inputs and compute the value in the hook. |
+| [`local-rules/use-smth-hook`](./oxlint-rules/use-smth-hook.js) | warn | A component defines an async handler, or an effect logs or loads data and sets state. Also checks the `useSet…` name for hooks that set state in an effect and return `isSkeleton`. |
+| [`local-rules/no-inline-on-click`](./oxlint-rules/no-inline-on-click.js) | warn | An inline `onXxx` handler in a component has more than four lines of code in its block. This includes events such as `onChange`. |
+| [`local-rules/no-void-only-jsx-handler`](./oxlint-rules/no-void-only-jsx-handler.js) | error | A JSX event handler calls `void save()` directly, even when it also runs other statements. A nested callback has its own scope. |
+
+For example, `use-smth-hook` suggests `useEditSongModalHandlers` for async handlers
+in `EditSongModal`. Group handlers that share inputs. Keep each modal instance's
+state separate when extracting the hook.
+
+## errors and responses
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/no-vague-error-msg`](./oxlint-rules/no-vague-error-msg.js) | warn | An error message uses filler text or internal terms. Explain what failed and what the user can do next. |
+| [`local-rules/no-restricted-syntax`](./oxlint-rules/no-restricted-syntax.js) | warn | Client code calls `.json()` with no arguments. Use [`readJsonBody(response, action)`](./libs/errorText.ts) so an HTML response produces a useful error. |
+
+Both checks target TypeScript. The `.json()` check covers `components/`, `hooks/`,
+`libs/`, `providers/`, `app/(site)/` and `app/features/`. It leaves API route handlers alone.
+
+## environment
+
+Use placeholders in [`.env.example`](./.env.example) and declare the corresponding
+keys in [`env.d.ts`](./env.d.ts). Only the names and declaration order matter here.
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/envs-order`](./oxlint-rules/vars-order.js) | warn | The names or order in `ProcessEnv` differ from the example. Check which key is missing before changing either file. |
+| [`local-rules/no-defined-unused-envs`](./oxlint-rules/unused-declared-vars.js) | warn | A key listed in both files has no matching name in the scanned TypeScript files. Check external consumers before removing it. |
+| [`local-rules/no-undefined-used-envs`](./oxlint-rules/no-undeclared-envs.js) | warn | A `process.env.NAME` read lacks a `ProcessEnv` declaration. The rule skips `NODE_ENV`. |
+
+The first two rules report on `env.d.ts`. The last reports at the read in a `.ts`
+or `.tsx` file. Include `env.d.ts` when checking a declaration change.
+
+## project structure
+
+Oxlint runs these two checks once through [`next.config.js`](./next.config.js).
+Use `pnpm exec oxlint --no-ignore=vcs next.config.js` to run them directly.
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/no-pointless-folder`](./oxlint-rules/no-pointless-folder.js) | warn | Both `test/` and `tests/` exist at the project root. |
+| [`local-rules/no-unused-dependencies`](./oxlint-rules/no-unused-dependencies.js) | warn | A dependency in `package.json` has no detected use in the project. Check scripts, configuration and deployment tools before removing it. |
+
+## JavaScript and TypeScript
+
+### Variables and imports
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| `no-unused-vars` | warn | A binding is unused. The rule checks caught errors and values used only as types. In `.ts` and `.tsx` files, a leading underscore exempts parameters. |
+| `no-unused-expressions` | warn | An expression has no observable effect. |
+| `no-array-constructor` | error | An `Array` constructor call could use an array literal. |
+| `import/no-anonymous-default-export` | warn | A default export has no name. |
+| `no-var` | error | TypeScript code declares a variable with `var`. |
+| `prefer-const` | error | A TypeScript `let` binding is never reassigned. |
+| `prefer-rest-params` | error | TypeScript code uses `arguments` where a rest parameter works. |
+| `prefer-spread` | error | TypeScript code uses `.apply()` where spread syntax works. |
+
+### Type declarations and assertions
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| `typescript/ban-ts-comment` | error | A TypeScript directive suppresses a check in a prohibited way. |
+| `typescript/no-duplicate-enum-values` | error | Two enum members have the same literal value. |
+| `typescript/no-empty-object-type` | error | An empty object type or interface is too broad. |
+| `typescript/no-explicit-any` | error | A type explicitly uses `any`. |
+| `typescript/no-extra-non-null-assertion` | error | A non-null assertion is redundant. |
+| `typescript/no-misused-new` | error | A construct signature or constructor appears in the wrong declaration. |
+| `typescript/no-namespace` | error | Code declares a TypeScript namespace where a module would work. |
+| `typescript/no-non-null-asserted-optional-chain` | error | A non-null assertion discards the possibility of `undefined` from optional chaining. |
+| `typescript/no-require-imports` | error | Code imports a module with `require()`. |
+| `typescript/no-this-alias` | error | A variable captures `this` under another name. |
+| `typescript/no-unnecessary-type-constraint` | error | A generic constraint such as `extends unknown` adds no restriction. |
+| `typescript/no-unsafe-declaration-merging` | error | A merged class and interface can claim fields the class never initializes. |
+| `typescript/no-unsafe-function-type` | error | The broad `Function` type hides the call signature. |
+| `typescript/no-wrapper-object-types` | error | A boxed type such as `String` replaces the primitive `string`. |
+| `typescript/prefer-as-const` | error | A literal type assertion can use `as const`. |
+| `typescript/prefer-namespace-keyword` | error | An internal namespace uses the older `module` keyword. |
+| `typescript/triple-slash-reference` | error | A triple-slash reference bypasses the project's import conventions. |
+
+## React and JSX
+
+The React, compiler, import and accessibility overrides cover `.js`, `.jsx`, `.mjs`,
+`.ts`, `.tsx`, `.mts` and `.cts`. Two local JSX rules mark bindings as used so that
+`no-unused-vars` can account for references made through JSX.
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/display-name`](./oxlint-rules/react-jsx.js) | error | An anonymous component or React wrapper lacks a display name. |
+| [`local-rules/jsx-uses-react`](./oxlint-rules/react-jsx.js) | error | Marks the JSX factory and fragment bindings as used. |
+| [`local-rules/jsx-uses-vars`](./oxlint-rules/react-jsx.js) | error | Marks variables referenced by JSX tags as used. |
+| [`local-rules/no-deprecated`](./oxlint-rules/no-deprecated.js) | error | Code uses a deprecated React API. |
+| `react/jsx-key` | error | An element in a list lacks a key. |
+| `react/jsx-no-comment-textnodes` | error | Comment text would render as JSX content. |
+| `react/jsx-no-duplicate-props` | error | An element repeats a prop. |
+| `react/jsx-no-undef` | error | A JSX tag refers to a missing binding. |
+| `react/no-children-prop` | error | An element passes `children` as an explicit prop. |
+| `react/no-danger-with-children` | error | An element supplies both children and `dangerouslySetInnerHTML`. |
+| `react/no-direct-mutation-state` | error | Code assigns directly to a class component's state. |
+| `react/no-find-dom-node` | error | Code uses `findDOMNode`. |
+| `react/no-is-mounted` | error | Code calls `isMounted()`. |
+| `react/no-render-return-value` | error | Code relies on the value returned by `ReactDOM.render`. |
+| `react/no-string-refs` | error | A component uses a string ref. |
+| `react/no-unescaped-entities` | error | JSX text contains an unescaped special character. |
+| `react/require-render-return` | error | A class component's `render` method is missing a return. |
+| `react/rules-of-hooks` | error | A hook runs in the wrong place or in an inconsistent order. |
+| `react/exhaustive-deps` | warn | A hook's dependency list disagrees with the values the hook uses. |
+
+## React Compiler
+
+[`oxlint-rules/react-compiler.js`](./oxlint-rules/react-compiler.js) runs the compiler
+in lint mode. The rules share one analysis for each parsed file, so an editor change
+gets fresh results without a separate compiler run for every rule.
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| `react-compiler/static-components` | error | Code recreates a component during render. |
+| `react-compiler/use-memo` | error | A `useMemo` callback fails to return a value. |
+| `react-compiler/preserve-manual-memoization` | error | The compiler cannot preserve an existing memoization guarantee. |
+| `react-compiler/incompatible-library` | warn | A library API conflicts with compiler memoization. |
+| `react-compiler/immutability` | error | Code mutates props, state or another immutable value. |
+| `react-compiler/globals` | error | Rendering changes a global value. |
+| `react-compiler/refs` | error | Rendering reads or writes a ref in an unsafe way. |
+| `react-compiler/set-state-in-effect` | error | An effect synchronously sets state and forces another render. |
+| `react-compiler/error-boundaries` | error | A `try` block around JSX attempts to catch a child render error. |
+| `react-compiler/purity` | error | Rendering calls an impure function. |
+| `react-compiler/set-state-in-render` | error | A state update during render can cause a render loop. |
+| `react-compiler/unsupported-syntax` | warn | The compiler cannot process a language construct. |
+| `react-compiler/config` | error | The compiler configuration is invalid. |
+| `react-compiler/gating` | error | A setting that controls where compiled code runs is invalid. |
+
+## accessibility
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| `jsx-a11y/alt-text` | warn | An `img` or `Image` element lacks appropriate alternative text. |
+| `jsx-a11y/aria-props` | warn | An ARIA attribute name is invalid. |
+| `jsx-a11y/aria-proptypes` | warn | An ARIA attribute has the wrong kind of value. |
+| `jsx-a11y/aria-unsupported-elements` | warn | An element cannot take the supplied ARIA attributes or role. |
+| `jsx-a11y/role-has-required-aria-props` | warn | A role is missing a required ARIA attribute. |
+| `jsx-a11y/role-supports-aria-props` | warn | A role does not support one of the supplied ARIA attributes. |
+
+## Next.js
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/no-img-element`](./oxlint-rules/no-img-element.js) | warn | A plain `<img>` has attributes. The rule skips direct children of `<picture>` and certain metadata files. |
+| `nextjs/google-font-display` | warn | A Google Fonts URL lacks a suitable `display` setting. |
+| `nextjs/google-font-preconnect` | warn | A Google Fonts connection lacks the required preconnect hint. |
+| `nextjs/next-script-for-ga` | warn | Google Analytics uses a plain script tag. |
+| `nextjs/no-async-client-component` | warn | A client component is declared `async`. |
+| `nextjs/no-before-interactive-script-outside-document` | warn | A `beforeInteractive` script appears outside an allowed document or layout. |
+| `nextjs/no-css-tags` | warn | A stylesheet is included through a manual link tag. |
+| `nextjs/no-head-element` | warn | A page uses a raw `<head>` where Next.js manages the head. |
+| `nextjs/no-html-link-for-pages` | error | A plain anchor navigates to an internal page that should use `Link`. |
+| `nextjs/no-page-custom-font` | warn | A custom font loads for only one page. |
+| `nextjs/no-styled-jsx-in-document` | warn | A custom document contains `styled-jsx`. |
+| `nextjs/no-sync-scripts` | error | A synchronous script can block rendering. |
+| `nextjs/no-title-in-document-head` | warn | The custom document's `Head` contains a page title. |
+| `nextjs/no-typos` | warn | A Next.js data-fetching export appears to be misspelled. |
+| `nextjs/no-unwanted-polyfillio` | warn | A script requests polyfills that Next.js already provides. |
+| `nextjs/inline-script-id` | error | An inline `next/script` component lacks an ID. |
+| `nextjs/no-assign-module-variable` | error | A declaration assigns to the reserved `module` name. |
+| `nextjs/no-document-import-in-page` | error | Code imports `next/document` outside the custom document. |
+| `nextjs/no-duplicate-head` | error | A custom document renders more than one `Head`. |
+| `nextjs/no-head-import-in-document` | error | A custom document imports `next/head`. |
+| `nextjs/no-script-component-in-head` | error | A `next/script` component appears inside `next/head`. |
+
+## Change a rule
+
+### Decide what needs to change
+
+First reproduce the warning on one file. Read the message, inspect the highlighted
+expression and find a nearby example that should pass. For a real issue, make the
+smallest change that preserves behavior. If valid code triggers a warning, narrow
+the rule and keep the original failing case as a check against weakening it.
+
+For example, `no-call-result-call` should catch `getHandler()(id)` and allow
+`client.fetch().json()`. A fix that skips every nested call would miss the first case.
+
+When an exception is intentional, limit it to the relevant rule and line. Explain
+the reason so the next person knows when the exception can go away.
+
+```ts
+// oxlint-disable-next-line local-rules/no-defined-unused-envs -- The hosting service reads this key.
+HOSTING_SERVICE_ID: string
+```
+
+`reportUnusedDisableDirectives` is set to `warn`. Remove a directive once the code
+passes without it. If the same exception keeps appearing, check whether the rule
+can recognize that case directly.
+
+### Add a local rule
+
+Follow [`no-call-result-call.js`](./oxlint-rules/no-call-result-call.js) from its
+export through [the registry](./oxlint-rules/index.js) to [the config](./.oxlintrc.json).
+
+1. Create a CommonJS module in the relevant `oxlint-rules/` folder. Export an object keyed
+   by the rule ID. Put the messages in `meta.messages` and return the visitors from
+   `create(context)`. Report the smallest expression that shows the problem so the
+   editor underlines the right code.
+2. Spread the module into `rules` in `oxlint-rules/index.js`. For example,
+   `...require("./obvious/prefer-early-return")` registers `prefer-early-return`.
+   The plugin name supplies the `local-rules/` prefix.
+3. Enable the full ID in `rules` or an override for the intended files.
+   For example, `"local-rules/prefer-early-return": "warn"` belongs in the
+   override that covers `.js`, `.mjs`, `.cjs`, `.ts` and `.tsx`.
+4. Use `RuleTester` from `oxlint/plugins-dev`. Follow [the call examples](./tests/noCallResultCall.test.mjs)
+   for valid code, invalid code, JSX and TypeScript wrappers. For an automatic fix,
+   check the resulting code and make sure a second pass leaves it alone.
+5. Run the test for the rule, lint an affected source file and compare the
+   [project counts](#count-warnings). Update the table in this guide.
+
+```sh
+node --test tests/noCallResultCall.test.mjs
+pnpm exec oxlint --no-ignore=vcs components/EditSongModal.tsx
+pnpm lint
+```
+
+### Reuse the setup in another project
+
+Start with the Oxlint version in [`package.json`](./package.json). Copy the configuration,
+the plugins you intend to use and the helpers they import. The compiler plugin also
+needs `@babel/core` and `babel-plugin-react-compiler`. Adjust framework plugins,
+file patterns, client folders and the filenames used by repository-wide checks.
+Run `--print-config` and lint a representative file before choosing the warning limit.
+
+## Troubleshooting
+
+| Symptom | First check |
+| --- | --- |
+| The command prints only warnings and exits with a failure | `pnpm lint` sets `--max-warnings 0`. Use the [warning report](#count-warnings) to see which rules fired. |
+| A rule never runs | Check the plugin export, its full ID, the matching `overrides[].files` pattern and `ignorePatterns`. Check the file with `--debug files`. |
+| A plugin cannot load | Read the first missing module or path in the error. Check relative imports and the installed dependency versions. |
+| A folder or dependency warning appears on `next.config.js` | Those checks run there once per project. The message identifies the folder or package to inspect. |
+| Editing a file feels slow | Time the same file before and after the change with `time pnpm exec oxlint --no-ignore=vcs components/EditSongModal.tsx`. Compare with a full run. |
+
+Keep repository scans tied to one file. Check a file's name and extension before
+walking its syntax tree. When several rules need the same analysis, share it per
+parsed file so later edits to the same path get fresh results.
+
+## Review notes
+
+These are manual review ideas. The names below have no entries in the current
+Oxlint configuration.
+
+### Ownership and reuse
+
+- Find the real callers before moving a helper. Follow re-exports, aliases and
+  dynamic imports. Keep a single caller's helper private when possible. For two
+  features, place their common code with the closest owner that both can import.
+- A `shared` helper should work in another project without dragging along a route,
+  store or feature. Check its imports and behavior before moving it.
+- When two screens render the same block, extract the common UI and keep
+  screen-specific actions with each caller. Share state only when changes in one
+  instance should affect the other. Check both screens after the move.
+- For a deep import into another feature, expose the type or function through
+  its owner's public exports. Check for circular imports and update every caller
+  before removing the old path.
+
+| Topic | Review ideas |
+| --- | --- |
+| Imports and boundaries | `no-high-level-import`, `encapsulate-widget`, `require-widget-isolation`, `no-solo-importer`, `no-pointless-export`, `no-pointless-component` |
+| Store and hook dependencies | `no-zustand-types-in-store-file`, `no-fn-in-deps` |
+| Naming and repeated values | `no-vague-ctx-idx-names`, `no-throwaway-alias`, `prefer-shared-string-const`, `sdk-method-naming` |
+| Queries and errors | `no-duplicated-get-select`, `no-split-supabase-query`, `no-repeated-error-message`, `no-req-json-catch`, `no-rethrow-in-catch` |
+| Branches and formatting | `one-liner-arrow-fn`, `prefer-ternary`, `require-new-lines`, `no-duplicate-branch` |
+| JSX attributes | `attributes-order`, `style-before-classname`, `prefer-jsx-string-attribute` |
+| Styling | `no-export-const-classname`, `no-classname-partial-interpolation`, `no-danger-text-on-foreground-accent`, `no-unknown-width-or-height` |
+| Wording and comments | `no-banned-words`, `no-filename-header-comment`, `require-todo-feat-tag` |
+| Plan names and order | `require-plan-file-naming`, `require-plan-title-w-structure`, `require-plan-order`, `require-plan-ctrl-f` |
+| Plan content | `require-plan-legend-w-structure`, `require-long-plan-intro`, `require-merged-plan-todo-intro`, `require-plan-todo-w-structure` |
+| Plan tracking | `require-plan-tracker-w-structure`, `no-plan-past-testing-ends-at` |
