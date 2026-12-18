@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**104 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 24 and the React Compiler plugin provides 14. A rule can report many
+**125 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 45 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -74,6 +74,9 @@ and never need a rule entry in `.oxlintrc.json`.
 | [`isComponentFile.js`](./oxlint-rules/utils/isComponentFile.js) | Check for a capitalized `.tsx` filename and signs of JSX in the file. |
 | [`lineWidth.js`](./oxlint-rules/utils/lineWidth.js) | Preserve indentation, including tabs, when a fix moves code. |
 | [`functionBodyFingerprint.js`](./oxlint-rules/utils/functionBodyFingerprint.js) | Compare normalized function bodies. No enabled rule uses this helper. |
+| [`zustandStores.js`](./oxlint-rules/utils/zustandStores.js) | Resolve store factories, middleware, named creators, returned objects and TypeScript declarations in the current file. |
+| [`zustandFiles.js`](./oxlint-rules/utils/zustandFiles.js) | Identify imported store hooks and find other source files that use a store. |
+| [`messages.js`](./oxlint-rules/utils/messages.js) | Format suggestions and paths in rule messages. |
 
 Keep a helper in its rule until another module needs the same behavior.
 
@@ -96,12 +99,56 @@ When extracting a condition, keep any call that depends on a guard **after** the
 
 ## zustand
 
+All **22 Zustand rules** run at `warn` on `.ts` and `.tsx` files. To check a store
+and a component that reads it, run the following command.
+
+```sh
+pnpm exec oxlint --no-ignore=vcs hooks/usePlayer.ts components/MediaItem.tsx
+```
+
+### Store definitions
+
 | Rule | Level | What it checks |
 | --- | --- | --- |
-| [`local-rules/no-zustand-get-state-in-condition`](./oxlint-rules/no-zustand-get-state-in-condition.js) | warn | A direct `.getState()` call appears in an `if`, `else`, `switch` or ternary, including inside a branch. |
+| [`local-rules/zustand-no-in-hooks-folder`](./oxlint-rules/zustand/zustand-no-in-hooks-folder.js) | warn | A file directly under `hooks/` creates a Zustand store. Move the definition to `store/` and update its imports. |
+| [`local-rules/zustand-store-export-matches-filename`](./oxlint-rules/zustand/zustand-store-export-matches-filename.js) | warn | An exported store name differs from the filename. An `index` file can export several names. |
+| [`local-rules/zustand-creator-name-matches-store`](./oxlint-rules/zustand/zustand-creator-name-matches-store.js) | warn | A named creator differs from its hook name with `use` removed. For example, `useVolumeStore` expects `volumeStore`. |
+| [`local-rules/zustand-extract-set-type`](./oxlint-rules/zustand/zustand-extract-set-type.js) | warn | A named function with `set` as its first parameter declares inline function types for its first two parameters. Extract `SetState` and `GetState`. |
+| [`local-rules/zustand-no-await-in-store`](./oxlint-rules/zustand/zustand-no-await-in-store.js) | warn | An `async` function or `await` appears inside a creator whose first parameter is named `set`. Keep async work in a hook. |
+| [`local-rules/zustand-no-pointless-store`](./oxlint-rules/zustand/zustand-no-pointless-store.js) | warn | A small exported store has one apparent consumer or holds just one value. Check persistence and state lifetime before moving it. |
+| [`local-rules/zustand-require-method`](./oxlint-rules/zustand/zustand-require-method.js) | warn | A file with at least five `useState` pairs has a handler that only calls a setter. Check whether each component instance needs its own state. |
 
-This is the only enabled Zustand rule. It runs on `.ts` and `.tsx` files. It matches
-the method name without checking the import and skips callbacks nested in a branch.
+### Reading a store
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/zustand-no-selector`](./oxlint-rules/zustand/zustand-no-selector.js) | warn | A hook receives an inline selector such as `usePlayer(state => state.activeId)`. The project convention uses destructuring. A disable comment naming this rule also triggers a warning. |
+| [`local-rules/zustand-destructure`](./oxlint-rules/zustand/zustand-destructure.js) | warn | A property or method is read directly from `usePlayer().field` or `usePlayer()?.field`. Destructure the field by name. |
+| [`local-rules/zustand-no-top-level-getstate-in-hook`](./oxlint-rules/zustand/zustand-no-top-level-getstate-in-hook.js) | warn | A hook reads a snapshot directly in its body. Use a subscription when a change should trigger a render. |
+| [`local-rules/zustand-read-in-handler`](./oxlint-rules/zustand/zustand-read-in-handler.js) | warn | A subscription is used only by handlers or effects, or the whole store appears in a dependency list. Check whether the handler can read the value when it runs. |
+| [`local-rules/zustand-no-value-in-callback-deps`](./oxlint-rules/zustand/zustand-no-value-in-callback-deps.js) | warn | A destructured store value appears only in a `useCallback` and its dependencies. Check whether the callback can read the latest value directly. |
+| [`local-rules/no-zustand-get-state-in-condition`](./oxlint-rules/no-zustand-get-state-in-condition.js) | warn | A direct `.getState()` call appears in an `if`, `else`, `switch` or ternary, including inside a branch. This check matches the method name and skips nested callbacks. |
+
+### Updating state
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/zustand-state-require-setState`](./oxlint-rules/zustand/zustand-state-require-setState.js) | warn | A store contains only methods, or a setter writes to a field the store never declares. The rule skips keys it cannot determine. |
+| [`local-rules/zustand-state-setter-pairing`](./oxlint-rules/zustand/zustand-state-setter-pairing.js) | warn | A state field and its setter are separated, or a blank line is missing after a pair. The check covers the returned object and the local state type. |
+| [`local-rules/zustand-prefer-inline-setter`](./oxlint-rules/zustand/zustand-prefer-inline-setter.js) | warn | A multiline method has one statement that fits on one line within 130 characters. Comments and nested multi-statement blocks keep the block intact. |
+| [`local-rules/zustand-no-set-own-value`](./oxlint-rules/zustand/zustand-no-set-own-value.js) | warn | An effect passes a field's current value back to its own setter, directly or through a helper. |
+| [`local-rules/zustand-set-literal-needs-check`](./oxlint-rules/zustand/zustand-set-literal-needs-check.js) | warn | A store setter receives a fixed value without first checking the field. The rule skips setters called with different values in the same function. |
+
+### Persistence
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
+| [`local-rules/zustand-localstorage`](./oxlint-rules/zustand/zustand-localstorage.js) | warn | Code calls `localStorage.getItem` or `localStorage.setItem` directly. Review whether the value belongs in a persisted store. |
+| [`local-rules/zustand-persist-name`](./oxlint-rules/zustand/zustand-persist-name.js) | warn | The literal `name` supplied to `persist` differs from the named creator. Changing the key can make existing browser data inaccessible. |
+| [`local-rules/zustand-persist-named-store`](./oxlint-rules/zustand/zustand-persist-named-store.js) | warn | The first argument to `persist` is an inline store definition. A named creator or a callback that calls one is allowed. |
+| [`local-rules/zustand-persist-if-one-device`](./oxlint-rules/zustand/zustand-persist-if-one-device.js) | warn | A `use…Store` file persists fields written by a `useSet…` hook or an imported `…Fn` helper. Review which fields should stay on one device. |
+
+### Example of a conditional read
 
 Oxlint flags the store read in this condition.
 
@@ -125,23 +172,6 @@ function handlePlay() {
 
 If a branch needs the value only after an asynchronous operation, keep the read
 after that operation. Use a store subscription for values that drive rendering.
-
-### Zustand drafts
-
-These local drafts in `oxlint-rules/zustand/` are separate from the enabled rules.
-The [plugin registry](./oxlint-rules/index.js) and configuration omit them, so they
-produce no diagnostics. Some still need supporting helpers.
-
-| Topic | Draft files without the `.js` extension | Intent |
-| --- | --- | --- |
-| Store names | `zustand-creator-name-matches-store`, `zustand-store-export-matches-filename` | Match the creator, exported hook and filename. |
-| Store location and types | `zustand-no-in-hooks-folder`, `zustand-extract-set-type` | Keep store definitions out of `hooks/` and name the `set` and `get` parameter types. |
-| Render reads | `zustand-no-selector`, `zustand-destructure`, `zustand-no-top-level-getstate-in-hook` | Check selector calls, direct field access and snapshots taken while rendering. |
-| Handler reads | `zustand-read-in-handler`, `zustand-no-value-in-callback-deps` | Identify values needed only when a handler runs. |
-| Setters | `zustand-state-setter-pairing`, `zustand-state-require-setState`, `zustand-prefer-inline-setter` | Pair fields with setters, check which keys they write and simplify short setters. |
-| Redundant writes | `zustand-no-set-own-value`, `zustand-set-literal-needs-check` | Catch writes of the current value and unchecked resets to a fixed value. |
-| Ownership | `zustand-no-pointless-store`, `zustand-require-method`, `zustand-no-await-in-store` | Review single-consumer stores, handlers that only set state and async work inside a store. |
-| Persistence | `zustand-localstorage`, `zustand-persist-name`, `zustand-persist-named-store`, `zustand-persist-if-one-device` | Review direct storage access, storage keys, named creators and which data persists across devices. |
 
 ## components and hooks
 

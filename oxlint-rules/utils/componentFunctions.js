@@ -26,6 +26,46 @@ function getFunctionName(node) {
   return node.id?.name
 }
 
+function calleeName(call) {
+  if (call?.type !== "CallExpression") return
+  const { callee } = call
+  return callee.type === "Identifier" ? callee.name : callee.property?.name
+}
+
+function ownerNameOf(fn) {
+  if (fn.id) return fn.id.name
+  return getFunctionName(fn.parent.type === "CallExpression" ? fn.parent : fn)
+}
+
+function nearestEnclosingFunction(node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (isFunction(parent)) return parent
+  }
+}
+
+// Find the callback that contains a read, stopping at the component or hook that owns it.
+function outermostNestedFunction(node, owner) {
+  let callback = null
+  for (let parent = node.parent; parent && parent !== owner; parent = parent.parent) {
+    if (isFunction(parent)) callback = parent
+  }
+  return callback
+}
+
+const dependencyHooks = new Set(["useEffect", "useLayoutEffect", "useInsertionEffect", "useCallback", "useMemo"])
+
+function depsHookOf(node) {
+  // A dependency can be a whole object or a property read such as player?.activeId.
+  while (node.parent?.type === "ChainExpression" ||
+    (node.parent?.type === "MemberExpression" && node.parent.object === node)) {
+    node = node.parent
+  }
+  const array = node.parent
+  if (array?.type !== "ArrayExpression" || array.parent?.arguments?.[1] !== array) return
+  const name = calleeName(array.parent)
+  if (dependencyHooks.has(name)) return name
+}
+
 function getComponentName(node, context) {
   const extension = extname(context.filename)
   if (extension !== ".tsx" && extension !== ".jsx") return
@@ -50,4 +90,7 @@ function getComponentName(node, context) {
   return name[0].toUpperCase() + name.slice(1)
 }
 
-module.exports = { getComponentName, getFunctionName, isFunction, walk }
+module.exports = {
+  getComponentName, getFunctionName, isFunction, walk,
+  calleeName, ownerNameOf, nearestEnclosingFunction, outermostNestedFunction, depsHookOf,
+}
