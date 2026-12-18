@@ -12,13 +12,16 @@ import { DEFAULT_PLAYLIST_PRICE, isPlaylistPurchaseAvailable, parsePlaylistPrice
 export async function POST(request: Request) {
   const user = await requireCommerceUser()
   if (user instanceof NextResponse) return user
+
   try {
     const { playlist_id } = await request.json()
     if (!isId(playlist_id)) throw new Error("Invalid playlist.")
     const { data: playlist, error } = await admin.from("19_playlists").select("*").eq("id", playlist_id).maybeSingle()
     if (error) throw error
+
     if (!playlist || !isOwnerId(playlist.user_id) || playlist.visibility === "private")
       return NextResponse.json({ error: "Playlist not available." }, { status: 404 })
+
     if (isOwnerId(user.id)) throw new Error("You already have owner access.")
     const { data: config, error: configError } = await admin
       .from("19_playlist_commerce")
@@ -33,6 +36,7 @@ export async function POST(request: Request) {
       .eq("is_paid", true)
       .limit(1)
     if (paidTracksError) throw paidTracksError
+
     if (!isPlaylistPurchaseAvailable({
       paidSongCount: paidTracks?.length ?? 0,
       visibility: playlist.visibility,
@@ -41,6 +45,7 @@ export async function POST(request: Request) {
       if (!paidTracks?.length) throw new Error("This playlist has no paid tracks available to unlock.")
       throw new Error("This playlist is not available for purchase.")
     }
+
     const { data: owned, error: ownedError } = await admin
       .from("19_playlist_orders")
       .select("id")
@@ -56,17 +61,21 @@ export async function POST(request: Request) {
       parsePlaylistPrice(config?.price_cents ?? DEFAULT_PLAYLIST_PRICE)
     )
     if (order.status === "paid") return NextResponse.json({ purchased: true })
+
     if (order.status === "suspended")
       throw new Error(
         "This purchase has an open payment dispute. It cannot be purchased again until the dispute is resolved."
       )
+
     if (order.stripe_session_id) {
       const existing = await stripe.checkout.sessions.retrieve(order.stripe_session_id)
       if (existing.status === "open") return NextResponse.json({ sessionId: existing.id })
+
       if (existing.status === "complete") {
         const confirmed = await fulfillPlaylistCheckout(existing.id, user.id)
         return NextResponse.json({ purchased: confirmed?.status === "paid", pending: confirmed?.status === "pending" })
       }
+
       const { error: expireError } = await admin
         .from("19_playlist_orders")
         .update({ status: "expired" })
@@ -85,6 +94,7 @@ export async function POST(request: Request) {
         limit: 100,
       })
       const previous = sessions.data.find(s => s.metadata?.order_id === order.id)
+
       if (previous) {
         const { error: linkError } = await admin
           .from("19_playlist_orders")
@@ -100,8 +110,10 @@ export async function POST(request: Request) {
           .eq("status", "pending")
         if (expireError) throw expireError
       }
+
       throw new Error("Reconciling your previous checkout. Please try again shortly.")
     }
+
     const customer = await createOrRetrieveCustomer({ uuid: user.id, email: user.email ?? "" })
     const metadata = { kind: "playlist", order_id: order.id, playlist_id, user_id: user.id }
     const session = await stripe.checkout.sessions.create(

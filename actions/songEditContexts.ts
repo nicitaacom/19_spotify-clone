@@ -10,18 +10,21 @@ const getEditorCatalog = cache(async () => {
   const supabase = await createServerComponentClient()
   const catalog: { id: string | number; title: string; author: string; tags: string[] | null }[] = []
   const pageSize = 1000
+
   for (let start = 0; ; start += pageSize) {
     const { data, error } = await supabase.from("19_songs").select("id,title,author,tags").order("id").range(start, start + pageSize - 1)
     if (error) throw error
     catalog.push(...(data ?? []))
     if (!data || data.length < pageSize) break
   }
+
   return catalog
 })
 
 // Load editor data with the list, so opening the editor needs no extra requests.
 export async function withSongEditContexts(songs: Song[]): Promise<Song[]> {
   if (!songs.length) return songs
+
   try {
     const supabase = await createServerComponentClient()
     const { data: { user } } = await supabase.auth.getUser()
@@ -31,6 +34,7 @@ export async function withSongEditContexts(songs: Song[]): Promise<Song[]> {
     const wanted = new Set(songs.map(song => key(song.title, song.author)))
     const catalogById = new Map(catalog.map(song => [String(song.id), song]))
     const relatedByKey = new Map<string, typeof catalog>()
+
     for (const item of catalog) {
       const itemKey = key(item.title, item.author)
       if (!wanted.has(itemKey)) continue
@@ -38,6 +42,7 @@ export async function withSongEditContexts(songs: Song[]): Promise<Song[]> {
       group.push(item)
       relatedByKey.set(itemKey, group)
     }
+
     const related = Array.from(relatedByKey.values()).flat()
     const ids = Array.from(new Set([...songs.map(song => String(song.id)), ...related.map(song => String(song.id))]))
     const bySong = await getUserSongPlaylists(ids)

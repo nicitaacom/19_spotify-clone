@@ -6,6 +6,7 @@ import { isOwnerId } from "@/libs/getOwnerIds"
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string; songId: string }> }) {
   const user = await requireCommerceUser()
   if (user instanceof NextResponse) return user
+
   try {
     const { id, songId } = await params
     if (!isId(id) || !/^\d+$/.test(songId)) throw new Error("Invalid playlist track.")
@@ -16,6 +17,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
       .eq("id", id)
       .maybeSingle()
     if (playlistError) throw playlistError
+
     if (!playlist || (playlist.user_id !== user.id && !(isOwnerId(user.id) && isOwnerId(playlist.user_id)))) {
       return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
     }
@@ -30,6 +32,7 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     if (!memberIds.has(songId)) return NextResponse.json({ error: "Track not found in this playlist." }, { status: 404 })
     const paidMembers = (access ?? []).filter(item => item.is_paid && memberIds.has(String(item.song_id)))
     const onlyPaidSongId = paidMembers.length === 1 ? String(paidMembers[0].song_id) : null
+
     if (orders?.length && onlyPaidSongId === songId) {
       return NextResponse.json({ error: "Keep at least one paid track while this playlist has an active purchase." }, { status: 409 })
     }

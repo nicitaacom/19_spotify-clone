@@ -12,6 +12,7 @@ import { isStorageObjectPath } from "@/libs/storageObjectPath"
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireCommerceUser()
   if (user instanceof NextResponse) return user
+
   try {
     const { id } = await params
     if (!isId(id)) return NextResponse.json({ error: "Invalid playlist." }, { status: 400 })
@@ -23,6 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .eq("id", id)
       .maybeSingle()
     if (playlistError) return NextResponse.json({ error: errorText(playlistError) }, { status: 400 })
+
     if (!playlist || (playlist.user_id !== user.id && !(isOwnerId(user.id) && isOwnerId(playlist.user_id)))) {
       return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
     }
@@ -52,6 +54,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const { data: updated, error: updateError } = await (previousCover === null
       ? update.is("cover_image_path", null)
       : update.eq("cover_image_path", previousCover)).select("id").maybeSingle()
+
     if (updateError || !updated) {
       await admin.storage.from("images").remove([imagePath])
       if (updateError) return NextResponse.json({ error: errorText(updateError) }, { status: 400 })
@@ -62,6 +65,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { data: owners, error } = await admin.rpc("library_storage_owners", { p_bucket: "images", p_path: previousCover })
       if (!error && owners?.length === 0) await admin.storage.from("images").remove([previousCover])
     }
+
     return NextResponse.json({ cover_image_path: imagePath })
   } catch (error) {
     return NextResponse.json({ error: errorText(error) }, { status: 500 })

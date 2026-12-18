@@ -24,6 +24,7 @@ const searchSongsAndPlaylistsAction = async (
   ])
 
   if (typeof songs === "string") return songs
+
   if (playlistsError) {
     console.log("searchSongsAndPlaylistsAction playlists error - ", playlistsError.message)
     if (!songs.length) return `Playlist search failed. ${playlistsError.message}`

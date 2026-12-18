@@ -39,16 +39,19 @@ export default async function PlaylistDetailPage({ params, searchParams }: Playl
   const [resolvedParams, resolvedSearchParams] = await Promise.all([params, searchParams])
   let playlist = await getPlaylistBySlug(resolvedParams.slug)
   if (!playlist) playlist = await getPlaylistBySlug(resolvedParams.slug)
+
   if (!playlist) {
     notFound()
   }
 
   const viewer = await getViewer()
   const canManage = viewer.id === playlist.user_id || Boolean(playlist.commerce?.can_manage)
+
   if (canManage) {
     const songs = await withSongEditContexts(playlist.songs.map(item => item.song))
     playlist = { ...playlist, songs: playlist.songs.map((item, index) => ({ ...item, song: songs[index] })) }
   }
+
   const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
   const authorName = playlist.author.full_name || playlist.author.username
   const description = playlist.description?.trim() || DEFAULT_PLAYLIST_DESCRIPTION

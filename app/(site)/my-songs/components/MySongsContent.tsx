@@ -41,6 +41,7 @@ function SongRow({ song, playlists, onDelete, onUpdate }: {
   const handleDelete = async () => {
     if (!confirm(`Delete "${song.title}"? This cannot be undone.`)) return
     setDeleting(true)
+
     try {
       const response = await fetch(`/api/songs/${song.id}/delete`, { method: "DELETE" })
       if (!response.ok) throw new Error(await readHttpError(response, `Delete song ${song.id}`))
@@ -181,6 +182,7 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
   const songs = useMemo(() => songState.filter(song => !deletedIds.has(String(song.id))), [songState, deletedIds])
   const playlistMenuRef = useRef<HTMLDivElement>(null)
   useOnEscOrClickOutside(playlistMenuRef, () => setPlaylistMenuOpen(false), playlistMenuOpen)
+
   if (initialSongs !== sourceSongs) {
     setSourceSongs(initialSongs)
     setSongs(initialSongs)
@@ -188,13 +190,16 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
 
   const playlistChoices = useMemo(() => {
     const choices = new Map<string, { id: string; title: string; count: number }>()
+
     for (const song of songs) {
       for (const playlist of playlistsBySong[String(song.id)] ?? []) {
         const choice = choices.get(playlist.id)
+
         if (choice) choice.count++
         else choices.set(playlist.id, { id: playlist.id, title: playlist.title, count: 1 })
       }
     }
+
     return Array.from(choices.values()).sort((a, b) => a.title.localeCompare(b.title))
   }, [songs, playlistsBySong])
   const unassignedCount = useMemo(
@@ -221,6 +226,7 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
       })
   }, [songs, playlistsBySong, search, uploadCutoff, dateOrder, selectedPlaylistIds, includeUnassigned])
   const hasActiveFilters = Boolean(search.trim() || uploadRange !== "all" || dateOrder !== "newest" || selectedPlaylistIds.length || includeUnassigned)
+
   const clearFilters = () => {
     setSearch("")
     setUploadRange("all")
@@ -229,6 +235,7 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
     setSelectedPlaylistIds([])
     setIncludeUnassigned(false)
   }
+
   useEffect(() => {
     if (!isLoading && !user) {
       router.replace("/")
@@ -300,10 +307,22 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
               label="Uploaded"
               value={uploadRange}
               options={[
-                { value: "all", label: "Any time" },
-                { value: "7", label: "Past 7 days" },
-                { value: "30", label: "Past 30 days" },
-                { value: "365", label: "Past year" },
+                {
+                  value: "all",
+                  label: "Any time"
+                },
+                {
+                  value: "7",
+                  label: "Past 7 days"
+                },
+                {
+                  value: "30",
+                  label: "Past 30 days"
+                },
+                {
+                  value: "365",
+                  label: "Past year"
+                },
               ]}
               onChange={range => {
                 setUploadRange(range)
@@ -314,8 +333,14 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
               label="Sort by upload date"
               value={dateOrder}
               options={[
-                { value: "newest", label: "Newest first" },
-                { value: "oldest", label: "Oldest first" },
+                {
+                  value: "newest",
+                  label: "Newest first"
+                },
+                {
+                  value: "oldest",
+                  label: "Oldest first"
+                },
               ]}
               onChange={setDateOrder}
             />

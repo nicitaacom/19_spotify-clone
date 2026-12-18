@@ -6,6 +6,7 @@ const trackFields = [{ name: "title", label: "Title" }, { name: "author", label:
 function SongRequestFileField({ kind, uploaded }: { kind: SongRequestAssetKind; uploaded: boolean }) {
   const { label, formats, mimeTypes } = songRequestAssetRules[kind]
   const id = `request-${kind}`
+
   if (uploaded) {
     return (
       <div className="space-y-1.5 text-sm">

@@ -21,20 +21,24 @@ export async function GET(request: Request) {
 
     const params = new URL(request.url).searchParams
     const songRequestId = params.get("songRequestId")
+
     if (songRequestId !== null) {
       if (!isUploadId(songRequestId)) return songRequestJson({ error: "Invalid song request." }, 400)
       const suggestion = await getSongRequest(songRequestId)
       return songRequestJson({ id: suggestion?.published_song_id ?? null })
     }
+
     const title = params.get("title")?.trim() ?? ""
     const author = params.get("author")?.trim() ?? ""
     const size = Number(params.get("size"))
     const playlistId = params.get("playlistId") ?? ""
     const sinceMs = Number(params.get("since"))
     const uploadId = params.get("uploadId")
+
     if (uploadId !== null && !isUploadId(uploadId)) {
       return NextResponse.json({ error: "Invalid upload ID. Send the song again." }, { status: 400 })
     }
+
     if (!title || !author || !playlistId || !(size > 0) || !Number.isFinite(sinceMs)) {
       return NextResponse.json({ error: "Missing title, author, size, playlistId or since." }, { status: 400 })
     }

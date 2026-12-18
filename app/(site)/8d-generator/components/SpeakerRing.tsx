@@ -71,9 +71,11 @@ const SpeakerRing = ({
 
   const finishPointerInteraction = (event: PointerEvent<HTMLDivElement>) => {
     if (activePointerRef.current !== event.pointerId) return
+
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+
     activePointerRef.current = null
   }
 
@@ -106,6 +108,7 @@ const SpeakerRing = ({
     const tick = () => {
       const gains = getCurrentGains()
       const on = enabled
+
       chipRefs.current.forEach((el, i) => {
         if (!el) return
         const g = on ? gains[i] ?? 0 : 0
@@ -114,8 +117,10 @@ const SpeakerRing = ({
       })
 
       const dot = dotRef.current
+
       if (dot) {
         const { angle, radius } = getSourcePos()
+
         if (radius > 0.001) {
           const rad = ((angle - 90) * Math.PI) / 180 // -90 so 0° is at the top
           const r = DOT_MAX_RADIUS * radius * 100
@@ -125,11 +130,13 @@ const SpeakerRing = ({
           dot.style.left = "50%"
           dot.style.top = "50%"
         }
+
         dot.style.opacity = on ? "1" : "0.35"
       }
 
       rafRef.current = requestAnimationFrame(tick)
     }
+
     rafRef.current = requestAnimationFrame(tick)
 
     return () => {

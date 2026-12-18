@@ -119,6 +119,7 @@ export function use8dEngine(): EightDEngine {
 
   const stopCurrent = useCallback(() => {
     const src = sourceRef.current
+
     if (src) {
       // Detach onended BEFORE stopping (see useSlowReverbEngine §12.3): a manual stop
       // (pause / seek / new-file) must never run the natural-end handler, which resets
@@ -127,6 +128,7 @@ export function use8dEngine(): EightDEngine {
       try { src.stop() } catch {}
       try { src.disconnect() } catch {}
     }
+
     if (dryGainRef.current) { try { dryGainRef.current.disconnect() } catch {} }
     if (wetGainRef.current) { try { wetGainRef.current.disconnect() } catch {} }
     if (pannerRef.current) { try { pannerRef.current.disconnect() } catch {} }
@@ -204,6 +206,7 @@ export function use8dEngine(): EightDEngine {
       metadataRef.current = metadata
 
       let newArtUrl: string | null = null
+
       if (metadata.artData) {
         if (albumArtUrlRef.current) URL.revokeObjectURL(albumArtUrlRef.current)
         const artBlob = new Blob([metadata.artData], { type: metadata.artMime })
@@ -240,10 +243,12 @@ export function use8dEngine(): EightDEngine {
     } catch (err) {
       console.error("Decode failed", err)
       toast.error(`Could not decode "${file.name}". ${errorText(err)}`)
+
       if (albumArtUrlRef.current) {
         URL.revokeObjectURL(albumArtUrlRef.current)
         albumArtUrlRef.current = null
       }
+
       setAlbumArtUrl(null)
     }
   }, [stopCurrent])
@@ -277,6 +282,7 @@ export function use8dEngine(): EightDEngine {
     if (!buf) return
     const clamped = Math.max(0, Math.min(seconds, buf.duration))
     pausedOffsetSecRef.current = clamped
+
     if (isPlayingRef.current) {
       ctxRef.current?.resume().catch(() => {})
       playFromOffset(clamped)
@@ -313,10 +319,12 @@ export function use8dEngine(): EightDEngine {
 
   const clear = useCallback(() => {
     stopCurrent()
+
     if (ctxRef.current) {
       ctxRef.current.close().catch(() => {})
       ctxRef.current = null
     }
+
     if (albumArtUrlRef.current) {
       URL.revokeObjectURL(albumArtUrlRef.current)
       albumArtUrlRef.current = null

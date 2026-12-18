@@ -12,6 +12,7 @@ let hiddenInMemory = false
 
 function readHidden() {
   if (hiddenInMemory) return true
+
   try {
     return window.localStorage.getItem(HIDDEN_KEY) === "1"
   } catch {
@@ -26,11 +27,13 @@ function subscribeHidden(listener: () => void) {
 
 function hideRecommendation() {
   hiddenInMemory = true
+
   try {
     window.localStorage.setItem(HIDDEN_KEY, "1")
   } catch {
     // A host page can block storage. This document still hides the pill.
   }
+
   hiddenListeners.forEach(listener => listener())
 }
 
@@ -48,31 +51,38 @@ function useEmbedSong(
   useEffect(() => {
     const controller = new AbortController()
     missingRef.current = false
+
     const applySong = (id: string, title: string, href = "") => {
       setSongId(id)
       setTrack(title)
       setTrackHref(href)
     }
+
     const markMissing = () => {
       missingRef.current = true
       setTrack("Song not found")
       setTrackHref("")
       setPlayError("")
     }
+
     const fail = (error: unknown) => {
       if (missingRef.current) return
       setPlayError(errorText(error))
     }
+
     const rememberStream = (id: string) => {
       streamUrlRef.current = ""
+
       fetch(`/api/songs/${id}/play`, { signal: controller.signal, cache: "no-store" })
         .then(async response => {
           const bodyText = await response.text()
+
           if (!response.ok) {
             if (response.status === 404 || response.status === 403) {
               markMissing()
               return
             }
+
             throw new Error(httpErrorMessage({
               action: `Play song ${id}`,
               status: response.status,
@@ -82,6 +92,7 @@ function useEmbedSong(
               contentType: response.headers.get("content-type") ?? "",
             }))
           }
+
           const body = JSON.parse(bodyText) as { url?: string }
           if (!body.url) throw new Error(`Play song ${id} returned no audio address.`)
           streamUrlRef.current = body.url
@@ -94,14 +105,17 @@ function useEmbedSong(
 
     if (/^\d+$/.test(requestedSongId)) {
       rememberStream(requestedSongId)
+
       fetch(`/api/songs/${requestedSongId}`, { signal: controller.signal, cache: "no-store" })
         .then(async response => {
           const bodyText = await response.text()
+
           if (!response.ok) {
             if (response.status === 404 || response.status === 403) {
               markMissing()
               return
             }
+
             throw new Error(httpErrorMessage({
               action: `Song ${requestedSongId}`,
               status: response.status,
@@ -111,6 +125,7 @@ function useEmbedSong(
               contentType: response.headers.get("content-type") ?? "",
             }))
           }
+
           const body = JSON.parse(bodyText) as { song?: { title?: string; author?: string; href?: string } }
           const title = body.song?.title?.trim() || "Song"
           const author = body.song?.author?.trim()
@@ -120,14 +135,17 @@ function useEmbedSong(
           if (error instanceof Error && error.name === "AbortError") return
           fail(error)
         })
+
       return () => controller.abort()
     }
 
     const parameters = new URLSearchParams({ limit: "1" })
     if (tags) parameters.set("tags", tags)
+
     fetch(`/api/recommendations?${parameters.toString()}`, { signal: controller.signal })
       .then(async response => {
         const bodyText = await response.text()
+
         if (!response.ok) {
           throw new Error(httpErrorMessage({
             action: "Music recommendation",
@@ -138,19 +156,24 @@ function useEmbedSong(
             contentType: response.headers.get("content-type") ?? "",
           }))
         }
+
         const body = JSON.parse(bodyText) as { items?: { id: string; title: string; author: string; href?: string }[] }
         const item = body.items?.[0]
+
         if (!item) {
           setTrack("Add songId to the iframe address")
           setTrackHref("")
           return
         }
+
         let href = ""
+
         if (item.href) {
           const url = new URL(item.href, window.location.origin)
           url.searchParams.set("songId", String(item.id))
           href = `${url.pathname}${url.search}`
         }
+
         applySong(String(item.id), item.author ? `${item.author} — ${item.title}` : item.title, href)
         rememberStream(String(item.id))
       })
@@ -158,6 +181,7 @@ function useEmbedSong(
         if (error instanceof Error && error.name === "AbortError") return
         fail(error)
       })
+
     return () => controller.abort()
   }, [requestedSongId, tags, streamUrlRef, missingRef, setSongId, setTrack, setTrackHref, setPlayError])
 }
@@ -193,16 +217,20 @@ export default function EmbedClient() {
     const audio = audioRef.current ?? new Audio()
     audioRef.current = audio
     audio.onended = () => setIsPlaying(false)
+
     if (audio.src && !audio.paused) {
       audio.pause()
       setIsPlaying(false)
       return
     }
+
     const streamUrl = streamUrlRef.current
+
     if (!streamUrl) {
       setPlayError(`Play song ${songId} has no audio address yet.`)
       return
     }
+
     if (!audio.src) audio.src = streamUrl
     setPlayError("")
     setIsPlaying(true)
@@ -228,6 +256,7 @@ export default function EmbedClient() {
         className={`w-full min-w-0 max-w-full ${leaving ? "animate-slide-out-right" : "animate-slide-in-right"}`}
         onAnimationEnd={() => {
           if (!leaving) return
+
           if (persistCloseRef.current) hideRecommendation()
           else dismissRecommendation()
         }}>

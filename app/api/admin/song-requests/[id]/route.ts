@@ -30,6 +30,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   const { id } = await params
   if (!isId(id)) return songRequestJson({ error: "Suggestion not found." }, 404)
   const body = await request.json().catch(() => null)
+
   if (body?.action !== "approve" && body?.action !== "reject") {
     return songRequestJson({ error: "Choose approve or reject." }, 400)
   }

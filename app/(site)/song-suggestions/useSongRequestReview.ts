@@ -31,6 +31,7 @@ export function useSongRequestReview(
   const [confirmed, setConfirmed] = useState<QueueChanges>(() => ({ source: items, reviewed: new Set(), quotas: {} }))
   const [notice, setNotice] = useState<FeedbackState | null>(null)
   const [error, setError] = useState("")
+
   useEffect(() => () => {
     activeRequest.current?.abort()
     activeRequest.current = null
@@ -41,6 +42,7 @@ export function useSongRequestReview(
     : items.filter(item => item.id !== activity?.hiddenId && !confirmed.reviewed.has(item.id))
 
   const quotasByUser = { ...serverQuotas }
+
   if (confirmed.source !== items) {
     const quotas = Object.fromEntries(Object.entries(confirmed.quotas).filter(([userId, receipt]) => {
       const incoming = serverQuotas[userId]
@@ -51,6 +53,7 @@ export function useSongRequestReview(
     }))
     setConfirmed({ ...confirmed, source: items, quotas })
   }
+
   for (const [userId, receipt] of Object.entries(confirmed.quotas)) quotasByUser[userId] = receipt.quota
   if (activity?.quota) quotasByUser[activity.quota.user_id] = activity.quota
 
@@ -86,12 +89,14 @@ export function useSongRequestReview(
     if (!controller) return
 
     let refreshQueue = false
+
     try {
       const result = action.kind === "reset"
         ? await resetSongRequestAllowance(item.id, action.quota, controller.signal)
         : await sendSongRequestDecision(item.id, action.kind, controller.signal)
       if (controller.signal.aborted) return
       refreshQueue = true
+
       setConfirmed(previous => {
         const reviewed = new Set(previous.reviewed)
         if (hiddenId) reviewed.add(hiddenId)
@@ -99,6 +104,7 @@ export function useSongRequestReview(
         if (result.quota) confirmedQuotas[result.quota.user_id] = { quota: result.quota, reviewedId: hiddenId }
         return { ...previous, reviewed, quotas: confirmedQuotas }
       })
+
       if (action.kind === "reset") {
         if (result.quota) setNotice({ kind: "reset", submitter: item.submitter, quota: result.quota })
         return
@@ -107,6 +113,7 @@ export function useSongRequestReview(
       setNotice(action.kind === "approve"
         ? { kind: "approved", message: "Suggestion approved." }
         : { kind: "rejected", message: "Suggestion rejected." })
+
       if (action.kind === "approve") {
         setActivity({ label: "Opening Add a song…" })
         await openSongRequestUpload(item, controller.signal)
@@ -120,6 +127,7 @@ export function useSongRequestReview(
         if (pageAfterReview) router.replace(pageAfterReview)
         else router.refresh()
       }
+
       endReviewActivity(controller)
     }
   }
@@ -134,6 +142,7 @@ export function useSongRequestReview(
   const openApprovedSong = async (item: SongRequestReviewItem) => {
     const controller = beginReviewActivity({ label: "Opening Add a song…" })
     if (!controller) return
+
     try {
       await openSongRequestUpload(item, controller.signal)
     } catch (error) {

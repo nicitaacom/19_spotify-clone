@@ -17,11 +17,13 @@ const PlaylistCoverPicker = ({ playlistId }: { playlistId: string }) => {
     if (!file) return
     setBusy(true)
     setErrorMessage("")
+
     try {
       const body = new FormData()
       body.append("image", file)
       const response = await fetch(`/api/playlists/${playlistId}/cover`, { method: "POST", body })
       const bodyText = await response.text()
+
       if (!response.ok) {
         throw new Error(httpErrorMessage({
           action: `Playlist cover ${playlistId}`,
@@ -32,6 +34,7 @@ const PlaylistCoverPicker = ({ playlistId }: { playlistId: string }) => {
           contentType: response.headers.get("content-type") ?? "",
         }))
       }
+
       router.refresh()
     } catch (error) {
       setErrorMessage(errorText(error))

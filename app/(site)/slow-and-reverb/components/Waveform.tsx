@@ -51,13 +51,16 @@ const Waveform = ({
       let max = -1
       const start = i * bucketSize
       const end = Math.min(start + bucketSize, channel.length)
+
       for (let j = start; j < end; j++) {
         const v = channel[j]
         if (v < min) min = v
         if (v > max) max = v
       }
+
       peaks.push({ min, max })
     }
+
     return peaks
   }, [])
 
@@ -121,6 +124,7 @@ const Waveform = ({
 
     // Pass 1: neutral bars
     ctx.fillStyle = "#525252"
+
     for (let i = 0; i < barCount; i++) {
       const x = i * (barWidth + gap)
       const p = peaks[i]
@@ -138,6 +142,7 @@ const Waveform = ({
       ctx.clip()
 
       ctx.fillStyle = "#4ade80"
+
       for (let i = 0; i < barCount; i++) {
         const x = i * (barWidth + gap)
         const p = peaks[i]
@@ -146,11 +151,13 @@ const Waveform = ({
         const h = Math.max(1, bot - top)
         ctx.fillRect(x, top, barWidth, h)
       }
+
       ctx.restore()
     }
 
     // Update display time throttled
     const now = performance.now()
+
     if (now - lastDisplayTimeRef.current > 250 || !isPlaying) {
       lastDisplayTimeRef.current = now
       setCurrentTime(pos)
@@ -161,6 +168,7 @@ const Waveform = ({
   useEffect(() => {
     const loop = () => {
       draw()
+
       if (isPlaying) {
         rafRef.current = requestAnimationFrame(loop)
       }
@@ -201,10 +209,12 @@ const Waveform = ({
       setCurrentTime(t)
       requestAnimationFrame(draw)
     }
+
     const up = () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
     }
+
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up, { once: true })
   }

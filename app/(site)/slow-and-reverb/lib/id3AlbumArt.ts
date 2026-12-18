@@ -18,9 +18,11 @@ function decodeTextFrame(body: Uint8Array): string {
   const encoding = body[0]
   const payload = body.slice(1)
   let text: string
+
   if (encoding === 1 || encoding === 2) {
     // UTF-16 (with BOM) or UTF-16BE
     const label = encoding === 1 ? "utf-16" : "utf-16be"
+
     try {
       text = new TextDecoder(label).decode(payload)
     } catch {
@@ -38,19 +40,23 @@ function decodeTextFrame(body: Uint8Array): string {
 function afterPictureDescription(bytes: Uint8Array, start: number, end: number, encoding: number): number {
   const utf16 = encoding === 1 || encoding === 2
   const width = utf16 ? 2 : 1
+
   for (let pos = start; pos + width <= end; pos += width) {
     if (bytes[pos] === 0 && (!utf16 || bytes[pos + 1] === 0)) return pos + width
   }
+
   return end
 }
 
 function removeUnsynchronization(bytes: Uint8Array): Uint8Array {
   const result = new Uint8Array(bytes.length)
   let length = 0
+
   for (let i = 0; i < bytes.length; i++) {
     result[length++] = bytes[i]
     if (bytes[i] === 0xff && bytes[i + 1] === 0) i++
   }
+
   return result.slice(0, length)
 }
 
@@ -62,6 +68,7 @@ function removeUnsynchronization(bytes: Uint8Array): Uint8Array {
  */
 export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
   const empty: Id3Metadata = { artData: null, artMime: "image/jpeg", title: null, artist: null, album: null }
+
   try {
     const bytes = new Uint8Array(data)
     if (bytes.length < 10) return empty
@@ -77,6 +84,7 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
       ((bytes[8] & 0x7f) << 7) |
       (bytes[9] & 0x7f)
     const end = Math.min(10 + tagSize, bytes.length)
+
     if (bytes[5] & 0x40 && versionMajor !== 2) {
       const extendedSize = versionMajor === 4
         ? ((bytes[10] & 0x7f) << 21) | ((bytes[11] & 0x7f) << 14) | ((bytes[12] & 0x7f) << 7) | (bytes[13] & 0x7f)
@@ -87,6 +95,7 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
     const meta: Id3Metadata = { ...empty }
 
     const headerSize = versionMajor === 2 ? 6 : 10
+
     while (offset + headerSize <= end) {
       const frameID = versionMajor === 2
         ? String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2])
@@ -94,6 +103,7 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
       if (!frameID.trim() || frameID.includes("\0")) break
 
       let frameSize: number
+
       if (versionMajor === 2) {
         frameSize = (bytes[offset + 3] << 16) | (bytes[offset + 4] << 8) | bytes[offset + 5]
       } else if (versionMajor === 4) {
@@ -109,6 +119,7 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
           (bytes[offset + 6] << 8) |
           bytes[offset + 7]
       }
+
       if (frameSize <= 0 || offset + headerSize + frameSize > end) break
 
       const frameStart = offset + headerSize
@@ -118,6 +129,7 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
         let pos = frameStart
         const encoding = bytes[pos++]
         let mime: string
+
         if (frameID === "PIC") {
           const format = new TextDecoder("ascii").decode(bytes.slice(pos, pos + 3)).toUpperCase()
           mime = format === "PNG" ? "image/png" : format === "JPG" ? "image/jpeg" : `image/${format.toLowerCase()}`
@@ -128,10 +140,13 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
           mime = new TextDecoder("ascii").decode(bytes.slice(pos, mimeEnd)) || "image/jpeg"
           pos = mimeEnd + 1
         }
+
         pos++ // picture type
         pos = afterPictureDescription(bytes, pos, frameEnd, encoding)
+
         if (pos < frameEnd) {
           const imageData = (bytes[5] & 0x80) ? removeUnsynchronization(bytes.slice(pos, frameEnd)) : bytes.slice(pos, frameEnd)
+
           if (imageData.length > 0) {
             meta.artData = imageData
             meta.artMime = mime

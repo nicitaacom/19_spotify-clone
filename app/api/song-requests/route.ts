@@ -10,6 +10,7 @@ import { getSongRequestQuota, getSongRequestState, songRequestLimitResponse } fr
 export async function GET() {
   const user = await requireSongRequester()
   if (user instanceof NextResponse) return user
+
   try {
     return songRequestJson(await getSongRequestState(user.id))
   } catch (error) {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
   if (!isId(body?.id)) return songRequestJson({ error: "Start the suggestion form again." }, 400)
 
   let input: ReturnType<typeof parseSongRequestInput>
+
   try {
     input = parseSongRequestInput(body)
   } catch (error) {
@@ -45,14 +47,17 @@ export async function POST(request: Request) {
     if (data === "limit") return await songRequestLimitResponse(user.id)
     if (data === "expired") return songRequestJson({ error: "This draft expired. Start a new suggestion." }, 409)
     if (data === "draft_exists") return songRequestJson({ error: "You already have a draft. Finish or discard it first." }, 409)
+
     if (data === "submitted") {
       return songRequestJson({ quota: await getSongRequestQuota(user.id), draft: null, submitted: true })
     }
 
     const state = await getSongRequestState(user.id)
+
     if (state.draft?.id !== body.id.toLowerCase()) {
       return songRequestJson({ error: "This draft was closed. Refresh the form to continue." }, 409)
     }
+
     return songRequestJson({ ...state, submitted: false })
   } catch (error) {
     return songRequestError(error)

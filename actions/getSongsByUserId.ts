@@ -13,6 +13,7 @@ const getSongsByUserId = cache(async (): Promise<Song[]> => {
   if (sessionError && sessionError.message !== "Auth session missing!") {
     console.log(14, "session error in getSongsByUserId - ", sessionError.message)
   }
+
   if (sessionError || !userId) return []
 
   const { data, error } = await supabase

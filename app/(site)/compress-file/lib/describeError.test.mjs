@@ -9,6 +9,7 @@ test("describeError includes the name, message, and cause", () => {
   const error = new Error("decodeAudioData rejected the bytes")
   error.name = "EncodingError"
   error.cause = cause
+
   assert.equal(
     describeError(error),
     "EncodingError: decodeAudioData rejected the bytes. Cause: TypeError: buffer is detached.",

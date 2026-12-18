@@ -19,8 +19,16 @@ import { songSuggestionsLink } from "@/libs/songRequestLinks"
 
 const actionClassName = "inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon"
 const layouts = [
-  { value: "4:3", label: "Stretched", preview: "w-1/3" },
-  { value: "16:9", label: "Standard", preview: "w-1/4" },
+  {
+    value: "4:3",
+    label: "Stretched",
+    preview: "w-1/3"
+  },
+  {
+    value: "16:9",
+    label: "Standard",
+    preview: "w-1/4"
+  },
 ] as const satisfies readonly { value: LayoutPreset; label: string; preview: string }[]
 
 function SettingsSection({ title, description, icon: Icon, children }: {
@@ -120,6 +128,7 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
 
   const openCustomerPortal = async () => {
     setOpeningPortal(true)
+
     try {
       const { url } = await postData<{ url: string }>({ url: "/api/create-portal-link" })
       window.location.assign(url)

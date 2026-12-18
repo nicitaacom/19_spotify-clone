@@ -7,10 +7,13 @@ import type { Database } from "@/app/interfaces/types_db"
 
 export async function GET(request: Request) {
   let query
+
   try { query = recommendationQuery(new URL(request.url).searchParams) }
   catch (error) { return NextResponse.json({ error: errorText(error) }, { status: 400 }) }
+
   const headers = { "Cache-Control": "public, max-age=60, s-maxage=300" }
   if (!query.tags.length && !query.query) return NextResponse.json({ items: [], relatedTags: [] }, { headers })
+
   try {
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
       throw new Error("Public music query is missing NEXT_PUBLIC_SUPABASE_URL or NEXT_PUBLIC_SUPABASE_ANON_KEY.")

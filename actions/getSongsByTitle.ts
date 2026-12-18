@@ -12,6 +12,7 @@ const getSongsByTitle = async (title: string): Promise<Song[]> => {
 
   const supabase = await createServerComponentClient()
   const songs = await searchSongRows(supabase, normalizeSongSearchQuery(title))
+
   if (typeof songs === "string") {
     console.log("getSongsByTitle error - ", songs)
     return []

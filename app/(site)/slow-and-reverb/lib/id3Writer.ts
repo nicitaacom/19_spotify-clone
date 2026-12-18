@@ -53,7 +53,8 @@ function apicFrame(art: Uint8Array, mime: string): Uint8Array {
   const payload = new Uint8Array(1 + mimeBytes.length + 1 + 1 + 1 + art.length)
   let p = 0
   payload[p++] = 0x00 // text encoding (latin1) for the description
-  payload.set(mimeBytes, p); p += mimeBytes.length
+  payload.set(mimeBytes, p);
+  p += mimeBytes.length
   payload[p++] = 0x00 // mime null terminator
   payload[p++] = 0x03 // picture type: front cover
   payload[p++] = 0x00 // empty description + its null terminator
@@ -92,11 +93,13 @@ function utf16leWithBom(text: string): Uint8Array {
   const out = new Uint8Array(2 + text.length * 2)
   out[0] = 0xff // BOM (LE)
   out[1] = 0xfe
+
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i)
     out[2 + i * 2] = code & 0xff
     out[2 + i * 2 + 1] = (code >>> 8) & 0xff
   }
+
   return out
 }
 
@@ -111,9 +114,11 @@ function concat(parts: Uint8Array[]): Uint8Array {
   for (const p of parts) total += p.length
   const out = new Uint8Array(total)
   let offset = 0
+
   for (const p of parts) {
     out.set(p, offset)
     offset += p.length
   }
+
   return out
 }

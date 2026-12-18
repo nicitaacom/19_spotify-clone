@@ -16,6 +16,7 @@ export default function DeletePlaylistButton({ id, title, disabled = false }: { 
   const remove = async () => {
     if (deletePending.current) return
     deletePending.current = true
+
     try {
       if (!(await openModal("areYouSureDeletePlaylist", { title }))) return
       setBusy(true)

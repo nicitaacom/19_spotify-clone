@@ -16,6 +16,7 @@ export function backupRequestError(error: unknown) {
 
 export async function readBackupPages<T>(read: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
   const rows: T[] = []
+
   for (let start = 0; ; start += BACKUP_PAGE_SIZE) {
     const { data, error } = await read(start, start + BACKUP_PAGE_SIZE - 1)
     if (error) throw error
@@ -38,9 +39,11 @@ export async function signBackupDownloads(bucket: BackupBucket, paths: unknown[]
   if (!requested.size) return urlsByPath
   const { data, error } = await commerceAdmin.storage.from(bucket).createSignedUrls(Array.from(requested), expiresIn)
   if (error) throw error
+
   for (const file of data ?? []) {
     if (file.path && requested.has(file.path) && file.signedUrl && !file.error) urlsByPath.set(file.path, file.signedUrl)
   }
+
   return urlsByPath
 }
 
@@ -51,36 +54,45 @@ function validateColumn(config: BackupTableConfig, column: string, value: unknow
     } else if (isId(value)) {
       return value.toLowerCase()
     }
+
     throw new Error(`Invalid ${column}.`)
   }
+
   if (column.endsWith("_path")) {
     if (value === null || isStorageObjectPath(value)) return value
     throw new Error(`Invalid storage object path in ${column}.`)
   }
+
   if (column === "visibility") {
     if (value === "public" || value === "unlisted" || value === "private") return value
     throw new Error("Invalid playlist visibility.")
   }
+
   if (column === "slug") {
     if (typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/.test(value)) return value
     throw new Error("Invalid playlist URL slug.")
   }
+
   if (column === "price_cents") return parsePlaylistPrice(value)
   if (column === "youtube_url") return normalizeYoutubePlaylist(value)
+
   if (column === "is_paid" || column === "requires_login" || column === "sales_enabled") {
     if (value === true || value === "true") return true
     if (value === false || value === "false") return false
     throw new Error(`Invalid ${column} setting.`)
   }
+
   if (column === "tags") {
     if (Array.isArray(value) && value.length <= 256 && value.every(tag => typeof tag === "string" && tag.length <= 1000)) return value as string[]
     throw new Error("Invalid song tags.")
   }
+
   if (column === "position" || column === "size_bytes") {
     if (column === "size_bytes" && value === null) return null
     if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && (column !== "position" || value <= 2147483647)) return value
     throw new Error(`Invalid ${column}.`)
   }
+
   if (value === null || (typeof value === "string" && value.length <= 10000)) return value
   throw new Error(`Invalid ${column}.`)
 }
@@ -94,6 +106,7 @@ export function validateRestoreRows(config: BackupTableConfig, rows: unknown[], 
   return rows.map((input, index) => {
     if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(`Row ${index + 1} must be an object.`)
     const row: RestoreRow = {}
+
     for (const column of config.columns) {
       if (column === "user_id") row.user_id = userId
       else if (Object.hasOwn(input, column)) row[column] = validateColumn(config, column, (input as Record<string, unknown>)[column])

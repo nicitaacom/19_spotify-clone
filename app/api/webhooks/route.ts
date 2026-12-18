@@ -79,11 +79,13 @@ export async function POST(request: Request) {
           break
         case "checkout.session.expired": {
           const session = event.data.object as Stripe.Checkout.Session
+
           if (session.metadata?.kind === "playlist") {
             const { error } = await commerceAdmin.from("19_playlist_orders").update({ status: "expired" })
               .eq("id", session.metadata.order_id).eq("status", "pending")
             if (error) throw error
           }
+
           break
         }
         case "charge.refunded":

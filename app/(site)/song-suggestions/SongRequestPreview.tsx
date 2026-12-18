@@ -17,6 +17,7 @@ export default function SongRequestPreview({ media, title }: { media: SongReques
       </div>
     )
   }
+
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-3">
       <Image src={media.cover.url} unoptimized width={64} height={64} alt={`Cover for ${title}`}

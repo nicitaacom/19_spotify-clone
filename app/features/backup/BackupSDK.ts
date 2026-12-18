@@ -108,6 +108,7 @@ async function readCsvEntries(file: File): Promise<Record<string, string>> {
   }
 
   let tarBytes: Uint8Array
+
   try {
     tarBytes = await gunzipBufferClient(new Uint8Array(await file.arrayBuffer()))
   } catch (error: unknown) {
@@ -116,9 +117,11 @@ async function readCsvEntries(file: File): Promise<Record<string, string>> {
 
   const entries = parseTar(Buffer.from(tarBytes))
   const csvEntries: Record<string, string> = Object.create(null)
+
   for (const [name, buf] of Array.from(entries)) {
     if (name.endsWith(".csv")) csvEntries[name.replace(/\.csv$/i, "")] = buf.toString("utf8")
   }
+
   return csvEntries
 }
 
@@ -136,8 +139,10 @@ function coerceRowsForImport(config: BackupTableConfig, rows: Record<string, str
 
   return rows.map((row, rowIndex) => {
     const coerced: Record<string, unknown> = { ...row }
+
     for (const [column, value] of Object.entries(row)) {
       if (value === null) continue
+
       if (numericColumns.has(column)) {
         coerced[column] = value === "" ? null : Number(value)
       } else if (parseJsonColumns.has(column)) {
@@ -148,6 +153,7 @@ function coerceRowsForImport(config: BackupTableConfig, rows: Record<string, str
         }
       }
     }
+
     return coerced
   })
 }
@@ -164,12 +170,14 @@ export async function importTables(
 ): Promise<TablesImportResult> {
   // Gather CSV text per table across all inputs (later files override earlier ones for a table).
   const csvByTable: Record<string, string> = Object.create(null)
+
   for (const file of files) {
     const entries = await readCsvEntries(file)
     Object.assign(csvByTable, entries)
   }
 
   const tablesToImport = BACKUP_TABLES.filter(table => csvByTable[table.name] !== undefined)
+
   if (tablesToImport.length === 0) {
     const example = BACKUP_TABLES[0]?.name ?? "table"
     throw new Error(`No table CSV files found — expected files like ${example}.csv, either loose or inside a .tar.gz archive.`)
@@ -183,6 +191,7 @@ export async function importTables(
     onProgress(done, tablesToImport.length, `Restoring ${table.name}…`)
 
     let rows: Record<string, unknown>[]
+
     try {
       rows = coerceRowsForImport(table, parseCsv(csvByTable[table.name]))
     } catch (error: unknown) {
@@ -256,11 +265,13 @@ export async function exportFiles(
 
   const tarChunks: Buffer[] = []
   const contentTypes: Record<string, string> = {}
+
   for (const { file, buf } of packed) {
     if (!buf) continue
     addTarEntry(tarChunks, `storage/${file.bucket}/${file.path}`, buf)
     contentTypes[`${file.bucket}/${file.path}`] = file.contentType
   }
+
   addTarEntry(tarChunks, "storage-content-types.json", Buffer.from(JSON.stringify(contentTypes), "utf8"))
 
   const tarBuf = finalizeTar(tarChunks)
@@ -297,6 +308,7 @@ export async function importFiles(
   onProgress(0, 0, "Reading archive…")
 
   let tarBytes: Uint8Array
+
   try {
     tarBytes = await gunzipBufferClient(new Uint8Array(await file.arrayBuffer()))
   } catch (error: unknown) {
@@ -307,6 +319,7 @@ export async function importFiles(
 
   // Collect every storage/<bucket>/<path> entry, keeping its raw bytes in browser memory only.
   const archiveFiles: ArchiveFile[] = []
+
   for (const [name, buf] of Array.from(entries)) {
     if (!name.startsWith("storage/")) continue
     const withoutPrefix = name.slice("storage/".length)
@@ -314,6 +327,7 @@ export async function importFiles(
     if (slashIndex === -1) continue
     const bucket = withoutPrefix.slice(0, slashIndex)
     const path = withoutPrefix.slice(slashIndex + 1)
+
     archiveFiles.push({
       bucket,
       path,
@@ -356,6 +370,7 @@ export async function importFiles(
         if (!firstSkipReason) firstSkipReason = `${uploadItem.bucket}/${uploadItem.path}: ${uploadItem.reason}`
         continue
       }
+
       if (!archiveFile) {
         bumpStat(uploadItem.bucket, "failed")
         continue
@@ -363,6 +378,7 @@ export async function importFiles(
 
       onProgress(done, archiveFiles.length, `Uploading ${uploadItem.bucket}/${uploadItem.path.split("/").pop()}…`)
       const uploadBlob = new Blob([archiveFile.bytes], { type: archiveFile.contentType })
+
       try {
         await uploadToSignedUrlWithProgress(uploadItem.signedUrl, uploadBlob, () => {})
         bumpStat(uploadItem.bucket, "files")
@@ -377,6 +393,7 @@ export async function importFiles(
   // user sees what landed and what didn't, rather than a blanket failure.
   const totalUploaded = Object.values(bucketStats).reduce((sum, stat) => sum + stat.files, 0)
   const failure = Object.values(firstErrorByBucket)[0] || firstSkipReason
+
   if (totalUploaded === 0) {
     throw new Error(failure || "No files were uploaded — every path was skipped (import tables first so the files are recognized as yours).")
   }

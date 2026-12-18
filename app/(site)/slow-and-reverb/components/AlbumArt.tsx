@@ -99,6 +99,7 @@ export default function AlbumArt({
 
       rafRef.current = requestAnimationFrame(tick)
     }
+
     rafRef.current = requestAnimationFrame(tick)
 
     return () => {

@@ -21,6 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     } = await client.auth.getUser()
     const userId = user?.is_anonymous ? null : user?.id ?? null
     const access = (await getSongAccess([id], { id: userId })).get(id)
+
     if (!access?.can_play)
       return NextResponse.json(
         { error: access?.login_required ? "Sign in to listen to this song." : "Purchase a playlist containing this song to listen.", unlock_slug: access?.unlock_slug },

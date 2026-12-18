@@ -6,10 +6,13 @@ import { commerceAdmin as admin } from "@/libs/commerceAdmin"
 export async function POST(request: Request) {
   const user = await requireCommerceUser()
   if (user instanceof NextResponse) return user
+
   try {
     const { session_id, playlist_id } = await request.json()
+
     if (!isId(playlist_id) || typeof session_id !== "string" || !/^cs_[a-zA-Z0-9_]+$/.test(session_id))
       throw new Error("Invalid payment reference.")
+
     const { data: order, error } = await admin
       .from("19_playlist_orders")
       .select("id")

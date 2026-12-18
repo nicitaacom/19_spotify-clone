@@ -5,14 +5,46 @@ export interface Speaker {
 }
 
 export const SPEAKERS: readonly Speaker[] = [
-  { id: "front", label: "Front", angleDeg: 0 },
-  { id: "front-right", label: "Front Right", angleDeg: 45 },
-  { id: "right", label: "Right", angleDeg: 90 },
-  { id: "rear-right", label: "Rear Right", angleDeg: 135 },
-  { id: "rear", label: "Rear", angleDeg: 180 },
-  { id: "rear-left", label: "Rear Left", angleDeg: 225 },
-  { id: "left", label: "Left", angleDeg: 270 },
-  { id: "front-left", label: "Front Left", angleDeg: 315 },
+  {
+    id: "front",
+    label: "Front",
+    angleDeg: 0
+  },
+  {
+    id: "front-right",
+    label: "Front Right",
+    angleDeg: 45
+  },
+  {
+    id: "right",
+    label: "Right",
+    angleDeg: 90
+  },
+  {
+    id: "rear-right",
+    label: "Rear Right",
+    angleDeg: 135
+  },
+  {
+    id: "rear",
+    label: "Rear",
+    angleDeg: 180
+  },
+  {
+    id: "rear-left",
+    label: "Rear Left",
+    angleDeg: 225
+  },
+  {
+    id: "left",
+    label: "Left",
+    angleDeg: 270
+  },
+  {
+    id: "front-left",
+    label: "Front Left",
+    angleDeg: 315
+  },
 ] as const
 
 export const SPEAKER_COUNT = 8
@@ -47,6 +79,7 @@ export function weightsForPosition(angleDeg: number, radius: number): number[] {
 export function weightedPosition(weights: number[]): { x: number; y: number; z: number; radius: number } {
   let x = 0
   let z = 0
+
   for (let i = 0; i < SPEAKER_COUNT; i++) {
     const w = Math.max(0, Math.min(1, weights[i] ?? 0))
     if (w <= 0) continue
@@ -54,10 +87,12 @@ export function weightedPosition(weights: number[]): { x: number; y: number; z: 
     x += p.x * w
     z += p.z * w
   }
+
   x /= POSITION_VECTOR_SCALE
   z /= POSITION_VECTOR_SCALE
 
   const magnitude = Math.hypot(x, z)
+
   if (magnitude > 1) {
     x /= magnitude
     z /= magnitude

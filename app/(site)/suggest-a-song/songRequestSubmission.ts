@@ -43,6 +43,7 @@ export async function uploadSongRequestDraftFiles(
   onFileStored: (draft: SongRequestDraft) => void,
 ) {
   let currentDraft = draft
+
   for (const kind of songRequestAssetKinds) {
     if (currentDraft[`${kind}_uploaded`]) continue
     const file = files[kind]

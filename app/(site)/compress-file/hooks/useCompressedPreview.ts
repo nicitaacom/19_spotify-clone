@@ -106,6 +106,7 @@ export function useCompressedPreview(args: {
     if (seconds < 0.05 || kbpsRef.current == null) return null
     const job = (async (): Promise<KeptChunk | null> => {
       const started = performance.now()
+
       try {
         const mp3 = await encodeRef.current(startSec, seconds)
         if (!mp3 || generationRef.current !== generation) return null
@@ -115,10 +116,12 @@ export function useCompressedPreview(args: {
         return kept
       } catch (error) {
         console.error(`Could not prepare the ${kbpsRef.current} kbps preview from ${Math.floor(startSec)}s`, error)
+
         toast.error(
           `Could not prepare the ${kbpsRef.current} kbps preview from ${Math.floor(startSec)}s. ${describeError(error)}`,
           { id: "compress-preview" },
         )
+
         return null
       }
     })()
@@ -166,30 +169,38 @@ export function useCompressedPreview(args: {
     const ctx = audioContext()
     void ctx.resume()
     const chunk = cached ?? await takeChunk(start, generation)
+
     if (!chunk || generationRef.current !== generation || playTokenRef.current !== token) {
       if (generationRef.current === generation && playTokenRef.current === token) {
         playingRef.current = false
         setPlaying(false)
         setPreparing(false)
       }
+
       return
     }
+
     let sound = chunk.sound
+
     if (!sound) {
       try {
         sound = await ctx.decodeAudioData(await chunk.mp3.arrayBuffer())
       } catch (error) {
         console.error(`Could not play the ${kbpsRef.current} kbps preview from ${Math.floor(start)}s`, error)
+
         toast.error(
           `Could not play the ${kbpsRef.current} kbps preview from ${Math.floor(start)}s. ${describeError(error)}`,
           { id: "compress-preview" },
         )
+
         setPreparing(false)
         return
       }
+
       if (generationRef.current !== generation || playTokenRef.current !== token) return
       chunk.sound = sound
     }
+
     stopNode()
     const gain = gainRef.current
     if (!gain) return
@@ -206,6 +217,7 @@ export function useCompressedPreview(args: {
       if (!playingRef.current || playTokenRef.current !== token) return
       const next = chunk.startSec + chunk.seconds
       chunk.sound = undefined
+
       if (next >= durationRef.current - 0.05) {
         playingRef.current = false
         pausedAtRef.current = durationRef.current
@@ -214,6 +226,7 @@ export function useCompressedPreview(args: {
         stopWatch()
         return
       }
+
       void playFromRef.current(next)
     }
     const when = ctx.currentTime
@@ -252,10 +265,12 @@ export function useCompressedPreview(args: {
   const toggle = useCallback(() => {
     const ctx = audioContext()
     void ctx.resume()
+
     if (playingRef.current) {
       pause()
       return
     }
+
     void playFrom(pausedAtRef.current)
   }, [audioContext, pause, playFrom])
 
@@ -272,6 +287,7 @@ export function useCompressedPreview(args: {
         void playFrom(pos)
         return
       }
+
       if (kbpsRef.current == null) return
       void takeChunk(chunkStartSec(pos), generationRef.current)
     }, 300)
@@ -307,11 +323,13 @@ export function useCompressedPreview(args: {
     stopWatchRef.current()
     let resume = playingRef.current
     let pos = playingRef.current ? getPositionRef.current() : pausedAtRef.current
+
     if (fileRef.current !== fileName) {
       fileRef.current = fileName
       pos = 0
       resume = false
     }
+
     pausedAtRef.current = pos
     playingRef.current = false
     const hold = holdRef.current

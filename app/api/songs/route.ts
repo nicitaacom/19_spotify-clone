@@ -60,12 +60,14 @@ async function waitForSameSong(findSameSong: () => Promise<SongUploadConflict | 
     if (sameSong) return sameSong
     await new Promise(resolve => setTimeout(resolve, 1000))
   }
+
   return null
 }
 
 export async function POST(request: Request) {
   let slotPath = ""
   let tags: string[] = []
+
   try {
     const auth = await requireUser(request)
     if (auth instanceof NextResponse) return auth
@@ -92,9 +94,11 @@ export async function POST(request: Request) {
     const replaceSongId = replaceValue === null ? null : Number(replaceValue)
     const uploadId = formData.get("uploadId")
     const songRequestId = formData.get("songRequestId")
+
     if (songRequestId !== null && (!isUploadId(songRequestId) || !isUploadId(uploadId))) {
       return songRequestJson({ error: "Open the approved suggestion again before uploading." }, 400)
     }
+
     if (
       (replaceValue !== null &&
         (typeof replaceValue !== "string" || !Number.isSafeInteger(replaceSongId) || Number(replaceSongId) <= 0)) ||
@@ -102,6 +106,7 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json({ error: "Invalid upload or replacement ID. Choose the song again." }, { status: 400 })
     }
+
     try {
       tags = parseSongTags(formData.get("tags"))
     } catch (error) {
@@ -117,22 +122,29 @@ export async function POST(request: Request) {
       ].filter(Boolean)
       return NextResponse.json({ error: `Missing: ${missing.join(", ")}` }, { status: 400 })
     }
+
     const extension = songFile.name.split(".").pop()?.toLowerCase()
     const expectedContentType = extension && Object.hasOwn(SONG_CONTENT_TYPES, extension) ? SONG_CONTENT_TYPES[extension] : undefined
     const contentType = songFile.type.toLowerCase()
+
     if (!expectedContentType || contentType !== expectedContentType) {
       return NextResponse.json({ error: "Choose an MP3 or M4A file." }, { status: 400 })
     }
+
     if (songFile.size === 0 || songFile.size > MAX_SONG_UPLOAD_BYTES) {
       return NextResponse.json({ error: "Audio exceeds the 50 MB upload limit." }, { status: 400 })
     }
+
     if (typeof playlistId !== "string" || !playlistId || playlistId.length > 36) {
       return NextResponse.json({ error: "Select a playlist before uploading." }, { status: 400 })
     }
+
     const rejectedImage = imageFileError(imageFile)
+
     if (rejectedImage) {
       return NextResponse.json({ error: rejectedImage }, { status: 400 })
     }
+
     if (playlistId) {
       const { data: playlist, error } = await supabaseAdmin
         .from("19_playlists")
@@ -140,6 +152,7 @@ export async function POST(request: Request) {
         .eq("id", playlistId)
         .maybeSingle()
       if (error) return NextResponse.json({ error: errorText(error) }, { status: 500 })
+
       if (!playlist || playlist.user_id !== auth.userId) {
         return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
       }
@@ -147,13 +160,16 @@ export async function POST(request: Request) {
 
     if (isUploadId(songRequestId)) {
       const suggestion = await getSongRequest(songRequestId)
+
       if (suggestion?.status !== "approved") {
         return songRequestJson({ error: "Approve this song request before adding it to the catalog." }, 409)
       }
+
       if (suggestion.published_at) {
         if (!suggestion.published_song_id) {
           return songRequestJson({ error: "The song added from this request was removed from the catalog." }, 409)
         }
+
         await cleanupSongRequestMedia(songRequestId)
         return songRequestJson({ success: true, id: suggestion.published_song_id })
       }
@@ -171,14 +187,17 @@ export async function POST(request: Request) {
             .eq("user_id", auth.userId)
             .maybeSingle()
     if (replacementError) throw replacementError
+
     if (replaceSongId !== null && !replacement) {
       return NextResponse.json(
         { error: "The song to replace was removed or belongs to another account. Upload with a new name instead." },
         { status: 404 },
       )
     }
+
     const findSameSong = createSongDuplicateCheck(auth.userId, songTitle, songAuthor, songFile, replaceSongId)
     const sameSong = await findSameSong()
+
     if (sameSong && sameSong.id !== replaceSongId) {
       return songConflict(sameSong)
     }
@@ -187,6 +206,7 @@ export async function POST(request: Request) {
       ? `upload-lock/replace-${replacement.id}`
       : uploadSlotPath(songTitle, songAuthor)
     const slot = await claimUploadSlot(slotName)
+
     if (slot === "busy") {
       if (replacement) {
         return NextResponse.json(
@@ -194,12 +214,16 @@ export async function POST(request: Request) {
           { status: 409 },
         )
       }
+
       const waited = await waitForSameSong(findSameSong)
+
       if (!waited) {
         return NextResponse.json({ error: "This song is already uploading. Wait for it to finish." }, { status: 409 })
       }
+
       return songConflict(waited)
     }
+
     slotPath = slotName
 
     const uniqueID = isUploadId(uploadId) ? uploadId : uniqid()
@@ -223,6 +247,7 @@ export async function POST(request: Request) {
       upsert: false,
       contentType,
     })
+
     if (songError) {
       return NextResponse.json({ error: `Song storage upload failed. ${errorText(songError)}` }, { status: 400 })
     }
@@ -232,6 +257,7 @@ export async function POST(request: Request) {
       upsert: false,
       contentType: imageFile.type.toLowerCase(),
     })
+
     if (imageError) {
       await supabaseAdmin.storage.from("songs").remove([songPath])
       return NextResponse.json({ error: `Image storage upload failed. ${errorText(imageError)}` }, { status: 400 })
@@ -246,6 +272,7 @@ export async function POST(request: Request) {
       ])
       throw error
     })
+
     if (repeatedSong && repeatedSong.id !== replaceSongId) {
       await Promise.all([
         supabaseAdmin.storage.from("songs").remove([songPath]),
@@ -278,6 +305,7 @@ export async function POST(request: Request) {
       let addedPlaylistLink = false
       let accessChanged = false
       let previousAccess: { is_paid: boolean; requires_login: boolean } | null = null
+
       try {
         const [{ data: membership, error: membershipError }, access] = await Promise.all([
           supabaseAdmin
@@ -295,6 +323,7 @@ export async function POST(request: Request) {
         ])
         if (membershipError || access.error) throw membershipError ?? access.error
         previousAccess = access.data
+
         if (!membership) {
           const { data: positions, error: positionError } = await supabaseAdmin
             .from("19_playlist_songs")
@@ -311,6 +340,7 @@ export async function POST(request: Request) {
           if (linkError) throw linkError
           addedPlaylistLink = true
         }
+
         const { error: accessError } = await supabaseAdmin.from("19_song_access").upsert(
           {
             playlist_id: playlistId,
@@ -340,6 +370,7 @@ export async function POST(request: Request) {
           .select("id")
           .maybeSingle()
         if (updateError) throw updateError
+
         if (!updated)
           throw new Error("The existing song changed during this upload. Review it, then choose Replace again.")
       } catch (error) {
@@ -362,12 +393,14 @@ export async function POST(request: Request) {
               .eq("song_id", replacement.id)
           }
         }
+
         if (addedPlaylistLink)
           await supabaseAdmin
             .from("19_playlist_songs")
             .delete()
             .eq("playlist_id", playlistId)
             .eq("song_id", replacement.id)
+
         await Promise.all([
           supabaseAdmin.storage.from("songs").remove([songPath]),
           supabaseAdmin.storage.from("images").remove([imagePath]),
@@ -434,6 +467,7 @@ export async function POST(request: Request) {
         song_id: songRecord.id,
         position: nextPosition,
       })
+
       if (linkError) {
         await discardSong()
         return NextResponse.json({ error: errorText(linkError) }, { status: 400 })
@@ -447,6 +481,7 @@ export async function POST(request: Request) {
         .eq("user_id", auth.userId)
         .select("id")
         .maybeSingle()
+
       if (tagError || !retagged) {
         await discardSong()
         return NextResponse.json(
@@ -454,6 +489,7 @@ export async function POST(request: Request) {
           { status: 400 },
         )
       }
+
       const { error: accessError } = await supabaseAdmin.from("19_song_access").upsert(
         {
           playlist_id: playlistId,
@@ -463,6 +499,7 @@ export async function POST(request: Request) {
         },
         { onConflict: "playlist_id,song_id" },
       )
+
       if (accessError) {
         await discardSong()
         return NextResponse.json({ error: errorText(accessError) }, { status: 400 })

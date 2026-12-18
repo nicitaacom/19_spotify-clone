@@ -15,12 +15,14 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     const deletion = admin.from("19_playlists").delete().eq("id", id)
     const authorizedDeletion = isAdmin ? deletion : deletion.eq("user_id", user.id)
     const { data: removed, error } = await authorizedDeletion.select("id").maybeSingle()
+
     if (error?.code === "23503" && error.message.includes("19_playlist_orders")) {
       return NextResponse.json(
         { error: "This playlist has order history. Unlist it to hide it from the public playlists." },
         { status: 409 },
       )
     }
+
     if (error) throw error
     if (!removed) return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
     return NextResponse.json({ success: true })

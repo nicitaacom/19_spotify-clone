@@ -16,6 +16,7 @@ export function useDocumentDrag(onFiles?: (files: File[]) => void) {
     let dragDepth = 0
     let idleTimer: number | undefined
     const capture = { capture: true }
+
     const hasFiles = (event: DragEvent) =>
       Boolean(
         event.dataTransfer &&
@@ -60,10 +61,14 @@ export function useDocumentDrag(onFiles?: (files: File[]) => void) {
     }
 
     const handleDrop = (event: DragEvent) => {
-      if (!hasFiles(event)) { reset(); return }
+      if (!hasFiles(event)) {
+        reset();
+        return
+      }
       // Cancel navigation before a child input or modal can stop the event bubbling.
       event.preventDefault()
       const files = Array.from(event.dataTransfer?.files ?? [])
+
       if (onFilesRef.current && files.length) {
         reset()
         event.stopPropagation()
@@ -83,6 +88,7 @@ export function useDocumentDrag(onFiles?: (files: File[]) => void) {
       event.stopPropagation()
       reset()
     }
+
     const handleVisibilityChange = () => {
       if (document.hidden) reset()
     }

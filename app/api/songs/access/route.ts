@@ -8,10 +8,13 @@ import { commerceAdmin as admin } from "@/libs/commerceAdmin"
 export async function POST(request: Request) {
   try {
     const { ids, playlist_id: playlistId } = await request.json()
+
     if (!Array.isArray(ids) || ids.length > 1000 || ids.some(id => typeof id !== "string" || !/^\d+$/.test(id)))
       throw new Error("Invalid song IDs.")
+
     if (playlistId !== undefined && (typeof playlistId !== "string" || !/^[0-9a-f-]{36}$/i.test(playlistId)))
       throw new Error("Invalid playlist ID.")
+
     if (!ids.length) return NextResponse.json({ access: {} }, { headers: { "Cache-Control": "private, no-store" } })
     const client = await createRouteHandlerClient()
     const {
@@ -20,6 +23,7 @@ export async function POST(request: Request) {
     const userId = user?.is_anonymous ? null : user?.id ?? null
     const viewer = { id: userId, isOwner: isOwnerId(userId) }
     let access: Map<string, { is_paid?: boolean; requires_login?: boolean; login_restricted?: boolean; login_required?: boolean; can_play?: boolean; unlock_slug?: string | null }>
+
     if (playlistId) {
       const [{ data: playlist, error: playlistError }, { data: memberships, error: membershipError }] = await Promise.all([
         admin.from("19_playlists").select("user_id,visibility").eq("id", playlistId).maybeSingle(),
@@ -28,8 +32,10 @@ export async function POST(request: Request) {
       if (playlistError || membershipError) throw playlistError ?? membershipError
       if (!playlist) return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
       const canManage = playlist.user_id === viewer.id || (viewer.isOwner && isOwnerId(playlist.user_id))
+
       if (playlist.visibility === "private" && !canManage)
         return NextResponse.json({ error: "Playlist not found." }, { status: 404 })
+
       const memberIds = new Set((memberships ?? []).map(item => String(item.song_id)))
       const localAccess = await applyPlaylistSongAccess(
         playlistId,
@@ -55,6 +61,7 @@ export async function POST(request: Request) {
     } else {
       access = await getSongAccess(ids, viewer)
     }
+
     return NextResponse.json(
       { access: Object.fromEntries(access) },
       { headers: { "Cache-Control": "private, no-store" } }

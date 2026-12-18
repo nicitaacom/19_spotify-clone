@@ -17,6 +17,7 @@ export default function SongRequestForm() {
   if (user && !user.is_anonymous) {
     return <div className={panelClass}><SongRequestSubmissionForm key={user.id} /></div>
   }
+
   if (isLoading) return <p className={panelClass} role="status">Checking your account…</p>
   return (
     <div className={panelClass}>

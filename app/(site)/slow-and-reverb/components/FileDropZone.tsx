@@ -21,6 +21,7 @@ const FileDropZone = ({ onFile, hint = "MP3 recommended • pitch + reverb + bas
 
   const handleFile = (file: File | undefined) => {
     if (!file) return
+
     if (file.type.startsWith("audio/")) {
       onFile(file)
     } else {
@@ -37,6 +38,7 @@ const FileDropZone = ({ onFile, hint = "MP3 recommended • pitch + reverb + bas
   const onDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault()
     dragCounter.current--
+
     if (dragCounter.current === 0) {
       setIsDragOver(false)
     }

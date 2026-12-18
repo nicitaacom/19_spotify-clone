@@ -7,6 +7,7 @@ import { errorText } from "@/libs/errorText"
 
 export async function POST(request: Request) {
   const rateLimit = checkAuthRateLimit(request, { maxAttempts: 10, windowMs: 60 * 60 * 1000 })
+
   if (!rateLimit.allowed) {
     const retryAfterSec = Math.ceil(rateLimit.resetInMs / 1000)
     return NextResponse.json(

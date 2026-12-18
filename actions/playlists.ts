@@ -120,9 +120,11 @@ export const getPlaylistSongsByPlaylistIds = async (playlistIds: string[]) => {
   if (!memberships.length) return new Map<string, PlaylistSongCover[]>()
 
   const images = new Map<string, string | null>()
+
   try {
     const access = await getSongAccess(memberships.map(item => String(item.song_id)), await getViewer())
     const visibleIds = Array.from(access).filter(([, flags]) => flags.can_play === true).map(([id]) => Number(id))
+
     for (let start = 0; start < visibleIds.length; start += 200) {
       const { data: songs, error } = await commerceAdmin.from("19_songs").select("id,image_path").in("id", visibleIds.slice(start, start + 200))
       if (error) throw error
@@ -130,6 +132,7 @@ export const getPlaylistSongsByPlaylistIds = async (playlistIds: string[]) => {
     }
   } catch (error) {
     if (isSupabaseGatewayUnauthorized(error)) logSupabaseServiceRoleRejected()
+
     if (!isCommerceSchemaMissing(error) && !isSupabaseGatewayUnauthorized(error)) {
       throw new Error("Could not load playlist artwork.", { cause: error })
     }
@@ -138,10 +141,12 @@ export const getPlaylistSongsByPlaylistIds = async (playlistIds: string[]) => {
   }
 
   const playlistSongsMap = new Map<string, PlaylistSongCover[]>()
+
   for (const item of memberships) {
     const playlistId = String(item.playlist_id)
     const songId = String(item.song_id)
     const existingItems = playlistSongsMap.get(playlistId) ?? []
+
     existingItems.push({
       playlist_id: playlistId,
       song_id: songId,
@@ -149,8 +154,10 @@ export const getPlaylistSongsByPlaylistIds = async (playlistIds: string[]) => {
       created_at: item.created_at,
       song: images.has(songId) ? { id: songId, image_path: images.get(songId) ?? null } : null,
     })
+
     playlistSongsMap.set(playlistId, existingItems)
   }
+
   return playlistSongsMap
 }
 
@@ -243,6 +250,7 @@ export const getUserSongPlaylists = async (songIds: string[]): Promise<Record<st
   if (!numericSongIds.length) return {}
 
   const memberships: { playlist_id: string; song_id: number }[] = []
+
   for (let start = 0; start < numericSongIds.length; start += 100) {
     const { data, error } = await supabase
       .from("19_playlist_songs")
@@ -253,8 +261,10 @@ export const getUserSongPlaylists = async (songIds: string[]): Promise<Record<st
       console.log("getUserSongPlaylists error - ", error.message)
       throw new Error("Could not load song playlists.")
     }
+
     memberships.push(...(data ?? []))
   }
+
   if (!memberships.length) return {}
 
   const playlistIds = Array.from(new Set(memberships.map(item => item.playlist_id)))
@@ -270,6 +280,7 @@ export const getUserSongPlaylists = async (songIds: string[]): Promise<Record<st
 
   const playlistsById = new Map(playlists.map(playlist => [String(playlist.id), playlist]))
   const result: Record<string, Pick<PlaylistOption, "id" | "slug" | "title">[]> = {}
+
   for (const item of memberships) {
     const playlist = playlistsById.get(String(item.playlist_id))
     if (!playlist) continue
@@ -277,9 +288,11 @@ export const getUserSongPlaylists = async (songIds: string[]): Promise<Record<st
     if (locations.some(location => location.id === String(playlist.id))) continue
     locations.push({ id: String(playlist.id), slug: playlist.slug, title: playlist.title })
   }
+
   for (const locations of Object.values(result)) {
     locations.sort((a, b) => a.title.localeCompare(b.title))
   }
+
   return result
 }
 
@@ -307,6 +320,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
   const supabase = await createServerComponentClient()
   const userRead = await supabase.from("19_playlists").select("*").eq("slug", slug).maybeSingle()
   let row = userRead.data
+
   if (!row) {
     if (userRead.error) console.error(`getPlaylistBySlug user read failed for "${slug}": ${userRead.error.message}`)
     const retryRead = userRead.error
@@ -321,6 +335,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
     if (chosen.failure) throw new Error(`getPlaylistBySlug failed for "${slug}". ${chosen.failure}`)
     row = chosen.row
   }
+
   if (!row) return null
 
   const normalizedPlaylist = normalizePlaylist(row)
@@ -346,6 +361,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
   }))
   let songAccess: Song[]
   let accessUnavailable = false
+
   try {
     songAccess = await applyPlaylistSongAccess(normalizedPlaylist.id, songAccessSeeds, viewer)
   } catch (error) {
@@ -379,7 +395,9 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
         access_unavailable: true,
       }
     }
+
     const canPlay = song.can_play === true
+
     if (!canPlay && !(song.login_required && !song.is_paid)) {
       return {
         ...song,
@@ -392,7 +410,9 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
         unlock_slug: null,
       }
     }
+
     const visibleSong = songsById.get(song.id)
+
     if (!visibleSong) {
       return {
         ...song,
@@ -404,6 +424,7 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
         access_unavailable: true,
       }
     }
+
     return {
       ...song,
       ...visibleSong,
@@ -434,15 +455,19 @@ export const getPlaylistBySlug = async (slug: string): Promise<PlaylistDetail | 
 
 export const getPurchasedPlaylists = async (): Promise<PlaylistSummary[]> => {
   let ids: string[]
+
   try { ids = Array.from(await purchasedPlaylists((await getViewer()).id)) }
   catch (error) {
     if (isCommerceSchemaMissing(error)) return []
+
     if (isSupabaseGatewayUnauthorized(error)) {
       logSupabaseServiceRoleRejected()
       return []
     }
+
     throw error
   }
+
   if (!ids.length) return []
   const supabase = await createServerComponentClient()
   const { data, error } = await supabase.from("19_playlists").select("*").in("id", ids)

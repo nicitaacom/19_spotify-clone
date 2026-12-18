@@ -12,6 +12,7 @@ export async function POST(request: Request) {
   const size = body?.size
   const duration = body?.duration
   const validDuration = duration === undefined || (typeof duration === "number" && Number.isFinite(duration) && duration > 0)
+
   if (!title || !Number.isSafeInteger(size) || size <= 0 || !validDuration) {
     return NextResponse.json({ error: "Invalid song details." }, { status: 400, headers: privateNoStore })
   }

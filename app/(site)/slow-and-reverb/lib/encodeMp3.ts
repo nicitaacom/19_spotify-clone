@@ -24,13 +24,16 @@ export async function encodeMp3(
 
   for (let i = 0; i < samples; i += chunkSize) {
     const mp3buf = encoder.encode(left.subarray(i, i + chunkSize), right.subarray(i, i + chunkSize))
+
     if (mp3buf.length > 0) {
       mp3Data.push(new Uint8Array(mp3buf))
     }
+
     if (onProgress) {
       const pct = Math.floor(((i + chunkSize) / samples) * 90)
       onProgress(Math.max(1, Math.min(90, pct)))
     }
+
     await new Promise((r) => setTimeout(r, 0))
   }
 

@@ -9,6 +9,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const user = await requireCommerceUser()
   if (user instanceof NextResponse) return user
   if (!isOwnerId(user.id)) return NextResponse.json({ error: "Only the site admin can review suggestions." }, { status: 403 })
+
   try {
     const { id } = await params
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Suggestion not found." }, { status: 404 })
@@ -28,11 +29,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (suggestion.title) songPatch.title = suggestion.title
       if (suggestion.author) songPatch.author = suggestion.author
       if (suggestion.tags) songPatch.tags = suggestion.tags
+
       if (Object.keys(songPatch).length) {
         const { error: songError } = await supabaseAdmin.from("19_songs").update(songPatch).eq("id", suggestion.song_id)
         if (songError) return NextResponse.json({ error: errorText(songError) }, { status: 400 })
       }
     }
+
     const { error: reviewError } = await supabaseAdmin
       .from("19_song_suggestions")
       .update({ status: action === "approve" ? "approved" : "rejected", reviewed_at: new Date().toISOString() })

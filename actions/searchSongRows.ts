@@ -55,10 +55,12 @@ export async function searchSongRows(supabase: SearchClient, query: string): Pro
   }
 
   const matches = new Map(phraseMatches.map(song => [String(song.id), song]))
+
   for (const song of textAndTagMatches) {
     const id = String(song.id)
     if (!matches.has(id)) matches.set(id, song)
     if (matches.size >= SONG_SEARCH_LIMIT) break
   }
+
   return Array.from(matches.values())
 }

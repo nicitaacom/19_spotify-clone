@@ -26,6 +26,7 @@ export async function GET(request: Request) {
   const providerError = url.searchParams.get("error_description") ?? url.searchParams.get("error")
   const requestedPath = url.searchParams.get("next")
   const returnTo = requestedPath === songSuggestionsLink.href ? songSuggestionsLink.href : "/"
+
   const redirectToSite = (authError?: string) => {
     const destination = new URL(returnTo, origin)
     if (authError) destination.searchParams.set("auth_error", authError)

@@ -82,6 +82,7 @@ async function resolveDeviceIdBeforeFingerprint(
 ): Promise<string | null> {
   if (userId) {
     const getRedisDeviceIdByUserIdResp = await getRedisDeviceIdByUserId(userId)
+
     if (getRedisDeviceIdByUserIdResp && isValidDeviceId(getRedisDeviceIdByUserIdResp))
       return getRedisDeviceIdByUserIdResp
   }
@@ -138,6 +139,7 @@ async function syncDeviceIdLayers({
   if (cookieDeviceId === deviceId) return
 
   const cookieStore = await cookies()
+
   cookieStore.set(DEVICE_ID_COOKIE_NAME, encryptDeviceId(deviceId), {
     httpOnly: true,
     sameSite: "lax",
@@ -154,12 +156,14 @@ function warnTrackingFailure(error: { code?: string; message: string }) {
     logSupabaseServiceRoleRejected()
     return
   }
+
   if (["PGRST205", "42P01"].includes(error.code ?? "") && error.message.includes("utm_stats")) {
     if (warnedMissingVisitTable) return
     warnedMissingVisitTable = true
     console.warn("Visit analytics are unavailable because the utm_stats table is missing.")
     return
   }
+
   console.warn("Could not record the visit.", errorText(error))
 }
 
@@ -186,6 +190,7 @@ async function insertDBVisitOncePerDay(
     warnTrackingFailure(readError)
     return
   }
+
   if (recentVisit) return
 
   const finalParams = hasUTMParams ? utmParams : { source: "organic", medium: "direct", campaign: undefined }

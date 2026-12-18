@@ -9,11 +9,13 @@ import { bilingualSongTags } from "@/libs/openaiTagTranslation"
 export async function POST(request: Request) {
   const auth = await requireUser()
   if (auth instanceof NextResponse) return auth
+
   if (!isOwnerId(auth.userId)) {
     return NextResponse.json({ error: "Only the site administrator can translate song tags." }, { status: 403 })
   }
 
   let tags: string[]
+
   try {
     const body = await request.json()
     tags = normalizeSongTags(body?.tags)

@@ -22,6 +22,7 @@ function useConfirmPlaylistPurchase(
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
     let attempts = 0
+
     const confirm = async () => {
       try {
         const response = await fetch("/api/playlists/purchase-status", {
@@ -31,6 +32,7 @@ function useConfirmPlaylistPurchase(
         })
         const bodyText = await response.text()
         if (stopped) return
+
         if (!response.ok) {
           throw new Error(httpErrorMessage({
             action: "Confirm playlist payment",
@@ -41,7 +43,9 @@ function useConfirmPlaylistPurchase(
             contentType: response.headers.get("content-type") ?? "",
           }))
         }
+
         const body = JSON.parse(bodyText) as { status?: string }
+
         if (body.status === "paid") {
           setMessage("Payment confirmed. Your playlist is unlocked.")
           window.history.replaceState(null, "", window.location.pathname)
@@ -58,6 +62,7 @@ function useConfirmPlaylistPurchase(
           setMessage(errorText(error))
       }
     }
+
     void confirm()
     return () => {
       stopped = true
@@ -101,8 +106,10 @@ export default function PlaylistPurchasePanel({
       handleAuthAction({ isIframe })
       return
     }
+
     setBusy(true)
     setMessage("")
+
     try {
       const response = await fetch("/api/playlists/checkout", {
         method: "POST",
@@ -110,6 +117,7 @@ export default function PlaylistPurchasePanel({
         body: JSON.stringify({ playlist_id: playlist.id }),
       })
       const bodyText = await response.text()
+
       if (!response.ok) {
         throw new Error(httpErrorMessage({
           action: "Playlist checkout",
@@ -120,15 +128,19 @@ export default function PlaylistPurchasePanel({
           contentType: response.headers.get("content-type") ?? "",
         }))
       }
+
       const body = JSON.parse(bodyText) as { purchased?: boolean; sessionId?: string }
+
       if (body.purchased) {
         router.refresh()
         return
       }
+
       if (!body.sessionId) {
         setMessage("Your payment is being confirmed. Check again shortly.")
         return
       }
+
       const stripe = await getStripe()
       if (!stripe) throw new Error("Stripe.js returned no checkout client.")
       const result = await stripe.redirectToCheckout({ sessionId: body.sessionId })
@@ -142,6 +154,7 @@ export default function PlaylistPurchasePanel({
 
   const handleCopyYoutubeLink = async () => {
     if (!commerce?.youtube_url) return
+
     try {
       await navigator.clipboard.writeText(commerce.youtube_url)
       toast.success("YouTube link copied. Share it with anyone!")

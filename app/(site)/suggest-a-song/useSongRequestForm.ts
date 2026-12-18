@@ -48,6 +48,7 @@ export function useSongRequestForm() {
 
   const refreshSongSuggestionAllowance = async () => {
     if (!beginActivity("Checking allowance…")) return
+
     try {
       setState(await loadSongRequestState())
     } catch (error) {
@@ -59,6 +60,7 @@ export function useSongRequestForm() {
 
   const discardSongSuggestionDraft = async () => {
     if (!state?.draft || !beginActivity("Discarding draft…")) return false
+
     try {
       const { quota } = await deleteSongRequestDraft(state.draft.id)
       clearDraft(quota)
@@ -98,6 +100,7 @@ export function useSongRequestForm() {
         draft = started.draft
         setState(started)
       }
+
       if (!draft) throw new Error("The upload draft closed. Start the suggestion again.")
 
       const id = draft.id
@@ -110,6 +113,7 @@ export function useSongRequestForm() {
       setFeedback(requestErrorFeedback(error))
       const unsure = awaitingReceipt && !draftRejectionStatuses.has(songRequestResponseStatus(error) ?? 0)
       const latest = await loadSongRequestState().catch(() => null)
+
       if (latest && (latest.draft || !unsure)) setState(latest)
       else if (draft) setState({ quota: state.quota, draft })
       // A lost receipt can be recovered by submitting the same draft again.

@@ -31,9 +31,9 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (1,892 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (1,401 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
-| `local-rules/require-new-lines` | 1,749 | 1,749 | 0 |
+| `local-rules/require-new-lines` | 1,749 | 1,258 | 0 |
 | `local-rules/no-pointless-export` | 41 | 41 | 0 |
 | `local-rules/use-smth-hook` | 32 | 32 | 0 |
 | `local-rules/no-endless-consts-fns-blob` | 20 | 20 | 0 |

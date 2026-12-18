@@ -48,6 +48,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
     submitGuard.current = true
     setBusy(true)
     setError("")
+
     try {
       if (owner) {
         const priceCents = parsePlaylistPrice(Math.round(Number(price) * 100))
@@ -83,6 +84,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
         const removed = playlist.songs
           .filter(item => !songs.some(s => s.song_id === item.song_id))
           .map(item => Number(item.song_id))
+
         if (removed.length) {
           const { error: removeError } = await supabaseClient
             .from("19_playlist_songs")
@@ -91,6 +93,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
             .in("song_id", removed)
           if (removeError) throw removeError
         }
+
         if (songs.length) {
           const response = await fetch(`/api/playlists/${encodeURIComponent(playlist.id)}/order`, {
             method: "PATCH",
@@ -100,6 +103,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
           await readJsonBody(response, "Reorder playlist")
         }
       }
+
       toast.success("Playlist updated.")
       router.refresh()
       onClose()

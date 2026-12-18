@@ -95,6 +95,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
   const stopCurrent = useCallback(() => {
     const src = sourceRef.current
+
     if (src) {
       // Detach onended BEFORE stopping: src.stop() fires onended asynchronously,
       // and the natural-end handler resets pausedOffsetSecRef to 0. A manual stop
@@ -105,6 +106,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
       try { src.stop() } catch {}
       try { src.disconnect() } catch {}
     }
+
     const ls = lowshelfRef.current
     if (ls) { try { ls.disconnect() } catch {} }
     const wg = wetGainRef.current
@@ -112,10 +114,12 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     const dg = dryGainRef.current
     if (dg) { try { dg.disconnect() } catch {} }
     const ps = pitchShifterRef.current
+
     if (ps) {
       try { ps.input.disconnect() } catch {}
       try { ps.output.disconnect() } catch {}
     }
+
     const ka = kickAnalyserRef.current
     if (ka) { try { ka.disconnect() } catch {} }
     sourceRef.current = null
@@ -226,10 +230,12 @@ export function useSlowReverbEngine(): SlowReverbEngine {
       metadataRef.current = metadata
 
       let newArtUrl: string | null = null
+
       if (metadata.artData) {
         if (albumArtUrlRef.current) {
           URL.revokeObjectURL(albumArtUrlRef.current)
         }
+
         const artBlob = new Blob([metadata.artData], { type: metadata.artMime })
         newArtUrl = URL.createObjectURL(artBlob)
         albumArtUrlRef.current = newArtUrl
@@ -271,6 +277,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
         URL.revokeObjectURL(albumArtUrlRef.current)
         albumArtUrlRef.current = null
       }
+
       setAlbumArtUrl(null)
     }
   }, [stopCurrent])
@@ -305,6 +312,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     if (!buf) return
     const clamped = Math.max(0, Math.min(seconds, buf.duration))
     pausedOffsetSecRef.current = clamped
+
     if (isPlayingRef.current) {
       const ctx = ctxRef.current
       if (ctx) ctx.resume().catch(() => {})
@@ -320,6 +328,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
     // Transposition is independent of speed, so the shifter is untouched here.
     const ctx = ctxRef.current
+
     if (isPlayingRef.current && sourceRef.current && ctx) {
       const pos = getPosition()
       startOffsetSecRef.current = pos
@@ -334,6 +343,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     reverbRef.current = clamped
 
     const ctx = ctxRef.current
+
     if (isPlayingRef.current && wetGainRef.current && ctx) {
       wetGainRef.current.gain.setTargetAtTime(clamped / 100, ctx.currentTime, 0.03)
     }
@@ -345,6 +355,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     bassRef.current = clamped
 
     const ctx = ctxRef.current
+
     if (isPlayingRef.current && lowshelfRef.current && ctx) {
       lowshelfRef.current.gain.setTargetAtTime((clamped / 100) * 12, ctx.currentTime, 0.03)
     }
@@ -356,6 +367,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     pitchSemitonesRef.current = clamped
 
     const ctx = ctxRef.current
+
     if (isPlayingRef.current && pitchShifterRef.current && ctx && pitchEnabledRef.current) {
       pitchShifterRef.current.setRatio(semitonesToRatio(clamped), ctx.currentTime)
     }
@@ -366,6 +378,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     pitchEnabledRef.current = enabled
 
     const ctx = ctxRef.current
+
     if (isPlayingRef.current && pitchShifterRef.current && ctx) {
       const ratio = enabled ? semitonesToRatio(pitchSemitonesRef.current) : 1
       pitchShifterRef.current.setRatio(ratio, ctx.currentTime)
@@ -377,6 +390,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
       setSpeed(values.speed)
       setReverb(values.reverb)
       setBass(values.bass)
+
       if (values.pitchSt !== 0) {
         setPitchSemitones(values.pitchSt)
         setPitchEnabled(true)
@@ -390,14 +404,17 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
   const clear = useCallback(() => {
     stopCurrent()
+
     if (ctxRef.current) {
       ctxRef.current.close().catch(() => {})
       ctxRef.current = null
     }
+
     if (albumArtUrlRef.current) {
       URL.revokeObjectURL(albumArtUrlRef.current)
       albumArtUrlRef.current = null
     }
+
     metadataRef.current = null
     bufferRef.current = null
     setBuffer(null)
@@ -460,9 +477,11 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   useEffect(() => {
     return () => {
       stopCurrent()
+
       if (ctxRef.current) {
         ctxRef.current.close().catch(() => {})
       }
+
       if (albumArtUrlRef.current) {
         URL.revokeObjectURL(albumArtUrlRef.current)
       }

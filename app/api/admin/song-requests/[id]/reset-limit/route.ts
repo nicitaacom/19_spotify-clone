@@ -13,6 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params
   if (!isId(id)) return songRequestJson({ error: "Suggestion not found." }, 404)
   const body = await request.json().catch(() => null)
+
   if (!isTimestamp(body?.resetsAt) || (body.lastResetAt !== null && !isTimestamp(body.lastResetAt))) {
     return songRequestJson({ error: "Refresh the queue to check the current allowance." }, 400)
   }

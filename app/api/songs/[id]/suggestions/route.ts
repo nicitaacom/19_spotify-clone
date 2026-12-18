@@ -9,6 +9,7 @@ import { suggestionChanges } from "@/libs/songSuggestions"
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireCommerceUser()
   if (user instanceof NextResponse) return user
+
   try {
     const { id } = await params
     if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Song not found." }, { status: 404 })
@@ -43,6 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const { error } = await supabaseAdmin.from("19_song_suggestions").update(changes).eq("id", existing.id)
       if (error) return NextResponse.json({ error: errorText(error) }, { status: 400 })
     }
+
     return NextResponse.json({ ok: true })
   } catch (error) {
     return NextResponse.json({ error: errorText(error) }, { status: 400 })

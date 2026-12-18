@@ -27,15 +27,51 @@ interface Preset {
 
 // §12.10.A — the six canonical presets (separator after the first three)
 const PRESETS: Preset[] = [
-  { label: "SLOWED&REVERB", speed: 0.8, reverb: 40, bass: 5, pitchSt: 0 },
-  { label: "SUPER SLOWED&REVERB", speed: 0.7, reverb: 40, bass: 10, pitchSt: 0 },
-  { label: "ULTRA SLOWED&REVERB", speed: 0.6, reverb: 40, bass: 20, pitchSt: 0 },
+  {
+    label: "SLOWED&REVERB",
+    speed: 0.8,
+    reverb: 40,
+    bass: 5,
+    pitchSt: 0
+  },
+  {
+    label: "SUPER SLOWED&REVERB",
+    speed: 0.7,
+    reverb: 40,
+    bass: 10,
+    pitchSt: 0
+  },
+  {
+    label: "ULTRA SLOWED&REVERB",
+    speed: 0.6,
+    reverb: 40,
+    bass: 20,
+    pitchSt: 0
+  },
 ]
 
 const CUSTOM_PRESETS: Preset[] = [
-  { label: "PRESET 1", speed: 0.85, reverb: 60, bass: 20, pitchSt: -4 },
-  { label: "PRESET 2", speed: 0.8, reverb: 50, bass: 30, pitchSt: -6 },
-  { label: "PRESET 3", speed: 0.75, reverb: 40, bass: 35, pitchSt: -7 },
+  {
+    label: "PRESET 1",
+    speed: 0.85,
+    reverb: 60,
+    bass: 20,
+    pitchSt: -4
+  },
+  {
+    label: "PRESET 2",
+    speed: 0.8,
+    reverb: 50,
+    bass: 30,
+    pitchSt: -6
+  },
+  {
+    label: "PRESET 3",
+    speed: 0.75,
+    reverb: 40,
+    bass: 35,
+    pitchSt: -7
+  },
 ]
 
 // The server page shell consumes this CSS variable as its background color.
