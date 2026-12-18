@@ -31,27 +31,28 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (35 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (26 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
 | `local-rules/require-new-lines` | 1,749 | 0 | 0 |
 | `local-rules/no-pointless-export` | 41 | 0 | 0 |
-| `local-rules/use-smth-hook` | 32 | 13 | 0 |
-| `local-rules/no-endless-consts-fns-blob` | 20 | 17 | 0 |
+| `local-rules/use-smth-hook` | 32 | 6 | 0 |
+| `local-rules/no-endless-consts-fns-blob` | 20 | 16 | 0 |
 | `local-rules/no-pointless-try-catch` | 16 | 0 | 0 |
 | `local-rules/no-export-const-classname` | 11 | 0 | 0 |
 | `local-rules/no-tiny-hook-file` | 0 | 0 | 0 |
 | `local-rules/no-rethrow-in-catch` | 5 | 0 | 0 |
 | `local-rules/no-pointless-prop` | 4 | 2 | 0 |
 | `local-rules/no-zustand-in-custom-hook` | 0 | 0 | 0 |
-| `local-rules/no-effect-in-large-component` | 1 | 1 | 0 |
+| `local-rules/no-effect-in-large-component` | 1 | 0 | 0 |
 | `local-rules/no-inline-on-click` | 0 | 1 | 0 |
 | `local-rules/prefer-early-return` | 0 | 1 | 0 |
 | `local-rules/zustand-require-method` | 0 | 0 | 0 |
+| `no-unused-vars` | 0 | 0 | 0 |
 
 **Before** records the original run on 449 files with 148 rules. Enabling
 `no-tiny-hook-file` and `no-zustand-in-custom-hook` added 9 and 4 warnings
 respectively. Both start at 0 in the original count. **Current** comes from
-the latest full run on 442 files with 150 rules and 0 errors. **After** is the
+the latest full run on 444 files with 150 rules and 0 errors. **After** is the
 required result until a clean run verifies it.
 
 ### Update this file during cleanup
@@ -267,7 +268,6 @@ tests or use a blanket rewrite to make warnings disappear.
 | `nextjs/no-unwanted-polyfillio` | 0 | 0 | 0 |
 | `no-array-constructor` | 0 | 0 | 0 |
 | `no-unused-expressions` | 0 | 0 | 0 |
-| `no-unused-vars` | 0 | 0 | 0 |
 | `no-var` | 0 | 0 | 0 |
 | `prefer-const` | 0 | 0 | 0 |
 | `prefer-rest-params` | 0 | 0 | 0 |
