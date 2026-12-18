@@ -27,7 +27,6 @@ const AddToPlaylistButton: React.FC<AddToPlaylistButtonProps> = ({
 }) => {
   const { user } = useUser()
   const isIframe = useIsIframeAuth()
-  const addToPlaylistModal = useAddToPlaylistModal()
 
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
@@ -36,7 +35,7 @@ const AddToPlaylistButton: React.FC<AddToPlaylistButtonProps> = ({
       return handleAuthAction({ isIframe })
     }
 
-    addToPlaylistModal.onOpen(song)
+    useAddToPlaylistModal.getState().onOpen(song)
     onClick?.(song)
   }
 

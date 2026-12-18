@@ -15,7 +15,6 @@ import Library from "./Library"
 import { Song } from "@/types"
 import usePlayer from "@/hooks/usePlayer"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
-import { useSyncOwnerStore } from "@/hooks/useSyncOwnerStore"
 import { useUser } from "@/hooks/useUser"
 import { getSongRequestLink, suggestSongLink } from "@/libs/songRequestLinks"
 
@@ -27,14 +26,14 @@ interface SidebarProps {
 
 const Sidebar: React.FC<SidebarProps> = ({ children, songs, isOwner }) => {
   const pathname = usePathname()
-  const hasActiveSong = usePlayer(state => Boolean(state.activeId))
+  const { activeId } = usePlayer()
+  const hasActiveSong = Boolean(activeId)
   const { user } = useUser()
   const songRequestLink = getSongRequestLink(isOwner, user)
   // inside another site's iframe (outreach-tool's music panel, 24rem wide) the frame itself is the card:
   // no gap above / below / beside the content, no rounded corner - see TODO 2026-11-02_at_16-45
   const isIframe = useIsIframeAuth()
 
-  useSyncOwnerStore(isOwner)
 
   const routes = useMemo(
     () => [

@@ -27,8 +27,9 @@ interface SongItemProps {
 const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLike, className, priority = false }) => {
   const imagePath = useLoadImage(data)
   const { isOwner } = useOwnerStore()
-  const isLoading = usePlayer(state => state.activeId === data.id && state.isLoading)
-  const isPlaying = usePlayer(state => state.activeId === data.id && state.isPlaying)
+  const { activeId, isLoading: playerIsLoading, isPlaying: playerIsPlaying } = usePlayer()
+  const isLoading = activeId === data.id && playerIsLoading
+  const isPlaying = activeId === data.id && playerIsPlaying
   const lockedPaid = data.is_paid === true && data.can_play === false
   const handlePlay = () => onPlay?.(data.id)
 

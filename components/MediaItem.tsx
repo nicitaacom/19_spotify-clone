@@ -29,12 +29,12 @@ interface MediaItemProps {
 }
 
 const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleClassName, playlists = [], onPlaylistClick, matchedTags = [], songHref = "", onEdit, showMetadataIcons = false, editIconSize = 22, compactOnMobile = false, playFromRow = false }) => {
-  const isActive = usePlayer(state => state.activeId === String(data.id))
-  const isPlaying = usePlayer(state => playFromRow && isActive && state.isPlaying)
+  const player = usePlayer()
+  const songId = String(data.id)
   const imageUrl = useLoadImage(data)
   const lockedPaid = data.is_paid === true && data.can_play === false
   const showPlaybackIcon = playFromRow && !data.access_unavailable && (data.can_play ?? true)
-  const playbackAction = isPlaying ? "Pause" : "Play"
+  const playbackAction = playFromRow && player.activeId === songId && player.isPlaying ? "Pause" : "Play"
   const action = data.access_unavailable ? "Unavailable" : data.can_play === false ? "Unlock" : playbackAction
   const playLabel = `${action} ${lockedPaid ? "paid track" : data.title}`
   const playSong = useOnPlay([data])
@@ -63,7 +63,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
   const href = songHref || (playlists[0]
     ? `/playlists/${encodeURIComponent(playlists[0].slug)}?songId=${encodeURIComponent(data.id)}`
     : "")
-  const titleClass = twMerge("truncate text-white", isActive && "text-neon", titleClassName)
+  const titleClass = twMerge("truncate text-white", player.activeId === songId && "text-neon", titleClassName)
 
   const title = lockedPaid
     ? <span className="inline-block max-w-full truncate pr-3 align-bottom blur-sm">{data.title}</span>
@@ -113,7 +113,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
         )}
         {showPlaybackIcon && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-white opacity-0 transition-opacity">
-            {isPlaying ? <FaPause size={15} /> : <FaPlay size={15} />}
+            {playFromRow && player.activeId === songId && player.isPlaying ? <FaPause size={15} /> : <FaPlay size={15} />}
           </span>
         )}
       </div>

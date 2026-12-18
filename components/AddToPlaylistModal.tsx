@@ -64,7 +64,6 @@ function useModalPlaylists(isOpen: boolean, user: ReturnType<typeof useUser>["us
 const AddToPlaylistModal = () => {
   const router = useRouter()
   const addToPlaylistModal = useAddToPlaylistModal()
-  const createPlaylistModal = useCreatePlaylistModal()
 
   const { user } = useUser()
   const { isOwner } = useOwnerStore()
@@ -81,7 +80,7 @@ const AddToPlaylistModal = () => {
 
   const handleCreateShortcut = () => {
     addToPlaylistModal.onClose()
-    createPlaylistModal.onOpen()
+    useCreatePlaylistModal.getState().onOpen()
   }
 
   const handleAddToPlaylist = async (playlistId: string) => {

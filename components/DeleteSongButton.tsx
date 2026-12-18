@@ -24,7 +24,6 @@ interface DeleteSongButtonProps {
 
 const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted, nativeConfirmation = false, ariaLabel }) => {
   const router = useRouter()
-  const { openModal } = useAreYouSureModals()
   const [isDeleting, setIsDeleting] = useState(false)
   const deleteGuard = useRef(false)
 
@@ -35,10 +34,11 @@ const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, ic
     deleteGuard.current = true
     setIsDeleting(true)
     try {
+      const modalState = useAreYouSureModals.getState()
       if (nativeConfirmation) {
         if (!window.confirm(`Permanently delete "${song.title}"? It will be removed from all playlists.`)) return
       } else {
-        const confirmed = await openModal("areYouSureDeleteSong", { title: song.title })
+        const confirmed = await modalState.openModal("areYouSureDeleteSong", { title: song.title })
         if (!confirmed) return
       }
 

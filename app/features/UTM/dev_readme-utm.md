@@ -80,7 +80,7 @@ disappearing from the address bar a moment after the page appears.
 | [computeFingerprint.ts](../../utils/computeFingerprint.ts)              | layer 4 — the signal list and the sha256                    |
 | [visitorDayBounds.ts](../../utils/visitorDayBounds.ts)                  | midnight behind / ahead of the visitor, in their timezone   |
 | [deviceIdRedis.ts](../../../libs/deviceIdRedis.ts)                      | layers 0, 3 and 4 — the four Redis key shapes and expiries |
-| [useDeviceIdStore.ts](../../../store/user/useDeviceIdStore.ts)          | layer 1 — the persisted transport form                      |
+| [UTMTracker.tsx](../UTMTracker.tsx)                                     | layer 1 — the persisted transport form                      |
 
 ### Types
 
@@ -228,10 +228,11 @@ using becomes claimable by whoever actually uses it. Nothing has to be cleaned u
 
 ### Layer 1 — localStorage
 
-`useDeviceIdStore`, a zustand store with `persist`, localStorage key `deviceIdStore`.
+`UTMTracker` reads and writes the persisted transport form with localStorage key `deviceIdStore`.
 
-`UTMTracker` reads it with `.getState()` and sends it as the first argument. If the server resolves a
-different id, the store is set to the returned transport form so the next visit hits layer 1 again.
+`UTMTracker` sends the stored value as the first argument. If the server resolves a different id, it
+saves the returned transport form so the next visit hits layer 1 again. The storage envelope stays
+compatible with the existing Zustand `persist` data.
 
 ### Layer 2 — cookie
 

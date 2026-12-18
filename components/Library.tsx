@@ -24,7 +24,7 @@ const Library = ({ songs }: LibraryProps) => {
   const { user } = useUser()
   const { isOwner } = useOwnerStore()
   const canUpload = isOwner && Boolean(user && !user.is_anonymous)
-  const deletedIds = useDeletedSongs(state => state.ids)
+  const { ids: deletedIds } = useDeletedSongs()
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
 
   const onPlay = useOnPlay(visibleSongs)

@@ -141,7 +141,8 @@ function useSelectCreatedPlaylist(
           setSelectedPlaylist(created)
           setPlaylistSearch("")
         }
-        createPlaylistStore.setCreatedPlaylistId(null)
+        const playlistState = useCreatePlaylistModal.getState()
+        if (playlistState.createdPlaylistId !== null) playlistState.setCreatedPlaylistId(null)
       })
     }
   }, [isOpen, fetchPlaylists, setSelectedPlaylist, setPlaylistSearch])

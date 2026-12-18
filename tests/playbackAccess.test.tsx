@@ -35,7 +35,8 @@ test('checks a large queue in parallel while preserving its original order', asy
 test('choosing the current song cancels an older pending playback request', async () => {
   const songs = [makeSong(1), makeSong(2)]
   usePlayer.getState().startPlayback('1', songs)
-  usePlayer.getState().setIsLoading(false)
+  const playerState = usePlayer.getState()
+  if (playerState.isLoading === true) playerState.setIsLoading(false)
   let signal!: AbortSignal
   vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => new Promise<Response>((_resolve, reject) => {
     signal = options.signal as AbortSignal

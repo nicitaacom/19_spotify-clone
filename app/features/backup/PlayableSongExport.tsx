@@ -7,12 +7,13 @@ import Button from "@/components/Button"
 import Modal from "@/components/Modal"
 import { errorText } from "@/libs/errorText"
 import { exportPlayableSongs, type SongExportProgress } from "./exportPlayableSongs"
-import { runTransfer, TransferProgress, useTransfer } from "./TransferProgress"
+import { runTransfer, TransferProgress } from "./TransferProgress"
+import useDbBackupModal from "./useDbBackupModal"
 
 const useSongExport = create<{ open: boolean }>(() => ({ open: false }))
 
 export function PlayableSongExport({ className }: { className: string }) {
-  const active = useTransfer(state => state.active)
+  const { transferActive: active } = useDbBackupModal()
   return (
     <Button className={className} disabled={active} onClick={() => useSongExport.setState({ open: true })}>
       <FiDownload aria-hidden="true" /> Download available songs
@@ -21,8 +22,8 @@ export function PlayableSongExport({ className }: { className: string }) {
 }
 
 export function PlayableSongTransfer() {
-  const open = useSongExport(state => state.open)
-  const active = useTransfer(state => state.active)
+  const { open } = useSongExport()
+  const { transferActive: active } = useDbBackupModal()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<SongExportProgress | null>(null)
   const [status, setStatus] = useState("")

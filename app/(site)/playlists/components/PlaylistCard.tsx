@@ -19,7 +19,8 @@ interface PlaylistCardProps {
 const PlaylistCard: React.FC<PlaylistCardProps> = ({ playlist, showVisibility = false }) => {
   const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)
   const authorName = playlist.author.full_name || playlist.author.username
-  const isSourcePlaying = usePlayer(state => state.sourcePlaylistId === playlist.id && state.isPlaying)
+  const { sourcePlaylistId, isPlaying } = usePlayer()
+  const isSourcePlaying = sourcePlaylistId === playlist.id && isPlaying
 
   return (
     <Link

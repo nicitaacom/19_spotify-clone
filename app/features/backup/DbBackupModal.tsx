@@ -20,7 +20,8 @@ export function DbBackupModal() {
   const handleClose = () => {
     if (backup.isBusy) return
     backup.reset()
-    modal.setLegacy(false)
+    const backupModalState = useDbBackupModal.getState()
+    if (backupModalState.legacy === true) backupModalState.setLegacy(false)
   }
 
   // Kick off the import, then clear the input so re-selecting the same file fires onChange again.

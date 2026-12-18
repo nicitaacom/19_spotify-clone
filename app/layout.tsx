@@ -16,6 +16,7 @@ import { UTMTracker } from "./features/UTM/UTMTracker"
 import { IframeFlagsTracker } from "./features/iframe/IframeFlagsTracker"
 import { LayoutPreferenceProvider } from "./providers/LayoutPreferenceProvider"
 import { LAYOUT_COOKIE, readLayoutPreset } from "@/libs/layoutPreference"
+import { OwnerProvider } from "@/store/useOwnerStore"
 
 export const metadata = {
   title: "Spotify clone",
@@ -59,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <OfflineProvider />
         <UTMTracker />
         <IframeFlagsTracker />
+        <OwnerProvider isOwner={isOwner}>
         <UserProvider>
           <PlaybackSyncProvider>
             <ModalProvider isOwner={isOwner} />
@@ -70,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Player />
           </PlaybackSyncProvider>
         </UserProvider>
+        </OwnerProvider>
       </body>
     </html>
   )

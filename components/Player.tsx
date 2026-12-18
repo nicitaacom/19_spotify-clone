@@ -66,7 +66,7 @@ function usePlayerKeyboard(requestSeek: (value: number) => void, togglePlayback:
 
 const Player = () => {
   const { user, isLoading: isUserLoading } = useUser()
-  const resetPlayer = usePlayer(state => state.reset)
+  const { reset: resetPlayer } = usePlayer()
   useResetPlayerOnUserChange(isUserLoading, user?.id, resetPlayer)
   const {
     activeId,

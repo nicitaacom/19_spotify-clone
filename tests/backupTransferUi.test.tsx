@@ -2,14 +2,15 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
 import Link from "next/link"
 import { SiteBackupModal } from "@/app/features/backup/SiteBackupModal"
-import { TransferGuard, TransferProgress, useTransfer } from "@/app/features/backup/TransferProgress"
+import { TransferGuard, TransferProgress } from "@/app/features/backup/TransferProgress"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
 afterEach(() => {
   cleanup()
-  useTransfer.setState({ active: false })
+  const transferState = useDbBackupModal.getState()
+  if (transferState.transferActive !== false) transferState.setTransferActive(false)
   useDbBackupModal.getState().onClose()
   sessionStorage.clear()
   vi.unstubAllGlobals()
@@ -17,7 +18,7 @@ afterEach(() => {
 
 test("active transfers show progress and block closing the tab and ordinary SPA links", () => {
   const { rerender } = render(<><TransferGuard /><Link href="/playlists">Playlists</Link></>)
-  act(() => useTransfer.setState({ active: true }))
+  act(() => useDbBackupModal.getState().setTransferActive(true))
   rerender(<><TransferGuard /><Link href="/playlists">Playlists</Link><TransferProgress label="Uploading backup" completed={24} total={100} /></>)
   expect(screen.getByText(/keep this tab open and stay on this page/i)).toBeTruthy()
   const progress = screen.getByRole("progressbar", { name: "Uploading backup" }) as HTMLProgressElement
@@ -29,7 +30,7 @@ test("active transfers show progress and block closing the tab and ordinary SPA 
   const click = new MouseEvent("click", { cancelable: true, bubbles: true })
   fireEvent(screen.getByRole("link", { name: "Playlists" }), click)
   expect(click.defaultPrevented).toBe(true)
-  act(() => useTransfer.setState({ active: false }))
+  act(() => useDbBackupModal.getState().setTransferActive(false))
   const after = new Event("beforeunload", { cancelable: true })
   window.dispatchEvent(after)
   expect(after.defaultPrevented).toBe(false)

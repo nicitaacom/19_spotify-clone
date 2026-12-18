@@ -154,7 +154,10 @@ test('only the playing search result shows the pause icon and label', async () =
   fireEvent.click(button('Pause Deep End'))
   expect(play).toHaveBeenCalledExactlyOnceWith(song.id)
 
-  act(() => usePlayer.getState().setIsPlaying(false))
+  act(() => {
+    const playerState = usePlayer.getState()
+    if (playerState.isPlaying === true) playerState.setIsPlaying(false)
+  })
   expect(icon('Play Deep End')).toBe(playIcon)
   act(() => usePlayer.setState({ activeId: other.id, isPlaying: true }))
   expect(icon('Pause Deep Blue')).toBe(pauseIcon)

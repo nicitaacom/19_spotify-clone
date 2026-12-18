@@ -188,7 +188,10 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
         {!busy && (error || job?.error) && <p className="break-words text-sm text-red-300" role="alert">{error || job?.error}</p>}
         {status && <p className="text-sm text-neutral-300" role="status">{status}</p>}
         {!busy && !progressed && canAdminister && (
-          <button type="button" className="text-sm text-neutral-300 underline" onClick={() => modal.setLegacy(true)}>Legacy table and file backups</button>
+          <button type="button" className="text-sm text-neutral-300 underline" onClick={() => {
+            const backupModalState = useDbBackupModal.getState()
+            if (backupModalState.legacy === false) backupModalState.setLegacy(true)
+          }}>Legacy table and file backups</button>
         )}
       </div>
     </Modal>

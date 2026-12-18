@@ -32,7 +32,7 @@ const emptyResults: Exclude<SearchResponse, string> = { songs: [], playlists: []
 type SearchOutcome = { status: "success" } | { status: "error"; message: string }
 
 function SearchInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const isOpen = useSearchModal(state => state.isOpen)
+  const { isOpen } = useSearchModal()
   const inputRef = useRef<HTMLInputElement>(null)
   useAutoFocus(inputRef, isOpen)
 
@@ -51,8 +51,12 @@ function SearchInput({ value, onChange }: { value: string; onChange: (value: str
 }
 
 function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string, editingSong: boolean) {
-  const [results, setResults] = useState(emptyResults)
-  const [outcome, setOutcome] = useState<SearchOutcome | null>(null)
+  const [searchState, setSearchState] = useState({ results: emptyResults, outcome: null as SearchOutcome | null })
+  const { results, outcome } = searchState
+  const setResults = (nextResults: typeof results | ((current: typeof results) => typeof results)) => {
+    setSearchState(current => ({ ...current, results: typeof nextResults === "function" ? nextResults(current.results) : nextResults }))
+  }
+  const setOutcome = (nextOutcome: SearchOutcome | null) => setSearchState(current => ({ ...current, outcome: nextOutcome }))
   const resetKey = `${isOpen}:${editingSong}:${query}`
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
   if (resetKey !== prevResetKey) {
@@ -102,7 +106,7 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
   const editSongModal = useEditSongModal()
   const { results, setResults, outcome, isSearching } = useSearchResults(isOpen, query, debouncedQuery, editSongModal.isOpen)
   const { songs, playlists, songPlaylists } = results
-  const deletedIds = useDeletedSongs(state => state.ids)
+  const { ids: deletedIds } = useDeletedSongs()
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
   const onPlay = useOnPlay(visibleSongs)
   const pathname = usePathname()

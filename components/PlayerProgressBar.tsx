@@ -8,7 +8,6 @@ import usePlayerProgress from "@/hooks/usePlayerProgress"
 // The one reader of progress - it renders every 400ms, Player and PlayerContent no longer do
 const PlayerProgressBar = () => {
   const { progress, seekPreview, setProgress } = usePlayerProgress()
-  const { requestSeek } = usePlayer()
 
   // where the bar is dragged to, null = not dragged - apart from progress, which the 400ms interval sets
   const [dragProgress, setDragProgress] = useState<number | null>(null)
@@ -35,7 +34,7 @@ const PlayerProgressBar = () => {
     const nextProgress = getPointerProgress(e)
     setDragProgress(null)
     setProgress(nextProgress)
-    requestSeek(nextProgress)
+    usePlayer.getState().requestSeek(nextProgress)
   }
 
   return (

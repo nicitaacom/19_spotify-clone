@@ -20,7 +20,8 @@ const trackButtonClassName = "flex h-9 w-8 shrink-0 items-center justify-center 
 
 export default function PlaylistEditor({ playlist, onClose }: { playlist: PlaylistDetail; onClose: () => void }) {
   const router = useRouter()
-  const confirmationOpen = useAreYouSureModals(state => state.currentModalId !== null)
+  const { currentModalId: confirmationModalId } = useAreYouSureModals()
+  const confirmationOpen = confirmationModalId !== null
   const commerce = playlist.commerce
   const owner = Boolean(commerce?.can_manage)
   const coverUrl = getSupabasePublicUrl("images", playlist.cover_image_path)

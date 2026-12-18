@@ -40,10 +40,8 @@ const createTabId = () =>
 
 export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }) => {
   const { user } = useUser()
-  const hasHydrated = useExclusivePlaybackPreference(state => state.hasHydrated)
-  const enabledForUser = useExclusivePlaybackPreference(state =>
-    user ? (state.enabledByUserId[user.id] ?? false) : false,
-  )
+  const { hasHydrated, enabledByUserId } = useExclusivePlaybackPreference()
+  const enabledForUser = user ? (enabledByUserId[user.id] ?? false) : false
   const enabled = hasHydrated && enabledForUser
 
   const pusherRef = useRef<Pusher | null>(null)

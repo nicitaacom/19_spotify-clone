@@ -32,7 +32,6 @@ const CTRL_MODIFIER: Array<"ctrl"> = ["ctrl"]
 const META_MODIFIER: Array<"meta"> = ["meta"]
 
 const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = true }) => {
-  const player = usePlayer()
   const router = useRouter()
 
   const { user } = useUser()
@@ -48,7 +47,7 @@ const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = 
 
   const handleLogout = async () => {
     const { error } = await supabaseClient.auth.signOut()
-    player.reset()
+    usePlayer.getState().reset()
     router.refresh()
 
     if (error) {

@@ -4,9 +4,28 @@ import { useEffect } from "react"
 
 import { computeFingerprint } from "@/app/utils/computeFingerprint"
 import { trackVisitAction } from "@/app/actions/trackVisitAction"
-import { useDeviceIdStore } from "@/store/user/useDeviceIdStore"
 
 const UTM_PARAM_NAMES = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]
+const DEVICE_ID_STORAGE_KEY = "deviceIdStore"
+
+function readStoredDeviceId(): string | null {
+  try {
+    const stored = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY)
+    if (!stored) return null
+    const deviceId = JSON.parse(stored)?.state?.storedDeviceId
+    return typeof deviceId === "string" ? deviceId : null
+  } catch {
+    return null
+  }
+}
+
+function saveStoredDeviceId(storedDeviceId: string | null): void {
+  try {
+    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, JSON.stringify({ state: { storedDeviceId }, version: 0 }))
+  } catch {
+    // The visit can still be attributed when browser storage is blocked.
+  }
+}
 
 export function UTMTracker() {
   useEffect(() => {
@@ -33,12 +52,12 @@ export function UTMTracker() {
 
     // even with no UTM params the visit is still tracked, as organic / direct
     async function trackVisit() {
-      const { storedDeviceId, setStoredDeviceId } = useDeviceIdStore.getState()
+      const storedDeviceId = readStoredDeviceId()
 
       // phase 1 - layer 1 sends what localStorage holds, the server tries layers 1-3 and answers
       const trackVisitResp = await trackVisitAction(storedDeviceId, params, currentUrl, timezone)
       if ("storedDeviceId" in trackVisitResp) {
-        setStoredDeviceId(trackVisitResp.storedDeviceId)
+        saveStoredDeviceId(trackVisitResp.storedDeviceId)
         return
       }
 
@@ -46,7 +65,7 @@ export function UTMTracker() {
       // "" tells the server the browser gave nothing, so it mints a new id instead of asking again.
       const fingerprint = await computeFingerprint().catch(() => "")
       const fingerprintTrackVisitResp = await trackVisitAction(storedDeviceId, params, currentUrl, timezone, fingerprint)
-      if ("storedDeviceId" in fingerprintTrackVisitResp) setStoredDeviceId(fingerprintTrackVisitResp.storedDeviceId)
+      if ("storedDeviceId" in fingerprintTrackVisitResp) saveStoredDeviceId(fingerprintTrackVisitResp.storedDeviceId)
     }
 
     trackVisit()

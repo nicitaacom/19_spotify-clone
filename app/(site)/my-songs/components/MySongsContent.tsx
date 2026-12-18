@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useStore } from "zustand"
+import { createStore } from "zustand/vanilla"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
@@ -24,6 +26,76 @@ import useOnEscOrClickOutside from "@/hooks/useOnEscOrClickOutside"
 type UploadRange = "all" | "7" | "30" | "365"
 type DateOrder = "newest" | "oldest"
 
+interface MySongsState {
+  sourceSongs: Song[]
+  setSourceSongs: (sourceSongs: Song[]) => void
+
+  songs: Song[]
+  setSongs: (update: Song[] | ((songs: Song[]) => Song[])) => void
+
+  search: string
+  setSearch: (search: string) => void
+
+  uploadRange: UploadRange
+  setUploadRange: (uploadRange: UploadRange) => void
+
+  uploadCutoff: number | null
+  setUploadCutoff: (uploadCutoff: number | null) => void
+
+  dateOrder: DateOrder
+  setDateOrder: (dateOrder: DateOrder) => void
+
+  selectedPlaylistIds: string[]
+  setSelectedPlaylistIds: (selectedPlaylistIds: string[]) => void
+
+  togglePlaylist: (playlistId: string) => void
+
+  includeUnassigned: boolean
+  setIncludeUnassigned: (includeUnassigned: boolean) => void
+
+  playlistMenuOpen: boolean
+  setPlaylistMenuOpen: (playlistMenuOpen: boolean | ((current: boolean) => boolean)) => void
+}
+
+function createMySongsStore(initialSongs: Song[]) {
+  return createStore<MySongsState>()(set => ({
+    sourceSongs: initialSongs,
+    setSourceSongs: sourceSongs => set({ sourceSongs }),
+
+    songs: initialSongs,
+    setSongs: update => set(state => ({ songs: typeof update === "function" ? update(state.songs) : update })),
+
+    search: "",
+    setSearch: search => set({ search }),
+
+    uploadRange: "all",
+    setUploadRange: uploadRange => set({ uploadRange }),
+
+    uploadCutoff: null,
+    setUploadCutoff: uploadCutoff => set({ uploadCutoff }),
+
+    dateOrder: "newest",
+    setDateOrder: dateOrder => set({ dateOrder }),
+
+    selectedPlaylistIds: [],
+    setSelectedPlaylistIds: selectedPlaylistIds => set({ selectedPlaylistIds }),
+
+    togglePlaylist: playlistId => set(state => ({
+      selectedPlaylistIds: state.selectedPlaylistIds.includes(playlistId)
+        ? state.selectedPlaylistIds.filter(id => id !== playlistId)
+        : [...state.selectedPlaylistIds, playlistId],
+    })),
+
+    includeUnassigned: false,
+    setIncludeUnassigned: includeUnassigned => set({ includeUnassigned }),
+
+    playlistMenuOpen: false,
+    setPlaylistMenuOpen: playlistMenuOpen => set(state => ({
+      playlistMenuOpen: typeof playlistMenuOpen === "function" ? playlistMenuOpen(state.playlistMenuOpen) : playlistMenuOpen,
+    })),
+  }))
+}
+
 interface MySongsContentProps {
   songs: Song[]
   playlistsBySong: Record<string, Pick<PlaylistOption, "id" | "slug" | "title">[]>
@@ -39,8 +111,6 @@ function SongRow({ song, playlists, onDelete, onUpdate }: {
   const imagePath = useLoadImage(song)
   const [deleting, setDeleting] = useState(false)
 
-  const addToPlaylistModal = useAddToPlaylistModal()
-  const editSongModal = useEditSongModal()
 
   const handleDelete = async () => {
     if (!confirm(`Delete "${song.title}"? This cannot be undone.`)) return
@@ -90,14 +160,14 @@ function SongRow({ song, playlists, onDelete, onUpdate }: {
         </div>
       </div>
       <button
-        onClick={() => addToPlaylistModal.onOpen(song)}
+        onClick={() => useAddToPlaylistModal.getState().onOpen(song)}
         aria-label={`Add ${song.title} to playlist`}
         className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/40 text-neutral-400 transition hover:border-neon/40 hover:bg-neon/10 hover:text-neon"
       >
         <FiPlus size={15} />
       </button>
       <button
-        onClick={() => editSongModal.onOpen(song, onUpdate)}
+        onClick={() => useEditSongModal.getState().onOpen(song, onUpdate)}
         aria-label={`Edit ${song.title}`}
         className="edit-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-black/40"
       >
@@ -180,17 +250,10 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
   const router = useRouter()
   const { isLoading, user } = useUser()
   const uploadModal = useUploadModal()
-  const [sourceSongs, setSourceSongs] = useState(initialSongs)
-  const [songState, setSongs] = useState<Song[]>(initialSongs)
-  const deletedIds = useDeletedSongs(state => state.ids)
+  const [store] = useState(() => createMySongsStore(initialSongs))
+  const { sourceSongs, setSourceSongs, songs: songState, setSongs, search, setSearch, uploadRange, setUploadRange, uploadCutoff, setUploadCutoff, dateOrder, setDateOrder, selectedPlaylistIds, setSelectedPlaylistIds, togglePlaylist, includeUnassigned, setIncludeUnassigned, playlistMenuOpen, setPlaylistMenuOpen } = useStore(store)
+  const { ids: deletedIds } = useDeletedSongs()
   const songs = useMemo(() => songState.filter(song => !deletedIds.has(String(song.id))), [songState, deletedIds])
-  const [search, setSearch] = useState("")
-  const [uploadRange, setUploadRange] = useState<UploadRange>("all")
-  const [uploadCutoff, setUploadCutoff] = useState<number | null>(null)
-  const [dateOrder, setDateOrder] = useState<DateOrder>("newest")
-  const [selectedPlaylistIds, setSelectedPlaylistIds] = useState<string[]>([])
-  const [includeUnassigned, setIncludeUnassigned] = useState(false)
-  const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false)
   const playlistMenuRef = useRef<HTMLDivElement>(null)
   useOnEscOrClickOutside(playlistMenuRef, () => setPlaylistMenuOpen(false), playlistMenuOpen)
   if (initialSongs !== sourceSongs) {
@@ -241,12 +304,6 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
     setSelectedPlaylistIds([])
     setIncludeUnassigned(false)
   }
-  const togglePlaylist = (playlistId: string) => {
-    setSelectedPlaylistIds(current => current.includes(playlistId)
-      ? current.filter(id => id !== playlistId)
-      : [...current, playlistId])
-  }
-
   useEffect(() => {
     if (!isLoading && !user) {
       router.replace("/")
@@ -258,9 +315,7 @@ const MySongsContent: React.FC<MySongsContentProps> = ({ songs: initialSongs, pl
     router.refresh()
   }
 
-  const handleUpdate = (updated: Song) => {
-    setSongs(prev => prev.map(s => s.id === updated.id ? updated : s))
-  }
+  const handleUpdate = (updated: Song) => setSongs(prev => prev.map(s => s.id === updated.id ? updated : s))
 
   if (songs.length === 0) {
     return (

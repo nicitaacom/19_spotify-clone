@@ -15,11 +15,33 @@ import usePlayOnPhone from "@/hooks/usePlayOnPhone"
 import usePlayer from "@/hooks/usePlayer"
 import usePlayerProgress from "@/hooks/usePlayerProgress"
 import usePreloadNextTrack from "@/hooks/usePreloadNextTrack"
-import useVolumeStore from "@/hooks/useVolumeStore"
 import { audioFailureDetail, probeAudioAddress, publicAudioAddress } from "@/libs/audioFailureText"
 import { nextAudioFailureStep } from "@/libs/playerAudioFailure"
 import { playbackStep, trackFinished } from "@/libs/playerTrackEnd"
 import toast from "react-hot-toast"
+
+const volumeStorageKey = "player-volume"
+
+function readSavedVolume(): number {
+  if (typeof window === "undefined") return 1
+  try {
+    const stored = window.localStorage.getItem(volumeStorageKey)
+    if (!stored) return 1
+    const volume = JSON.parse(stored)?.state?.volume
+    return typeof volume === "number" && Number.isFinite(volume) ? volume : 1
+  } catch {
+    return 1
+  }
+}
+
+function saveVolume(volume: number): void {
+  if (typeof window === "undefined") return
+  try {
+    window.localStorage.setItem(volumeStorageKey, JSON.stringify({ state: { volume }, version: 0 }))
+  } catch {
+    // Volume remains available for the current player when browser storage is blocked.
+  }
+}
 
 import { NextSongIcon } from "./PlayerAdvanceIcons"
 import AddToPlaylistButton from "./AddToPlaylistButton"
@@ -68,7 +90,6 @@ const getHtml5AudioNode = (sound: unknown, soundId?: number | null) => {
 
 const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt, onRefreshUrl }) => {
   const {
-    ids,
     activeId,
     isPlaying,
     isLoading,
@@ -80,13 +101,15 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     startPlayback,
     requestPlaybackCommand,
     markPlaybackPaused,
-    setIsLoading,
-    setIsPlaying: setIsPlayingInStore,
     setRepeatMode,
     setSavedPosition,
   } = usePlayer()
 
-  const { volume, setVolume } = useVolumeStore()
+  const [volume, setVolumeState] = useState(readSavedVolume)
+  const setVolume = useCallback((nextVolume: number) => {
+    setVolumeState(nextVolume)
+    saveVolume(nextVolume)
+  }, [])
   const [isBuffering, setIsBuffering] = useState(false)
 
   const PlayIcon = song.is_paid ? RiGooglePlayLine : BsPlayFill
@@ -386,7 +409,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     if (requestedTrackId === activeTrackId && currentSound) {
       seekCurrentSound(0)
       setSavedPosition(0)
-      progressStore.setProgress(0)
+      if (progressStore.progress !== 0) progressStore.setProgress(0)
       if (!currentSound.playing()) requestPlaybackCommand("play")
       return
     }
@@ -404,12 +427,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   }, [playTrack])
 
   const onPlayPrevious = useCallback(() => {
+    const ids = usePlayer.getState().ids
     const currentIndex = ids.indexOf(activeId ?? "")
     if (currentIndex < 0 || ids.length === 0) return
 
     const previousIndex = currentIndex === 0 ? ids.length - 1 : currentIndex - 1
     playTrack(ids[previousIndex])
-  }, [activeId, ids, playTrack])
+  }, [activeId, playTrack])
 
   const commitSeek = useCallback((target: number, duration: number) => {
     const position = Math.max(0, Math.min(duration, target))
@@ -504,11 +528,12 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       return
     }
 
+    const recoverPlayerState = usePlayer.getState()
     if (step === "recover") {
       console.warn("[player] recoverable media error for", songUrl, err)
       if (!isPlayingRef.current) {
         isPlayingRef.current = true
-        setIsPlayingInStore(true)
+        if (recoverPlayerState.isPlaying === false) recoverPlayerState.setIsPlaying(true)
       }
       if (!isBufferingRef.current) markPlaybackStalled()
       return
@@ -607,9 +632,11 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       skippedInARow = 0
       playRequestPendingRef.current = false
       isPlayingRef.current = true
-      setIsPlayingInStore(true)
+      const storeState = usePlayer.getState()
+      if (storeState.isPlaying === false) storeState.setIsPlaying(true)
       setMediaPlaybackState("playing")
-      setIsLoading(false)
+      const currentPlayerState = usePlayer.getState()
+      if (currentPlayerState.isLoading === true) currentPlayerState.setIsLoading(false)
       window.setTimeout(bindNativeAudioListeners, 0)
       postNowPlayingRef.current(true)
     },
@@ -685,7 +712,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
   useEffect(() => {
     const progressStore = usePlayerProgress.getState()
-    if (!sound) progressStore.setProgress(0)
+    if (!sound && progressStore.progress !== 0) progressStore.setProgress(0)
   }, [sound])
 
   usePreloadNextTrack({ currentSong: song, isPlaying, sound, getPosition: seekCurrentSound })
@@ -702,7 +729,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
         const handledPlay = state.playbackCommand === "play" && state.playbackCommandId === state.handledPlaybackCommandId
         if (handledPlay && !resumeOnRecoveryRef.current) state.markPlaybackPaused()
         else {
-          state.setIsPlaying(false)
+          if (state.isPlaying === true) state.setIsPlaying(false)
           if (handledPlay) state.requestPlaybackCommand("play")
         }
       }

@@ -91,7 +91,8 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   onMove: (songId: string, direction: number) => void
 }) {
   const adminUnlock = isAdminUnlocked(item.song, canManage)
-  const isPlaying = usePlayer(state => state.activeId === item.song.id && state.isPlaying)
+  const player = usePlayer()
+  const isPlaying = player.activeId === item.song.id && player.isPlaying
   const rowTone = isDragging
     ? "border-white/20 bg-elevated"
     : adminUnlock
@@ -262,7 +263,7 @@ export default function PlaylistDetailContent({
 }) {
   const router = useRouter()
   const { isOwner } = useOwnerStore()
-  const deletedIds = useDeletedSongs(state => state.ids)
+  const { ids: deletedIds } = useDeletedSongs()
   const editSongModal = useEditSongModal()
   const suggestSongModal = useSuggestSongModal()
   const [editing, setEditing] = useState(false)
@@ -298,9 +299,8 @@ export default function PlaylistDetailContent({
     return true
   }
   const onPlay = useOnPlay(queue, handleLockedSong, playlist.id)
-  const activeId = usePlayer(state => state.activeId)
-  const sourcePlaylistId = usePlayer(state => state.sourcePlaylistId)
-  usePlaylistSongQuery(activeId, sourcePlaylistId, playlist.id, queue, songId, deletedIds, onPlay)
+  const player = usePlayer()
+  usePlaylistSongQuery(player.activeId, player.sourcePlaylistId, playlist.id, queue, songId, deletedIds, onPlay)
   const playable = queue.filter(song => song.can_play)
   // Keep the desktop actions aligned when only some tracks have a paid play button.
   const sharedActions = 3 + Number(Boolean(viewerId))
@@ -522,8 +522,8 @@ export default function PlaylistDetailContent({
         {canDelete && <DeletePlaylistButton id={playlist.id} title={playlist.title} />}
         <EmbedSnippet
           songId={
-            sourcePlaylistId === playlist.id && queue.some(song => String(song.id) === String(activeId ?? ""))
-              ? String(activeId)
+            player.sourcePlaylistId === playlist.id && queue.some(song => String(song.id) === String(player.activeId ?? ""))
+              ? String(player.activeId)
               : String(orderedSongs[0]?.song.id ?? "")
           }
         />

@@ -9,7 +9,6 @@ import toast from "react-hot-toast"
 import { useLayoutPreference } from "@/app/providers/LayoutPreferenceProvider"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
 import { PlayableSongExport } from "@/app/features/backup/PlayableSongExport"
-import { useTransfer } from "@/app/features/backup/TransferProgress"
 import Button from "@/components/Button"
 import useExclusivePlaybackPreference from "@/hooks/useExclusivePlaybackPreference"
 import useUploadModal from "@/hooks/useUploadModal"
@@ -78,9 +77,8 @@ function LayoutSettings() {
 }
 
 function PlaybackSettings({ userId }: { userId: string }) {
-  const hydrated = useExclusivePlaybackPreference(state => state.hasHydrated)
-  const enabled = useExclusivePlaybackPreference(state => state.enabledByUserId[userId] ?? false)
-  const setEnabled = useExclusivePlaybackPreference(state => state.setEnabled)
+  const { hasHydrated: hydrated, enabledByUserId, setEnabled } = useExclusivePlaybackPreference()
+  const enabled = enabledByUserId[userId] ?? false
   const isPusherConfigured = Boolean(process.env.NEXT_PUBLIC_PUSHER_APP_KEY)
   const title = "Play in one tab at a time"
 
@@ -116,7 +114,7 @@ function PlaybackSettings({ userId }: { userId: string }) {
 export default function AccountContent({ isOwner }: { isOwner: boolean }) {
   const { isLoading, subscription, user } = useUser()
   const dbBackupModal = useDbBackupModal()
-  const transferActive = useTransfer(state => state.active)
+  const { transferActive } = useDbBackupModal()
   const uploadModal = useUploadModal()
   const [openingPortal, setOpeningPortal] = useState(false)
   const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
