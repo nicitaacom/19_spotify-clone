@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { RuleTester } from 'oxlint/plugins-dev'
 
 const require = createRequire(import.meta.url)
-const rule = require('../oxlint-rules/no-call-result-call.js')['no-call-result-call']
+const rule = require('../oxlint-rules/obvious/no-call-result-call.js')['no-call-result-call']
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'jsx' } } })
 
 tester.run('no-call-result-call', rule, {

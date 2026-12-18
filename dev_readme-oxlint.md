@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**125 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 45 and the React Compiler plugin provides 14. A rule can report many
+**146 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 66 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -58,9 +58,8 @@ files and lines as well as the totals. A missed warning and a new one can cancel
 2. Oxc finds the local Oxlint executable in `node_modules/.bin`. The [workspace settings](./.vscode/settings.json)
    load `.oxlintrc.json` and run Oxlint as you type. Warnings have a light amber background.
    TypeScript React files also have validation marks enabled.
-3. Compare the saved file with the single-file command above. In `components/EditSongModal.tsx`,
-   a `routeSlug` calculated just for `useCurrentPlaylist` is an example of
-   [`no-pointless-prop`](#components-and-hooks). Look for the warning on the declaration.
+3. Compare a saved file with the single-file command. Check that the warning starts
+   on the same line in the editor and terminal.
 4. After adding or renaming local rules, run **Oxc: Restart oxlint Server** from the Command Palette.
    The running server can reload the configuration while still using the previous plugin.
    If **Output → Oxc (Lint)** says a rule is missing from `local-rules`, check the
@@ -76,7 +75,9 @@ and never need a rule entry in `.oxlintrc.json`.
 | [`componentFunctions.js`](./oxlint-rules/utils/componentFunctions.js) | Find function and component names, recognize React wrappers and walk a function body. |
 | [`isComponentFile.js`](./oxlint-rules/utils/isComponentFile.js) | Check for a capitalized `.tsx` filename and signs of JSX in the file. |
 | [`lineWidth.js`](./oxlint-rules/utils/lineWidth.js) | Preserve indentation, including tabs, when a fix moves code. |
-| [`functionBodyFingerprint.js`](./oxlint-rules/utils/functionBodyFingerprint.js) | Compare normalized function bodies. No enabled rule uses this helper. |
+| [`functionBodyFingerprint.js`](./oxlint-rules/utils/functionBodyFingerprint.js) | Count nonblank lines in an exported function body. |
+| [`duplicateNameSignals.js`](./oxlint-rules/utils/duplicateNameSignals.js) | Compare names when identifying similar functions. |
+| [`importGraph.js`](./oxlint-rules/utils/importGraph.js) | Use the TypeScript parser to resolve named readers, aliases, namespace access and re-exports from the source index. |
 | [`zustandStores.js`](./oxlint-rules/utils/zustandStores.js) | Resolve store factories, middleware, named creators, returned objects and TypeScript declarations in the current file. |
 | [`zustandFiles.js`](./oxlint-rules/utils/zustandFiles.js) | Identify imported store hooks and find other source files that use a store. |
 | [`messages.js`](./oxlint-rules/utils/messages.js) | Format suggestions and paths in rule messages. |
@@ -85,20 +86,76 @@ Keep a helper in its rule until another module needs the same behavior.
 
 ## obvious
 
-The [`obvious/`](./oxlint-rules/obvious/) folder contains the early-return rule.
-The related checks below live at the root of `oxlint-rules/`. All four run on
-`.js`, `.mjs`, `.cjs`, `.ts` and `.tsx` files.
+The [obvious folder](./oxlint-rules/obvious/) contains **23 rules**. Most run on
+JavaScript and TypeScript, including JSX. The JSX handler check runs on `.ts` and
+`.tsx`. Image and package checks run once on `next.config.js`.
 
 | Rule | Level | What it checks |
 | --- | --- | --- |
-| [`local-rules/prefer-early-return`](./oxlint-rules/obvious/prefer-early-return.js) | warn | A function ends with an `if` without an `else` and its statements span more than five lines. Prefer a guard clause. |
-| [`local-rules/no-call-result-call`](./oxlint-rules/no-call-result-call.js) | error | A function returned by a call or constructor is called immediately, as in `makeHandler(id)(event)`. |
+| [`local-rules/commented-lines-steps-order`](./oxlint-rules/obvious/commented-lines-steps-order.js) | warn | Step comments use consecutive numbers, a dot and a description. `// 1. Start` followed by `// 3) Save` raises two findings. A new `1.` restarts the count. |
+| [`local-rules/no-call-result-call`](./oxlint-rules/obvious/no-call-result-call.js) | error | Name a returned function before calling it. `getHandler()(id)` fails. `client.fetch().json()` and `create<State>()(creator)` pass. |
+| [`local-rules/no-double-spaces-in-commented-line`](./oxlint-rules/obvious/no-double-spaces-in-commented-line.js) | warn | An isolated comment has consecutive spaces inside its text. Leading indentation and multi-line groups can keep their alignment. |
+| [`local-rules/no-empty-hooks`](./oxlint-rules/obvious/no-empty-hooks.js) | warn | A function or variable named like `useSearch` has an empty function body. |
+| [`local-rules/no-empty-set-cookie`](./oxlint-rules/obvious/no-empty-set-cookie.js) | warn | `setCookie(name, "")` clears a value implicitly. Use the deletion helper with matching cookie options. |
+| [`local-rules/no-export-const-classname`](./oxlint-rules/obvious/no-export-const-classname.js) | warn | A `.tsx` variable holds a string of utility classes or a conditional choosing between two class lists. |
+| [`local-rules/no-filename-header-comment`](./oxlint-rules/obvious/no-filename-header-comment.js) | warn | A line comment contains just a file path such as `// components/Example.tsx`. |
+| [`local-rules/no-impure-call-in-attr`](./oxlint-rules/obvious/no-impure-call-in-attr.js) | warn | A JSX attribute gets a fresh value from a call such as `Date.now()` or `Math.random()` during render. Keys have their own rule. |
+| [`local-rules/no-plural-hedge`](./oxlint-rules/obvious/no-plural-hedge.js) | warn | User-facing strings, templates and JSX text use `item(s)` or `box(es)` instead of choosing a word from the count. |
+| [`local-rules/no-pointless-export`](./oxlint-rules/obvious/no-pointless-export.js) | warn | A named export of seven code lines or fewer has fewer than two readers. The declaring file can count as a reader. Check framework exports, shared types and store definitions before moving anything. |
+| [`local-rules/no-pointless-try-catch`](./oxlint-rules/obvious/no-pointless-try-catch.js) | warn | A catch block is empty without an explanation, or only throws the same error again. |
+| [`local-rules/no-random-jsx-key`](./oxlint-rules/obvious/no-random-jsx-key.js) | warn | A JSX key uses a random ID directly or through a variable. Use a stable identifier from the item. |
+| [`local-rules/no-repeated-error-message`](./oxlint-rules/obvious/no-repeated-error-message.js) | warn | One catch block repeats the same conditional expression to obtain the error message. Compute it once. |
+| [`local-rules/no-rethrow-in-catch`](./oxlint-rules/obvious/no-rethrow-in-catch.js) | warn | A catch block rebuilds an error from the caught value and loses the original stack. |
+| [`local-rules/no-short-component-name`](./oxlint-rules/obvious/no-short-component-name.js) | warn | A function component has a name shorter than three characters. |
+| [`local-rules/no-type-export-in-srv-or-clnt-comp`](./oxlint-rules/obvious/no-type-export-in-srv-or-clnt-comp.js) | warn | A component, server action or store exports a type or interface. A component can export its own props. |
+| [`local-rules/no-unused-dependencies`](./oxlint-rules/obvious/no-unused-dependencies.js) | warn | A declared package has no detected use in code, configuration, scripts or workflows. Check deployment and peer dependencies before removal. |
+| [`local-rules/no-unused-images`](./oxlint-rules/obvious/no-unused-images.js) | warn | A PNG, JPEG or WebP has no detected reference in Markdown, code or CSS. Check dynamic URLs before deleting any file. |
+| [`local-rules/no-unused-underscore-destructure`](./oxlint-rules/obvious/no-unused-underscore-destructure.js) | warn | An object property renamed with an underscore is never read. A rest pattern can deliberately omit fields. |
+| [`local-rules/no-void-only-jsx-handler`](./oxlint-rules/obvious/no-void-only-jsx-handler.js) | error | A JSX event handler uses `void save()` directly. A nested callback has its own scope. |
+| [`local-rules/prefer-early-return`](./oxlint-rules/obvious/prefer-early-return.js) | warn | A function ends with an `if` without an `else` whose body spans more than five lines. Prefer a guard clause. |
+| [`local-rules/prefer-jsx-string-attribute`](./oxlint-rules/obvious/prefer-jsx-string-attribute.js) | warn | A static JSX string has redundant braces or a single `twMerge` argument. Prefer `title="Save"`. |
+| [`local-rules/require-new-lines`](./oxlint-rules/obvious/require-new-lines.js) | warn | Separate multi-line sections with blank lines, split packed statements and expand records in multi-line lists. |
+
+### Related conditions
+
+| Rule | Level | What it checks |
+| --- | --- | --- |
 | [`local-rules/no-fn-call-in-condition`](./oxlint-rules/no-fn-call-in-condition.js) | warn | A call result is compared in a logical expression or a ternary test, or a value is compared with `!== true` or `!== false`. |
 | [`local-rules/no-complex-nested-conditions`](./oxlint-rules/no-complex-nested-conditions.js) | warn | Three or more ternaries are nested outside JSX. A function argument starts a separate expression. |
 
-For `makeHandler(id)(event)`, assign `const handler = makeHandler(id)` and call
-`handler(event)`. A call such as `client.fetch().json()` already names the method.
-When extracting a condition, keep any call that depends on a guard **after** the guard.
+When extracting a condition, keep calls that depend on a guard **after** the guard.
+
+### Checks that need more than a syntax pattern
+
+A GritQL pattern alone cannot replace these checks. Oxlint runs the JavaScript
+visitors in the local plugin, so developers only need the packages in the lockfile.
+
+- **Comments** • `commented-lines-steps-order` reads `context.sourceCode.getAllComments()`
+  in source order. It reports at the comment itself. Try `// 1. Start` followed by
+  `// 3) Save`. Expect one warning for the gap and one for the separator on the second
+  line. A string containing the same text must pass.
+- **Other files** • `check-importers` compares the owner of an exported declaration
+  with the features that import it. For example, put a helper in the hooks folder
+  of one route and import it only from a sibling route. Lint the exporting file.
+  Expect a finding at the export with the other owner in the message.
+- **Reader counts** • `no-pointless-export` follows named imports through aliases,
+  index files and re-exports. Two distinct files importing the same short export
+  through different paths should keep it quiet. A comment mentioning its name
+  never counts. Computed module paths can still need manual review.
+- **Hook options** • `inline-hook-dependencies` reads a file's `additionalHooks`
+  comment. A named custom effect such as `useTrace(() => log(count), [])`
+  should flag the empty dependency list when the comment includes `useTrace`.
+  The built-in rule checks standard hooks. Use the config for shared options.
+- **Files outside the parser** • Dependency checks inspect the manifest. The
+  image check looks for references in source and documentation, including
+  URL-encoded paths, template paths and CSS URLs. It reports the image path
+  on `next.config.js`. Generated output, symlinks and private files are skipped.
+
+For a new rule, check a positive case and a similar case that should pass. Compare
+rule IDs, severity, filename and line. If a count falls, inspect the missing location
+before accepting the change. Save all related files before checking imports. After
+moving files, use a fresh CLI run to rebuild the index and restart the editor server
+if it still shows the previous paths.
 
 ## zustand
 
@@ -186,7 +243,6 @@ after that operation. Use a store subscription for values that drive rendering.
 | [`local-rules/no-pointless-prop`](./oxlint-rules/no-pointless-prop.js) | warn | A derived `const` has one read as an argument to a local hook. Pass the original inputs and compute the value in the hook. |
 | [`local-rules/use-smth-hook`](./oxlint-rules/use-smth-hook.js) | warn | A component defines an async handler, or an effect logs or loads data and sets state. Also checks the `useSet…` name for hooks that set state in an effect and return `isSkeleton`. |
 | [`local-rules/no-inline-on-click`](./oxlint-rules/no-inline-on-click.js) | warn | An inline `onXxx` handler in a component has more than four lines of code in its block. This includes events such as `onChange`. |
-| [`local-rules/no-void-only-jsx-handler`](./oxlint-rules/no-void-only-jsx-handler.js) | error | A JSX event handler calls `void save()` directly, even when it also runs other statements. A nested callback has its own scope. |
 
 For example, `use-smth-hook` suggests `useEditSongModalHandlers` for async handlers
 in `EditSongModal`. Group handlers that share inputs. Keep each modal instance's
@@ -218,13 +274,13 @@ or `.tsx` file. Include `env.d.ts` when checking a declaration change.
 
 ## project structure
 
-Oxlint runs these two checks once through [`next.config.js`](./next.config.js).
-Use `pnpm exec oxlint --no-ignore=vcs next.config.js` to run them directly.
+Oxlint runs the folder, image and dependency checks once through [`next.config.js`](./next.config.js).
+Use `pnpm exec oxlint --no-ignore=vcs next.config.js` to run them directly. The importer check runs on TypeScript declarations.
 
 | Rule | Level | What it checks |
 | --- | --- | --- |
+| [`local-rules/check-importers`](./oxlint-rules/feature-slice-design/check-importers.js) | warn | An exported implementation file under `app/` has no readers, or belongs to a different feature according to its imports. |
 | [`local-rules/no-pointless-folder`](./oxlint-rules/no-pointless-folder.js) | warn | Both `test/` and `tests/` exist at the project root. |
-| [`local-rules/no-unused-dependencies`](./oxlint-rules/no-unused-dependencies.js) | warn | A dependency in `package.json` has no detected use in the project. Check scripts, configuration and deployment tools before removing it. |
 
 ## JavaScript and TypeScript
 
@@ -289,6 +345,7 @@ The React, compiler, import and accessibility overrides cover `.js`, `.jsx`, `.m
 | `react/no-unescaped-entities` | error | JSX text contains an unescaped special character. |
 | `react/require-render-return` | error | A class component's `render` method is missing a return. |
 | `react/rules-of-hooks` | error | A hook runs in the wrong place or in an inconsistent order. |
+| [`local-rules/inline-hook-dependencies`](./oxlint-rules/inline-hook-dependencies.js) | warn | A custom hook named in a file comment captures a render value missing from its dependency array. |
 | `react/exhaustive-deps` | warn | A hook's dependency list disagrees with the values the hook uses. |
 
 ## React Compiler
@@ -377,7 +434,7 @@ can recognize that case directly.
 
 ### Add a local rule
 
-Follow [`no-call-result-call.js`](./oxlint-rules/no-call-result-call.js) from its
+Follow [`no-call-result-call.js`](./oxlint-rules/obvious/no-call-result-call.js) from its
 export through [the registry](./oxlint-rules/index.js) to [the config](./.oxlintrc.json).
 
 1. Create a CommonJS module in the relevant `oxlint-rules/` folder. Export an object keyed
@@ -417,7 +474,7 @@ Run `--print-config` and lint a representative file before choosing the warning 
 | The command prints only warnings and exits with a failure | `pnpm lint` sets `--max-warnings 0`. Use the [warning report](#count-warnings) to see which rules fired. |
 | A rule never runs | Check the plugin export, its full ID, the matching `overrides[].files` pattern and `ignorePatterns`. Check the file with `--debug files`. |
 | A plugin cannot load | Read the first missing module or path in the error. Check relative imports and the installed dependency versions. |
-| A folder or dependency warning appears on `next.config.js` | Those checks run there once per project. The message identifies the folder or package to inspect. |
+| A folder, image or dependency warning appears on `next.config.js` | Those checks run there once per project. The message identifies the folder, image or package to inspect. |
 | Editing a file feels slow | Time the same file before and after the change with `time pnpm exec oxlint --no-ignore=vcs components/EditSongModal.tsx`. Compare with a full run. |
 
 Keep repository scans tied to one file. Check a file's name and extension before
@@ -445,14 +502,14 @@ Oxlint configuration.
 
 | Topic | Review ideas |
 | --- | --- |
-| Imports and boundaries | `no-high-level-import`, `encapsulate-widget`, `require-widget-isolation`, `no-solo-importer`, `no-pointless-export`, `no-pointless-component` |
+| Imports and boundaries | `no-high-level-import`, `encapsulate-widget`, `require-widget-isolation`, `no-solo-importer`, `no-pointless-component` |
 | Store and hook dependencies | `no-zustand-types-in-store-file`, `no-fn-in-deps` |
 | Naming and repeated values | `no-vague-ctx-idx-names`, `no-throwaway-alias`, `prefer-shared-string-const`, `sdk-method-naming` |
-| Queries and errors | `no-duplicated-get-select`, `no-split-supabase-query`, `no-repeated-error-message`, `no-req-json-catch`, `no-rethrow-in-catch` |
-| Branches and formatting | `one-liner-arrow-fn`, `prefer-ternary`, `require-new-lines`, `no-duplicate-branch` |
-| JSX attributes | `attributes-order`, `style-before-classname`, `prefer-jsx-string-attribute` |
-| Styling | `no-export-const-classname`, `no-classname-partial-interpolation`, `no-danger-text-on-foreground-accent`, `no-unknown-width-or-height` |
-| Wording and comments | `no-banned-words`, `no-filename-header-comment`, `require-todo-feat-tag` |
+| Queries and errors | `no-duplicated-get-select`, `no-split-supabase-query`, `no-req-json-catch` |
+| Branches and formatting | `one-liner-arrow-fn`, `prefer-ternary`, `no-duplicate-branch` |
+| JSX attributes | `attributes-order`, `style-before-classname` |
+| Styling | `no-classname-partial-interpolation`, `no-danger-text-on-foreground-accent`, `no-unknown-width-or-height` |
+| Wording and comments | `no-banned-words`, `require-todo-feat-tag` |
 | Plan names and order | `require-plan-file-naming`, `require-plan-title-w-structure`, `require-plan-order`, `require-plan-ctrl-f` |
 | Plan content | `require-plan-legend-w-structure`, `require-long-plan-intro`, `require-merged-plan-todo-intro`, `require-plan-todo-w-structure` |
 | Plan tracking | `require-plan-tracker-w-structure`, `no-plan-past-testing-ends-at` |

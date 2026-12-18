@@ -19,12 +19,14 @@ function mayContainReact(statement) {
 }
 
 function analyze(program, context) {
-  if (diagnostics.has(program)) return diagnostics.get(program)
+  const settings = context.options[0]
+  if (!settings && diagnostics.has(program)) return diagnostics.get(program)
   const results = []
-  diagnostics.set(program, results)
+  if (!settings) diagnostics.set(program, results)
   if (!program.body.some(mayContainReact)) return results
 
   const options = {
+    ...settings,
     outputMode: "lint",
     flowSuppressions: false,
     environment: {
@@ -65,11 +67,19 @@ const rules = {}
 for (const { name, category, description, preset } of LintRules) {
   if (preset !== LintRulePreset.Recommended) continue
   rules[name] = {
-    meta: { type: "problem", docs: { description }, schema: [] },
+    meta: { type: "problem", docs: { description }, schema: [{ type: "object" }] },
     create(context) {
       return {
         Program(program) {
-          for (const diagnostic of analyze(program, context)) {
+          let results
+          try {
+            results = analyze(program, context)
+          } catch (error) {
+            if (!context.options.length) throw error
+            context.report({ loc: { line: 1, column: 0 }, message: error.message })
+            return
+          }
+          for (const diagnostic of results) {
             if (diagnostic.category === category) {
               context.report({ loc: diagnostic.loc, message: diagnostic.message })
             }

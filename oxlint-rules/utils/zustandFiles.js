@@ -4,21 +4,23 @@ const { readdirSync, readFileSync } = require("node:fs")
 const { basename, dirname, join, resolve } = require("node:path")
 const { getZustandStores } = require("./zustandStores")
 
-const excluded = new Set(["build", "coverage", "dist", "node_modules", "out", "oxlint-rules", "test", "tests"])
+const excluded = new Set(["build", "coverage", "dist", "node_modules", "out", "oxlint-rules", "public", "output", "worktrees"])
 const filesByRoot = new Map()
 const hooksByProgram = new WeakMap()
 
 // The app also has top-level hooks/, components/ and store/. Never follow symlinks
 // or use an import path as a filename to read outside the project.
-function projectFiles(root) {
-  if (filesByRoot.has(root)) return filesByRoot.get(root)
+function projectFiles(root, includeTests = false) {
+  const key = includeTests ? root + ":tests" : root
+  if (filesByRoot.has(key)) return filesByRoot.get(key)
   const files = new Map()
   function collect(directory) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.name.startsWith(".") || excluded.has(entry.name)) continue
+      if (!includeTests && /^(?:tests?|.*\.(?:test|spec)\.[cm]?[jt]sx?)$/.test(entry.name)) continue
       const file = join(directory, entry.name)
       if (entry.isDirectory()) collect(file)
-      if (!entry.isFile() || !/\.[jt]sx?$/.test(entry.name) || /\.(?:d|test|spec)\.[jt]sx?$/.test(entry.name)) continue
+      if (!entry.isFile() || !/\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name) || /\.d\.[cm]?ts$/.test(entry.name)) continue
       files.set(file, {
         file,
         get content() {
@@ -28,7 +30,7 @@ function projectFiles(root) {
     }
   }
   collect(root)
-  filesByRoot.set(root, files)
+  filesByRoot.set(key, files)
   return files
 }
 

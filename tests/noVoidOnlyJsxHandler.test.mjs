@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { RuleTester } from 'oxlint/plugins-dev'
 
 const require = createRequire(import.meta.url)
-const rule = require('../oxlint-rules/no-void-only-jsx-handler.js')['no-void-only-jsx-handler']
+const rule = require('../oxlint-rules/obvious/no-void-only-jsx-handler.js')['no-void-only-jsx-handler']
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'jsx' } } })
 
 tester.run('no-void-only-jsx-handler', rule, {

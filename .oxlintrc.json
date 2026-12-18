@@ -64,6 +64,7 @@
       "warn",
       {
         "args": "after-used",
+        "argsIgnorePattern": "^$",
         "caughtErrors": "all",
         "reportVarsOnlyUsedAsTypes": true
       }
@@ -96,6 +97,7 @@
         "react/require-render-return": "error",
         "react/rules-of-hooks": "error",
         "react/exhaustive-deps": "warn",
+        "local-rules/inline-hook-dependencies": "warn",
         "react-compiler/static-components": "error",
         "react-compiler/use-memo": "error",
         "react-compiler/preserve-manual-memoization": "error",
@@ -148,6 +150,24 @@
     {
       "files": ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
       "rules": {
+        "local-rules/commented-lines-steps-order": "warn",
+        "local-rules/no-double-spaces-in-commented-line": "warn",
+        "local-rules/no-empty-hooks": "warn",
+        "local-rules/no-empty-set-cookie": "warn",
+        "local-rules/no-export-const-classname": "warn",
+        "local-rules/no-filename-header-comment": "warn",
+        "local-rules/no-impure-call-in-attr": "warn",
+        "local-rules/no-plural-hedge": "warn",
+        "local-rules/no-pointless-export": "warn",
+        "local-rules/no-pointless-try-catch": "warn",
+        "local-rules/no-random-jsx-key": "warn",
+        "local-rules/no-repeated-error-message": "warn",
+        "local-rules/no-rethrow-in-catch": "warn",
+        "local-rules/no-short-component-name": "warn",
+        "local-rules/no-type-export-in-srv-or-clnt-comp": "warn",
+        "local-rules/no-unused-underscore-destructure": "warn",
+        "local-rules/prefer-jsx-string-attribute": "warn",
+        "local-rules/require-new-lines": "warn",
         "local-rules/no-pointless-prop": "warn",
         "local-rules/no-endless-consts-fns-blob": "warn",
         "local-rules/use-smth-hook": "warn"
@@ -165,6 +185,7 @@
             "argsIgnorePattern": "^_"
           }
         ],
+        "local-rules/check-importers": "warn",
         "local-rules/envs-order": "warn",
         "local-rules/no-defined-unused-envs": "warn",
         "local-rules/no-undefined-used-envs": "warn",
@@ -212,7 +233,8 @@
       "files": ["./next.config.js"],
       "rules": {
         "local-rules/no-pointless-folder": "warn",
-        "local-rules/no-unused-dependencies": "warn"
+        "local-rules/no-unused-dependencies": "warn",
+        "local-rules/no-unused-images": "warn"
       }
     }
   ]

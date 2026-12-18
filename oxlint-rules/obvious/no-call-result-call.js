@@ -3,7 +3,13 @@
 // A function returned by a call must be assigned a name before it is called.
 // Bad:  handleDelete(something)(id)
 // Good: const deleteItem = handleDelete(something); deleteItem(id)
+// Not reported: an empty call that only passes type arguments - zustand's create<TStore>()(set => ...) exists only so
+// TS infers the store type, so a name for create<TStore>() holds nothing the line does not already show (82 stores)
 const WRAPPERS = new Set(["ChainExpression", "TSAsExpression", "TSTypeAssertion", "TSNonNullExpression", "TSInstantiationExpression"])
+
+function isTypeOnlyCall(call) {
+  return call.arguments.length === 0 && Boolean(call.typeArguments ?? call.typeParameters)
+}
 
 module.exports = {
   "no-call-result-call": {
@@ -18,7 +24,7 @@ module.exports = {
         CallExpression(node) {
           let callee = node.callee
           while (WRAPPERS.has(callee.type)) callee = callee.expression
-          if (callee.type === "CallExpression" || callee.type === "NewExpression") {
+          if ((callee.type === "CallExpression" && !isTypeOnlyCall(callee)) || callee.type === "NewExpression") {
             context.report({ node, messageId: "noCallResultCall" })
           }
         },
