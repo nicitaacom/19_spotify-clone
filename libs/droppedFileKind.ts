@@ -45,9 +45,11 @@ export const songInputError = (name: string, mime: string) => {
   if (isImageNameOrType(name, mime)) {
     return `"${name}" is an image. Choose it in Select an image. The song file must be audio.`
   }
+
   if (!isSongFile(name, mime)) {
     return `"${name}" is not an audio file. Pick an MP3, WAV, M4A, FLAC, or OGG file.`
   }
+
   return ""
 }
 
@@ -63,12 +65,15 @@ export const splitDroppedFiles = <T extends NamedFile>(files: T[]) => {
   let song: T | null = null
   let image: T | null = null
   const skipped: T[] = []
+
   for (const file of files) {
     const kind = droppedFileKind(file.name, file.type)
+
     if (kind === "song") song = file
     else if (kind === "image") image = file
     else skipped.push(file)
   }
+
   return { song, image, skipped }
 }
 

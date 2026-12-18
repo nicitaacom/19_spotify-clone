@@ -72,6 +72,7 @@ export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }
     if (!enabled || !user || !key) return
 
     tabIdRef.current ??= createTabId()
+
     const handlePlaybackStarted = (event: PlaybackStartedEvent) => {
       if (typeof event.tabId !== "string" || typeof event.startedAt !== "number") return
       if (event.tabId === tabIdRef.current) return
@@ -81,6 +82,7 @@ export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }
       lastRemoteClaimRef.current = claimKey
 
       if (event.startedAt < lastLocalClaimAtRef.current) return
+
       if (
         event.startedAt === lastLocalClaimAtRef.current &&
         event.tabId <= (tabIdRef.current ?? "")
@@ -117,6 +119,7 @@ export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }
     const channel = pusher.subscribe(channelName)
 
     channel.bind(PLAYBACK_STARTED_EVENT, handlePlaybackStarted)
+
     channel.bind("pusher:subscription_error", (error: unknown) => {
       console.error("[pusher] playback channel subscription failed", error)
     })
@@ -172,6 +175,7 @@ export const useExclusivePlaybackSource = ({
   onStop: () => void
 }) => {
   const context = useContext(PlaybackSyncContext)
+
   if (!context) {
     throw new Error("useExclusivePlaybackSource must be used within PlaybackSyncProvider")
   }

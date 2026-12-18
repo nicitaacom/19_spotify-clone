@@ -33,8 +33,10 @@ const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, ic
     if (deleteGuard.current) return
     deleteGuard.current = true
     setIsDeleting(true)
+
     try {
       const modalState = useAreYouSureModals.getState()
+
       if (nativeConfirmation) {
         if (!window.confirm(`Permanently delete "${song.title}"? It will be removed from all playlists.`)) return
       } else {

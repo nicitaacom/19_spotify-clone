@@ -31,9 +31,9 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (1,401 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (944 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
-| `local-rules/require-new-lines` | 1,749 | 1,258 | 0 |
+| `local-rules/require-new-lines` | 1,749 | 798 | 0 |
 | `local-rules/no-pointless-export` | 41 | 41 | 0 |
 | `local-rules/use-smth-hook` | 32 | 32 | 0 |
 | `local-rules/no-endless-consts-fns-blob` | 20 | 20 | 0 |
@@ -43,7 +43,9 @@ reset, rerun the report and resume from the remaining diagnostics.
 | `local-rules/no-rethrow-in-catch` | 5 | 5 | 0 |
 | `local-rules/no-pointless-prop` | 4 | 4 | 0 |
 | `local-rules/no-zustand-in-custom-hook` | 0 | 4 | 0 |
-| `local-rules/no-effect-in-large-component` | 1 | 1 | 0 |
+| `local-rules/no-effect-in-large-component` | 1 | 2 | 0 |
+| `local-rules/no-inline-on-click` | 0 | 1 | 0 |
+| `local-rules/prefer-early-return` | 0 | 1 | 0 |
 
 **Before** records the original run on 449 files with 148 rules. Enabling
 `no-tiny-hook-file` and `no-zustand-in-custom-hook` added 9 and 4 warnings
@@ -206,7 +208,6 @@ tests or use a blanket rewrite to make warnings disappear.
 | `local-rules/no-fn-call-in-condition` | 0 | 0 | 0 |
 | `local-rules/no-img-element` | 0 | 0 | 0 |
 | `local-rules/no-impure-call-in-attr` | 0 | 0 | 0 |
-| `local-rules/no-inline-on-click` | 0 | 0 | 0 |
 | `local-rules/no-plural-hedge` | 0 | 0 | 0 |
 | `local-rules/no-pointless-folder` | 0 | 0 | 0 |
 | `local-rules/no-random-jsx-key` | 0 | 0 | 0 |
@@ -221,7 +222,6 @@ tests or use a blanket rewrite to make warnings disappear.
 | `local-rules/no-vague-error-msg` | 0 | 0 | 0 |
 | `local-rules/no-void-only-jsx-handler` | 0 | 0 | 0 |
 | `local-rules/no-zustand-get-state-in-condition` | 0 | 0 | 0 |
-| `local-rules/prefer-early-return` | 0 | 0 | 0 |
 | `local-rules/prefer-jsx-string-attribute` | 0 | 0 | 0 |
 | `local-rules/zustand-creator-name-matches-store` | 0 | 0 | 0 |
 | `local-rules/zustand-destructure` | 0 | 0 | 0 |

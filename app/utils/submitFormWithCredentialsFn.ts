@@ -61,6 +61,7 @@ export async function submitFormWithCredentialsFn(
 
   // Validate email
   const emailValidation = validateAuthEmail(emailInputValue)
+
   if (typeof emailValidation === "string") {
     setEmailInputError(emailValidation)
     setAuthStatus("error")
@@ -71,6 +72,7 @@ export async function submitFormWithCredentialsFn(
   // Validate password (skip for recover)
   if (authMode !== "recover") {
     const passwordValidation = validateAuthPassword(passwordInputValue, authMode as "login" | "register")
+
     if (typeof passwordValidation === "string") {
       setPasswordInputError(passwordValidation)
       setAuthStatus("error")
@@ -85,6 +87,7 @@ export async function submitFormWithCredentialsFn(
     setPasswordInputError("")
 
     const ensureHumanResp = await ensureHumanVerifiedFn()
+
     if (typeof ensureHumanResp === "string") {
       setAuthStatus("error")
       setAuthMessage(ensureHumanResp)
@@ -124,6 +127,7 @@ export async function submitFormWithCredentialsFn(
       }
 
       const syncUserResp = await syncCurrentUserFn("credentials")
+
       if (typeof syncUserResp === "string") {
         setAuthStatus("error")
         setAuthMessage(syncUserResp)
@@ -166,6 +170,7 @@ export async function submitFormWithCredentialsFn(
 
     if (data.session) {
       const syncUserResp = await syncCurrentUserFn("credentials")
+
       if (typeof syncUserResp === "string") {
         setAuthStatus("error")
         setAuthMessage(syncUserResp)

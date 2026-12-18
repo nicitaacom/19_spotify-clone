@@ -14,6 +14,7 @@ function showBackupError(message: string) {
     },
   })
 }
+
 import { exportTables, exportFiles, importTables, importFiles, TablesImportResult, FilesImportResult } from "./BackupSDK"
 import { downloadBlob } from "./downloadBlob"
 
@@ -64,6 +65,7 @@ export function useDbBackup() {
   // stamped when an operation starts, not at mount - reading Date.now() during render also made a
   // page that sat idle before the first click report "stalled" on the ticker's very first tick
   const lastProgressRef = useRef(0)
+
   const bumpProgress = () => {
     lastProgressRef.current = Date.now()
     setIsStalled(false)
@@ -76,6 +78,7 @@ export function useDbBackup() {
     filesImportPhase === "importing"
 
   const [prevIsBusy, setPrevIsBusy] = useState(isBusy)
+
   if (isBusy !== prevIsBusy) {
     setPrevIsBusy(isBusy)
     if (!isBusy) setIsStalled(false)
@@ -231,6 +234,7 @@ export function useDbBackup() {
   // The label of whichever operation is currently running — used by the stall notice so it can say
   // what is still in flight.
   let activeLabel = ""
+
   if (tablesExportPhase === "exporting") activeLabel = "exporting tables"
   else if (filesExportPhase === "exporting") activeLabel = "exporting files"
   else if (tablesImportPhase === "importing") activeLabel = tablesImportLabel || "importing tables"

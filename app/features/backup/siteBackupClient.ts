@@ -37,8 +37,10 @@ export async function readJob(session: SiteBackupSession) {
 
 export async function waitForJob(session: SiteBackupSession, onJob: (job: SiteBackupJob) => void) {
   let failures = 0
+
   for (;;) {
     let job: SiteBackupJob
+
     try {
       job = await readJob(session)
       failures = 0
@@ -48,6 +50,7 @@ export async function waitForJob(session: SiteBackupSession, onJob: (job: SiteBa
       await wait(1500)
       continue
     }
+
     onJob(job)
     if (finalStages.includes(job.stage)) return job
     await wait(1000)
@@ -57,8 +60,10 @@ export async function waitForJob(session: SiteBackupSession, onJob: (job: SiteBa
 export async function uploadArchive(session: SiteBackupSession, file: File, onJob: (job: SiteBackupJob) => void) {
   let job = await readJob(session)
   let retries = 0
+
   while (job.stage === "uploading" && job.completed < file.size) {
     const body = file.slice(job.completed, job.completed + chunkSize)
+
     try {
       const response = await fetch(`${endpoint}/${job.id}/upload`, {
         method: "PUT", headers: { "X-Backup-Offset": String(job.completed), "X-Backup-Length": String(body.size) }, body,
@@ -70,8 +75,10 @@ export async function uploadArchive(session: SiteBackupSession, file: File, onJo
       await wait(1000)
       job = await readJob(session)
     }
+
     onJob(job)
   }
+
   return waitForJob(session, onJob)
 }
 

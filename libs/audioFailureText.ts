@@ -12,10 +12,12 @@ const PROBE_MS = 8_000
 export function mediaErrorCode(error: unknown): number | null {
   if (typeof error === "number" && Number.isInteger(error) && error >= 1 && error <= 4) return error
   if (typeof error === "string" && /^[1-4]$/.test(error.trim())) return Number(error.trim())
+
   if (error && typeof error === "object" && "code" in error) {
     const code = (error as { code?: unknown }).code
     if (typeof code === "number" && Number.isInteger(code) && code >= 1 && code <= 4) return code
   }
+
   return null
 }
 
@@ -49,6 +51,7 @@ export async function probeAudioAddress(url: string, fetchFn: typeof fetch = fet
   if (!url) return "Audio address was empty."
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PROBE_MS)
+
   try {
     const response = await fetchFn(url, {
       headers: { Range: "bytes=0-1023" },
@@ -56,10 +59,12 @@ export async function probeAudioAddress(url: string, fetchFn: typeof fetch = fet
     })
     const contentType = response.headers.get("content-type") ?? ""
     const shownUrl = publicAudioAddress(response.url || url)
+
     if (response.ok && isAudioType(contentType)) {
       const range = response.headers.get("content-range")
       return `Direct read returned HTTP ${response.status} ${contentType}${range ? `, ${range}` : ""}.`
     }
+
     const bodyText = await response.text()
     return httpErrorMessage({
       action: "Audio file",
@@ -73,6 +78,7 @@ export async function probeAudioAddress(url: string, fetchFn: typeof fetch = fet
     if (error instanceof Error && error.name === "AbortError") {
       return "Direct read of the audio address produced no response within 8 seconds."
     }
+
     return errorText(error)
   } finally {
     clearTimeout(timer)

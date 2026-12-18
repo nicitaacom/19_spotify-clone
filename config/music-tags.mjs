@@ -19,13 +19,16 @@ export const tagAliases = Object.freeze({
   rain: "rainy", snow: "snowy", sun: "sunny", wind: "windy", storm: "stormy", fog: "foggy", mist: "misty",
   noon: "midday", "mid-day": "midday", energetic: "energy",
 })
+
 export function canonicalTag(value) {
   const normalized = value.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ")
   return Object.hasOwn(tagAliases, normalized) ? tagAliases[normalized] : normalized
 }
+
 export function normalizeTagList(value, maximum = 32) {
   if (!Array.isArray(value) || value.length > maximum * 4) throw new Error(`Use up to ${maximum} tags.`)
   const tags = []
+
   for (const entry of value) {
     if (typeof entry !== "string") throw new Error("Each tag must be text.")
     const tag = canonicalTag(entry)
@@ -39,8 +42,10 @@ export function normalizeTagList(value, maximum = 32) {
     if (!tags.includes(tag)) tags.push(tag)
     if (tags.length > maximum) throw new Error(`Use up to ${maximum} tags.`)
   }
+
   return tags
 }
+
 const words = value => value.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ").trim()
 /** Whole words/phrases only: "hip-hop", "HIPHOP" and "hip hop" resolve alike. */
 export function inferPlaylistGenreTags(...names) {

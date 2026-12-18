@@ -11,6 +11,7 @@ export async function fetchBilingualSongTags(tags: string[], signal?: AbortSigna
     signal,
   })
   const bodyText = await response.text()
+
   if (!response.ok) {
     throw new Error(httpErrorMessage({
       action: "Translate song tags",
@@ -21,6 +22,7 @@ export async function fetchBilingualSongTags(tags: string[], signal?: AbortSigna
       contentType: response.headers.get("content-type") ?? "",
     }))
   }
+
   const body = JSON.parse(bodyText) as { tags?: unknown }
   return normalizeSongTags(body.tags)
 }

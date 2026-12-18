@@ -25,10 +25,12 @@ const CreatePlaylistModal = () => {
 
   const [title, setTitle] = useState("")
   const [prevIsOpen, setPrevIsOpen] = useState(createPlaylistModal.isOpen)
+
   if (createPlaylistModal.isOpen !== prevIsOpen) {
     setPrevIsOpen(createPlaylistModal.isOpen)
     if (createPlaylistModal.isOpen) setTitle(createPlaylistModal.initialTitle)
   }
+
   const [description, setDescription] = useState("")
   const [visibility, setVisibility] = useState<PlaylistVisibility>("public")
   const [isLoading, setIsLoading] = useState(false)
@@ -49,12 +51,14 @@ const CreatePlaylistModal = () => {
 
   const handleCreatePlaylist = async () => {
     if (!user || user.is_anonymous) return
+
     if (!title.trim()) {
       toast.error("Add a playlist title first.")
       return
     }
 
     setIsLoading(true)
+
     try {
       const response = await fetch("/api/playlists/manage", {
         method: "POST",

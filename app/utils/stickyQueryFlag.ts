@@ -14,14 +14,17 @@ const flagsSeenInThisDocument = new Set<string>()
 export const readStickyQueryFlag = (key: string, isOnInSearch: (search: string) => boolean) => {
   const storageKey = `stickyQueryFlag:${key}`
   if (isOnInSearch(window.location.search)) flagsSeenInThisDocument.add(key)
+
   if (flagsSeenInThisDocument.has(key)) {
     try {
       sessionStorage.setItem(storageKey, "1")
     } catch {
       // no storage in this frame - the memory layer above is enough until a reload
     }
+
     return true
   }
+
   try {
     return sessionStorage.getItem(storageKey) === "1"
   } catch {

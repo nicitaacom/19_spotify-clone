@@ -10,11 +10,13 @@ function encode(channels, sourceRate, kbps, seconds = 4, chunks = [34607, 36864]
     index < sourceRate / 4 ? 0 : Math.sin(index * 2 * Math.PI * frequency / sourceRate) * 0.5)
   const right = Float32Array.from(left, sample => sample * 0.5)
   const packets = []
+
   for (let start = 0, chunk = 0; start < left.length; chunk++) {
     const end = Math.min(left.length, start + chunks[chunk % chunks.length])
     packets.push(encoder.encode(left.subarray(start, end), right.subarray(start, end)))
     start = end
   }
+
   packets.push(...encoder.flush())
   return new Blob(packets, { type: "audio/mpeg" })
 }
@@ -22,6 +24,7 @@ function encode(channels, sourceRate, kbps, seconds = 4, chunks = [34607, 36864]
 async function decode(blob) {
   const decoder = new MPEGDecoder()
   await decoder.ready
+
   try {
     const audio = decoder.decode(new Uint8Array(await blob.arrayBuffer()))
     assert.deepEqual(audio.errors, [])
@@ -61,9 +64,11 @@ for (const [channels, sourceRate, kbps, targetRate] of [
     const audio = await decode(encode(channels, sourceRate, kbps))
     assert.equal(audio.sampleRate, targetRate)
     assert.ok(Math.abs(audio.samplesDecoded / targetRate - 4) < 0.2)
+
     for (const second of [1, 2, 3]) {
       const left = rms(audio.channelData[0].subarray(targetRate * second, targetRate * (second + 0.5)))
       assert.ok(left > 0.27 && left < 0.4, `second ${second} RMS ${left} preserves the source level`)
+
       if (channels === 2) {
         const right = rms(audio.channelData[1].subarray(targetRate * second, targetRate * (second + 0.5)))
         assert.ok(right > 0.12 && right < 0.2, `second ${second} right RMS ${right} preserves stereo balance`)

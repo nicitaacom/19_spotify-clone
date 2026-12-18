@@ -8,6 +8,7 @@ export function useModalAnimation(isOpen: boolean, animationDuration: number = 2
   // Starts the exit-animation window the instant `isOpen` flips to false - done during render, not
   // an effect, so the modal never disappears for a frame before the timer below picks it up.
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen)
+
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen)
     if (!isOpen) setIsClosing(true)

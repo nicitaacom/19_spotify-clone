@@ -12,6 +12,7 @@ export function useSpacebarPlayback(enabled: boolean, toggle: () => void) {
       element?.blur()
       toggle()
     }
+
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [enabled, toggle])

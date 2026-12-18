@@ -23,11 +23,14 @@ export function errorText(error: unknown): string {
       : "message was empty."
     return `${error.name}: ${message}${extraText(error)}${causeText}`
   }
+
   if (typeof error === "string" && error.trim()) return `Error: ${error.trim()}`
   if (error == null) return "Error: value was empty."
+
   if (typeof error === "object") {
     try { return `Error: ${JSON.stringify(error)}` } catch { return `Error: ${String(error)}` }
   }
+
   return `Error: ${String(error)}`
 }
 
@@ -64,6 +67,7 @@ type HttpErrorInput = {
 const bodyDetail = (bodyText: string) => {
   const raw = bodyText.replace(/\s+/g, " ").trim()
   if (!raw) return ""
+
   try {
     const body = JSON.parse(bodyText) as Record<string, unknown>
     const parts = ["error", "message", "details", "hint"]
@@ -76,6 +80,7 @@ const bodyDetail = (bodyText: string) => {
   } catch {
     // Keep the raw response text when it is not JSON.
   }
+
   return raw.slice(0, 300)
 }
 
@@ -106,9 +111,11 @@ export async function readHttpError(response: Response, action: string): Promise
 export async function readJsonBody<T>(response: Response, action: string): Promise<T> {
   const bodyText = await response.text().catch(() => "")
   const contentType = response.headers.get("content-type") ?? ""
+
   if (!response.ok) {
     throw new Error(httpErrorMessage({ action, status: response.status, statusText: response.statusText, url: response.url, bodyText, contentType }))
   }
+
   try {
     return JSON.parse(bodyText) as T
   } catch {

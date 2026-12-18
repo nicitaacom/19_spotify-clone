@@ -85,6 +85,7 @@ export const validatePasswordDetailed = (password: string): PasswordValidationRe
   score = Math.min(100, score)
 
   let strength: PasswordValidationResult["strength"]
+
   if (score < 30) strength = "weak"
   else if (score < 60) strength = "fair"
   else if (score < 85) strength = "good"

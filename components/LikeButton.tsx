@@ -33,6 +33,7 @@ function useLikedSong(songId: string, userId: string | undefined, setIsLiked: Re
         .maybeSingle()
 
       if (error) console.log("select liked song error in LikeButton - ", error.message)
+
       if (data) {
         setIsLiked(true)
       }
@@ -51,6 +52,7 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassNam
   const [isLiked, setIsLiked] = useState<boolean>(false)
 
   const [prevUserId, setPrevUserId] = useState(user?.id)
+
   if (user?.id !== prevUserId) {
     setPrevUserId(user?.id)
     if (!user?.id) setIsLiked(false)

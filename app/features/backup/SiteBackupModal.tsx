@@ -53,6 +53,7 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
     setBusy(true)
     setError("")
     setStatus("")
+
     try {
       await action()
     } catch (cause) {
@@ -72,12 +73,14 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
   const selectArchive = (file: File) => run(async () => {
     if (!file.name.toLowerCase().endsWith(".musicbackup")) throw new Error("Choose a .musicbackup archive created by Download full backup.")
     let session = persisted.current
+
     if (job?.stage === "uploading" && session) {
       if (file.name !== session.fileName || file.size !== job.size || file.lastModified !== session.fileModified) throw new Error("Select the same archive to resume the upload.")
     } else {
       session = await beginSiteBackup("import", file)
       store(session)
     }
+
     await uploadArchive(session, file, setJob)
   })
 
@@ -94,8 +97,10 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
     const name = `music-site-${job.createdAt?.replace(/[:.]/g, "-")}.musicbackup`
     const url = archiveUrl(job)
     setDownloading(0)
+
     try {
       const target = await openArchiveFile(name, "Full site backup", ".musicbackup", "application/octet-stream")
+
       if (!target) {
         const link = document.createElement("a")
         link.href = url
@@ -106,7 +111,9 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
         setStatus("Download started. Watch its progress in your browser’s downloads.")
         return
       }
+
       let completed = 0
+
       try {
         const response = await fetch(url)
         if (!response.ok || !response.body) throw new Error(await readHttpError(response, "Download full backup"))
@@ -124,6 +131,7 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
         await target.abort().catch(() => undefined)
         throw cause
       }
+
       setStatus("Full backup saved.")
     } finally {
       setDownloading(null)

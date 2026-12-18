@@ -24,6 +24,7 @@ const volumeStorageKey = "player-volume"
 
 function readSavedVolume(): number {
   if (typeof window === "undefined") return 1
+
   try {
     const stored = window.localStorage.getItem(volumeStorageKey)
     if (!stored) return 1
@@ -36,6 +37,7 @@ function readSavedVolume(): number {
 
 function saveVolume(volume: number): void {
   if (typeof window === "undefined") return
+
   try {
     window.localStorage.setItem(volumeStorageKey, JSON.stringify({ state: { volume }, version: 0 }))
   } catch {
@@ -152,11 +154,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     if (!currentSound) return 0
     const soundId = activeSoundIdRef.current
     if (position === undefined) return soundId === null ? currentSound.seek() : currentSound.seek(soundId)
+
     if (typeof position === "number" && Number.isFinite(position)) {
       clearKeyboardSeek()
       suppressRestartRef.current = true
       lastNativePositionRef.current = position
     }
+
     return soundId === null ? currentSound.seek(position) : currentSound.seek(position, soundId)
   }, [clearKeyboardSeek])
 
@@ -176,6 +180,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   })
   // the Howl keeps its callbacks from creation - read the latest postNowPlaying through a ref (same as handleEndRef)
   const postNowPlayingRef = useRef(postNowPlaying)
+
   useEffect(() => {
     postNowPlayingRef.current = postNowPlaying
   }, [postNowPlaying])
@@ -188,6 +193,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
     if (endHandledRef.current) sameSongReplayRef.current = true
     playRequestPendingRef.current = true
+
     if (activeSoundIdRef.current === null) currentSound.play()
     else currentSound.play(activeSoundIdRef.current)
   }, [])
@@ -270,6 +276,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       recovering: isRecoveringRef.current,
       seeking: suppressRestartRef.current,
     })
+
     if (Number.isFinite(position)) {
       if (suppressRestartRef.current) {
         if (Math.abs(position - previous) < 1.5) suppressRestartRef.current = false
@@ -277,6 +284,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
         lastNativePositionRef.current = position
       }
     }
+
     if (step === "advance") handleEndRef.current()
     else if (Number.isFinite(position) && position > 1) endHandledRef.current = false
   }, [])
@@ -315,17 +323,20 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     if (!wantsPlayback) return
     if (!isBufferingRef.current || !isPlayingRef.current) return
     const earlyAudio = getHtml5AudioNode(soundRef.current, activeSoundIdRef.current)
+
     if (earlyAudio && trackFinished(earlyAudio.duration, earlyAudio.currentTime, earlyAudio.ended)) {
       markPlaybackHealthy()
       handleEndRef.current()
       return
     }
+
     if (!navigator.onLine) {
       scheduleStallRecovery()
       return
     }
 
     const currentSound = soundRef.current
+
     if (!currentSound) {
       scheduleStallRecovery()
       return
@@ -340,6 +351,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
     const nativeAudio = getHtml5AudioNode(currentSound, activeSoundIdRef.current)
     const mediaLength = nativeAudio?.duration
+
     if (typeof mediaLength !== "number" || !Number.isFinite(mediaLength) || mediaLength <= 0) {
       // Chunked storage leaves the length open while bytes are still arriving.
       // Restarting the element drops those bytes, so a long track never becomes audible.
@@ -372,17 +384,21 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     const currentPosition = seekCurrentSound()
     currentSound.pause()
     const audio = getHtml5AudioNode(currentSound, activeSoundIdRef.current)
+
     const restorePosition = () => {
       if (typeof currentPosition === "number") seekCurrentSound(currentPosition)
     }
+
     if (audio) {
       audio.addEventListener("loadedmetadata", restorePosition, { once: true })
       audio.load()
     } else if (typeof currentPosition === "number") {
       seekCurrentSound(currentPosition)
     }
+
     if (activeSoundIdRef.current === null) currentSound.play()
     else currentSound.play(activeSoundIdRef.current)
+
     window.setTimeout(restorePosition, 0)
     window.setTimeout(bindNativeAudioListeners, 0)
     scheduleStallRecovery()
@@ -406,6 +422,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     const progressStore = usePlayerProgress.getState()
     const activeTrackId = String(activeId)
     const requestedTrackId = String(id)
+
     if (requestedTrackId === activeTrackId && currentSound) {
       seekCurrentSound(0)
       setSavedPosition(0)
@@ -466,10 +483,12 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       if (!pending || event.key !== pending.key) return
 
       const duration = soundRef.current?.duration()
+
       if (!duration || !Number.isFinite(duration) || duration <= 0) {
         clearKeyboardSeek()
         return
       }
+
       commitSeek(pending.position, duration)
     }
 
@@ -529,12 +548,15 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     }
 
     const recoverPlayerState = usePlayer.getState()
+
     if (step === "recover") {
       console.warn("[player] recoverable media error for", songUrl, err)
+
       if (!isPlayingRef.current) {
         isPlayingRef.current = true
         if (recoverPlayerState.isPlaying === false) recoverPlayerState.setIsPlaying(true)
       }
+
       if (!isBufferingRef.current) markPlaybackStalled()
       return
     }
@@ -578,15 +600,19 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       if (playerState.playbackCommand !== "play") return
       endHandledRef.current = true
       const audio = nativeAudioRef.current
+
       if (audio) {
         audio.loop = false
         if (!audio.paused) audio.pause()
       }
+
       pausePlayback()
+
       if (playerState.repeatMode === "one") {
         playTrack(song.id)
         return
       }
+
       const queueIds = playerState.ids.map(id => String(id))
       const currentIndex = queueIds.indexOf(String(playerState.activeId ?? ""))
       const nextId = currentIndex >= 0 ? queueIds[currentIndex + 1] : undefined
@@ -605,14 +631,17 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       const state = usePlayer.getState()
       if (state.activeId !== song.id) return
       activeSoundIdRef.current = id
+
       if (state.playbackCommand !== "play") {
         pausePlayback()
         return
       }
+
       const position = seekCurrentSound()
       const replayingThisSong = sameSongReplayRef.current
       const repeatMode = state.repeatMode
       sameSongReplayRef.current = false
+
       if (
         !replayingThisSong &&
         !suppressRestartRef.current &&
@@ -627,6 +656,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
         if (!endHandledRef.current) handleEndRef.current()
         return
       }
+
       hasStartedRef.current = true
       openAttemptsBySong.delete(String(song.id))
       skippedInARow = 0
@@ -646,10 +676,12 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     onpause: () => {
       const activeIdAtPause = usePlayer.getState().activeId
       if (activeIdAtPause !== song.id) return
+
       if (ignoredPauseEventsRef.current > 0) {
         ignoredPauseEventsRef.current -= 1
         return
       }
+
       if (isBufferingRef.current || isRecoveringRef.current) return
       if (!isPlayingRef.current) return
       if (soundRef.current?.playing()) return
@@ -669,14 +701,17 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       playRequestPendingRef.current = false
       const errText = typeof err === "string" ? err : err instanceof Error ? err.message : ""
       const errName = err instanceof DOMException ? err.name : ""
+
       if (errName === "NotAllowedError" || errText.includes("user interaction")) {
         recordPaused()
         return
       }
+
       if (isRecoveringRef.current) {
         console.warn("[player] recovery play error for", songUrl, err)
         return
       }
+
       console.error("[player] play error for", songUrl, err)
       failSongRef.current(err)
     },
@@ -693,6 +728,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       clearRecoveryTimer()
       recoverStalledPlaybackRef.current()
     }
+
     const pauseOnPageExit = () => {
       const state = usePlayer.getState()
       if (state.activeId !== song.id) return
@@ -724,15 +760,18 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
       playRequestPendingRef.current = false
       const pos = seekCurrentSound()
       const state = usePlayer.getState()
+
       if (state.activeId === song.id) {
         if (typeof pos === "number" && pos > 0) setSavedPosition(pos)
         const handledPlay = state.playbackCommand === "play" && state.playbackCommandId === state.handledPlaybackCommandId
+
         if (handledPlay && !resumeOnRecoveryRef.current) state.markPlaybackPaused()
         else {
           if (state.isPlaying === true) state.setIsPlaying(false)
           if (handledPlay) state.requestPlaybackCommand("play")
         }
       }
+
       resumeOnRecoveryRef.current = false
       if (soundRef.current === sound) soundRef.current = null
       activeSoundIdRef.current = null
@@ -756,15 +795,20 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     navigator.mediaSession.setActionHandler("play", () => {
       usePlayer.getState().requestPlaybackCommand("play")
     })
+
     navigator.mediaSession.setActionHandler("pause", () => {
       usePlayer.getState().requestPlaybackCommand("pause")
     })
+
     navigator.mediaSession.setActionHandler("previoustrack", () => onPlayPreviousRef.current())
     navigator.mediaSession.setActionHandler("nexttrack", () => onPlayNextRef.current())
+
     navigator.mediaSession.setActionHandler("seekto", details => {
       const s = soundRef.current
+
       if (details.seekTime !== undefined && s) {
         const duration = s.duration()
+
         if (duration) {
           seekCurrentSound(details.seekTime)
           postNowPlayingRef.current(isPlayingRef.current)
@@ -795,23 +839,30 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     if (activeId !== song.id || !sound || playbackCommandId === 0) return
     const claimed = usePlayer.getState().claimPlaybackCommand(playbackCommandId)
     if (!claimed) return
+
     if (playbackCommand === "pause") {
       let cancelled = false
+
       queueMicrotask(() => {
         const state = usePlayer.getState()
         if (cancelled || state.activeId !== song.id || state.playbackCommandId !== playbackCommandId) return
         pausePlayback()
       })
+
       return () => { cancelled = true }
     }
+
     if (playbackCommand !== "play") return
+
     if (loadFailedRef.current) {
       const position = seekCurrentSound()
       if (typeof position === "number" && position > 0) setSavedPosition(position)
       refreshAudioForRecovery()
       return
     }
+
     let removeRestoreListener: (() => void) | undefined
+
     if (savedPosition > 0) {
       const restorePosition = () => {
         const state = usePlayer.getState()
@@ -819,12 +870,14 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
         seekCurrentSound(savedPosition)
         setSavedPosition(0)
       }
+
       if (sound.playing()) restorePosition()
       else {
         sound.once("play", restorePosition)
         removeRestoreListener = () => { sound.off("play", restorePosition) }
       }
     }
+
     playSound()
     return removeRestoreListener
   }, [
@@ -842,11 +895,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
   useEffect(() => {
     if (activeId !== song.id || !sound || seekId === 0 || seekValue === undefined) return
+
     const applySeek = () => {
       const duration = sound.duration()
       if (!Number.isFinite(duration) || duration <= 0) return
       commitSeek(seekValue * duration, duration)
     }
+
     if (sound.duration() > 0) applySeek()
     else {
       sound.once("load", applySeek)

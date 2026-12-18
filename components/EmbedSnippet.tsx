@@ -19,13 +19,16 @@ export default function EmbedSnippet({ songId }: { songId: string }) {
 
   useEffect(() => {
     if (!open) return
+
     const onPointerDown = (event: PointerEvent) => {
       const node = event.target
       if (!(node instanceof Node) || !rootRef.current?.contains(node)) setOpen(false)
     }
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false)
     }
+
     document.addEventListener("pointerdown", onPointerDown)
     document.addEventListener("keydown", onKeyDown)
     return () => {

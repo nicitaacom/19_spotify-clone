@@ -37,11 +37,13 @@ export function UTMTracker() {
     function stripUTMParamsFromUrl() {
       const remainingParams = new URLSearchParams(window.location.search)
       let removed = false
+
       for (const utmParamName of UTM_PARAM_NAMES) {
         if (!remainingParams.has(utmParamName)) continue
         remainingParams.delete(utmParamName)
         removed = true
       }
+
       if (!removed) return
 
       const search = remainingParams.toString()
@@ -56,6 +58,7 @@ export function UTMTracker() {
 
       // phase 1 - layer 1 sends what localStorage holds, the server tries layers 1-3 and answers
       const trackVisitResp = await trackVisitAction(storedDeviceId, params, currentUrl, timezone)
+
       if ("storedDeviceId" in trackVisitResp) {
         saveStoredDeviceId(trackVisitResp.storedDeviceId)
         return

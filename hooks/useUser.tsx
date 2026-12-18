@@ -55,6 +55,7 @@ export const MyUserContextProvider = (props: Props) => {
   }, [])
 
   const getUserDetails = () => supabaseClient.from("19_users").select("*").maybeSingle()
+
   const getSubscription = () =>
     supabaseClient
       .from("19_subscriptions")
@@ -80,6 +81,7 @@ export const MyUserContextProvider = (props: Props) => {
         setSubscription(null)
       }
     }
+
     runFetchUserData()
     // oxlint-disable-next-line react/exhaustive-deps
   }, [user, isLoadingUser])
@@ -98,8 +100,10 @@ export const MyUserContextProvider = (props: Props) => {
 
 export const useUser = () => {
   const context = useContext(UserContext)
+
   if (context === undefined) {
     throw new Error(`useUser must be used within a MyUserContextProvider.`)
   }
+
   return context
 }

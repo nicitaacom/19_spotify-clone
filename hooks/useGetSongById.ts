@@ -9,8 +9,10 @@ const useSongById = (id?: string) => {
   const [song, setSong] = useState<Song | undefined>(undefined)
 
   const [prevId, setPrevId] = useState(id)
+
   if (id !== prevId) {
     setPrevId(id)
+
     if (id) {
       setIsLoading(true)
     } else {
@@ -26,11 +28,13 @@ const useSongById = (id?: string) => {
       try {
         const response = await fetch(`/api/songs/${id}`, { cache: "no-store" })
         const bodyText = await response.text()
+
         if (response.status === 403) {
           setSong(undefined)
           setIsLoading(false)
           return
         }
+
         if (!response.ok) {
           throw new Error(httpErrorMessage({
             action: `Song ${id}`,
@@ -41,12 +45,14 @@ const useSongById = (id?: string) => {
             contentType: response.headers.get("content-type") ?? "",
           }))
         }
+
         const body = JSON.parse(bodyText) as { song: Song }
         setSong(body.song)
       } catch (error) {
         setIsLoading(false)
         return toast.error(errorText(error))
       }
+
       setIsLoading(false)
     }
 

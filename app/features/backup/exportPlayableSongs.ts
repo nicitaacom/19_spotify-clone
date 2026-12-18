@@ -16,6 +16,7 @@ async function requestWithTimeout<T>(cancellation: AbortSignal, request: (signal
   const cancel = () => controller.abort(cancellation.reason)
   cancellation.addEventListener("abort", cancel, { once: true })
   const timeout = setTimeout(() => controller.abort(new DOMException("The request expired.", "TimeoutError")), 120_000)
+
   try {
     return await request(controller.signal)
   } catch (error) {
@@ -65,32 +66,39 @@ async function* songArchive(progress: (current: SongExportProgress) => void, can
       const response = await fetch(`/api/backup/songs?after=${after}&inventory=1`, { signal })
       return readJsonBody<ExportPage>(response, "Prepare song export")
     })
+
     if (page.nextAfter !== null && (!Number.isSafeInteger(page.nextAfter) || page.nextAfter <= after)) {
       throw new Error("The song export stopped because the next page was invalid.")
     }
+
     pages.push(page.files)
     total += page.files.length
     after = page.nextAfter
   }
 
   progress({ downloaded, skipped, total })
+
   for (const page of pages) {
     if (!page.length) continue
     const urls = await songUrls(page.map(song => song.id), cancellation)
+
     for (const { id, names } of page) {
       // Keep one song in memory so the TAR header can use its actual size.
       const url = urls.get(id)
       let blob = url ? await downloadSong(url, cancellation) : null
+
       if (url && !blob?.size) {
         const refreshed = await songUrls([id], cancellation).catch(() => null)
         cancellation.throwIfAborted()
         const freshUrl = refreshed?.get(id)
         if (freshUrl) blob = await downloadSong(freshUrl, cancellation)
       }
+
       if (blob?.size) {
         for (const name of names) {
           yield* tarEntryHeaders(name, blob.size)
           const reader = blob.stream().getReader()
+
           try {
             while (true) {
               const { value, done } = await reader.read()
@@ -100,12 +108,15 @@ async function* songArchive(progress: (current: SongExportProgress) => void, can
           } finally {
             reader.releaseLock()
           }
+
           yield new Uint8Array(tarEntryPadding(blob.size))
         }
+
         downloaded++
       } else {
         skipped++
       }
+
       progress({ downloaded, skipped, total })
     }
   }
@@ -119,6 +130,7 @@ export async function exportPlayableSongs(onProgress: (progress: SongExportProgr
   const fileName = `playable-songs-${new Date().toISOString().slice(0, 10)}.tar.gz`
   const compression = new CompressionStream("gzip")
   let target: Awaited<ReturnType<typeof openArchiveFile>>
+
   try {
     target = await openArchiveFile(fileName, "Compressed song archive", ".tar.gz", "application/gzip")
   } catch (error) {
@@ -133,6 +145,7 @@ export async function exportPlayableSongs(onProgress: (progress: SongExportProgr
     const stream = new ReadableStream<Uint8Array>({
       async pull(controller) {
         const chunk = await chunks.next()
+
         if (chunk.done) {
           result = chunk.value
           controller.close()
@@ -150,12 +163,15 @@ export async function exportPlayableSongs(onProgress: (progress: SongExportProgr
       cancellation.throwIfAborted()
       downloadBlob(archive, fileName)
     }
+
     return { ...result, savedToFile: Boolean(target) }
   } catch (error) {
     await target?.abort(error).catch(() => undefined)
+
     if (error instanceof DOMException && error.name === "TimeoutError") {
       throw new Error("A request for the song archive timed out after two minutes.", { cause: error })
     }
+
     throw error
   }
 }

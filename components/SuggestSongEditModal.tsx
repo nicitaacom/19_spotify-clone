@@ -18,6 +18,7 @@ const SuggestSongEditModal = () => {
   const [tags, setTags] = useState<string[]>(song?.tags ?? [])
   const [busy, setBusy] = useState(false)
   const [errorMessage, setErrorMessage] = useState("")
+
   if ((song?.id ?? "") !== seenSongId) {
     setSeenSongId(song?.id ?? "")
     setTitle(song?.title ?? "")
@@ -34,6 +35,7 @@ const SuggestSongEditModal = () => {
     if (!song) return
     setBusy(true)
     setErrorMessage("")
+
     try {
       const response = await fetch(`/api/songs/${song.id}/suggestions`, {
         method: "POST",
@@ -41,6 +43,7 @@ const SuggestSongEditModal = () => {
         body: JSON.stringify({ title, author, tags }),
       })
       const bodyText = await response.text()
+
       if (!response.ok) {
         throw new Error(httpErrorMessage({
           action: `Suggest edit for song ${song.id}`,
@@ -51,6 +54,7 @@ const SuggestSongEditModal = () => {
           contentType: response.headers.get("content-type") ?? "",
         }))
       }
+
       toast.success("Suggestion sent.")
       onClose()
     } catch (error) {

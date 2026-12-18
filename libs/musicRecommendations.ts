@@ -9,6 +9,7 @@ export interface MusicRecommendation {
   tags: string[]
   matchedTags: string[]
 }
+
 export function recommendationQuery(parameters: URLSearchParams) {
   const raw = parameters.get("tags") ?? ""
   if (raw.length > 1100) throw new Error("Too many tags.")

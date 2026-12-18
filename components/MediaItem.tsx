@@ -45,6 +45,7 @@ const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleCl
     }
 
     const player = usePlayer.getState()
+
     if (player.activeId === data.id) {
       if (!player.activeSong) {
         player.setActiveSong(data)

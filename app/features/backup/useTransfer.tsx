@@ -11,6 +11,7 @@ export async function runTransfer<T>(run: () => Promise<T>) {
   const { transferActive } = transferStore
   if (transferActive) return
   transferStore.setTransferActive(true)
+
   try {
     return await run()
   } finally {
@@ -23,25 +24,31 @@ type NavigationEvent = Event & { destination: { url: string }; downloadRequest?:
 export function TransferGuard() {
   const { transferActive: active } = useDbBackupModal()
   useWarnBeforeUnload(active)
+
   useEffect(() => {
     if (!active) return
     const navigation = (window as Window & { navigation?: EventTarget }).navigation
+
     const isRouteChange = (href: string) => {
       const url = new URL(href, location.href)
       return url.origin === location.origin && (url.pathname !== location.pathname || url.search !== location.search)
     }
+
     const onNavigate = (event: Event) => {
       const { destination, downloadRequest } = event as NavigationEvent
       if (event.cancelable && downloadRequest == null && isRouteChange(destination.url)) event.preventDefault()
     }
+
     const onClick = (event: MouseEvent) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       const link = event.target instanceof Element ? event.target.closest("a[href]") : null
+
       if (link instanceof HTMLAnchorElement && (!link.target || link.target === "_self") && !link.hasAttribute("download") && isRouteChange(link.href)) {
         event.preventDefault()
         event.stopPropagation()
       }
     }
+
     navigation?.addEventListener("navigate", onNavigate)
     document.addEventListener("click", onClick, true)
     return () => {
@@ -49,6 +56,7 @@ export function TransferGuard() {
       document.removeEventListener("click", onClick, true)
     }
   }, [active])
+
   return null
 }
 

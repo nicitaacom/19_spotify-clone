@@ -18,6 +18,7 @@ test("extracts the requested bytes from a full response across chunk boundaries"
   const fullResponse = new ReadableStream({
     pull(controller) {
       const chunk = chunks.shift()
+
       if (chunk) controller.enqueue(chunk)
       else controller.close()
     },

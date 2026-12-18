@@ -19,16 +19,19 @@ test("paid public and unlisted playlists are offered for purchase", () => {
 
 test("prices accept USD cents only within the owner range", () => {
   for (const value of [100, 200, 199, 1000]) assert.equal(parsePlaylistPrice(value), value)
+
   for (const value of [0, 99, 1001, -100, 199.5, NaN, Infinity, "200", null])
     assert.throws(() => parsePlaylistPrice(value))
 })
 
 test("required YouTube playlist links are canonicalized without allowing foreign hosts", () => {
   const list = "PLhaOvy5XSZ0MUZwXFe5MUpMSL0I24NFTO"
+
   assert.equal(
     normalizeYoutubePlaylist(` https://youtube.com/playlist?list=${list}&si=tracking `),
     `https://www.youtube.com/playlist?list=${list}`
   )
+
   for (const url of [
     "",
     null,
@@ -51,11 +54,13 @@ test("playlist entitlements cover shared songs and future additions without unlo
   assert.equal(canPlaySong(true, false, purchases, ["A", "B"]), true, "shared song works throughout the website")
   assert.equal(canPlaySong(true, false, purchases, ["B"]), false, "B-only track stays locked")
   assert.equal(canPlaySong(true, false, purchases, ["personal"]), false, "copying a track does not grant a purchase")
+
   assert.equal(
     canPlaySong(true, false, purchases, ["B", "A"]),
     true,
     "later additions to A work without another payment"
   )
+
   assert.equal(canPlaySong(true, true, new Set(), []), true, "site owner access")
 })
 

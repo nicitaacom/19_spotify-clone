@@ -96,10 +96,13 @@ function useDismissedPlaylistTags(tagDismissalKey: string, setDismissedPlaylistT
       setDismissedPlaylistTagsState({ key: "", tags: [] })
       return
     }
+
     let tags: string[] = []
+
     try {
       if (typeof window !== "undefined") tags = readDismissedPlaylistTags(window.localStorage, tagDismissalKey)
     } catch { /* Storage may be disabled by the browser. */ }
+
     setDismissedPlaylistTagsState({ key: tagDismissalKey, tags })
   }, [tagDismissalKey, setDismissedPlaylistTagsState])
 }
@@ -108,10 +111,12 @@ function useChallengeRoll(isOpen: boolean, uploadCount: number, setRequiresChall
   useEffect(() => {
     if (!isOpen) return
     let isCancelled = false
+
     const rollChallenge = async () => {
       await Promise.resolve()
       if (!isCancelled) setRequiresChallenge(Math.random() < TURNSTILE_PROBABILITY)
     }
+
     rollChallenge()
     return () => {
       isCancelled = true
@@ -127,9 +132,11 @@ function useSelectCreatedPlaylist(
 ) {
   // Re-fetch playlists when create modal closes (user may have just created one)
   const createModalWasOpen = useRef(false)
+
   useEffect(() => {
     const createPlaylistStore = useCreatePlaylistModal.getState()
     const createdId = createPlaylistStore.createdPlaylistId
+
     if (isOpen) {
       createModalWasOpen.current = true
     } else if (createModalWasOpen.current) {
@@ -137,10 +144,12 @@ function useSelectCreatedPlaylist(
       void fetchPlaylists().then(mapped => {
         if (!createdId || !mapped) return
         const created = mapped.find(playlist => playlist.id === createdId)
+
         if (created) {
           setSelectedPlaylist(created)
           setPlaylistSearch("")
         }
+
         const playlistState = useCreatePlaylistModal.getState()
         if (playlistState.createdPlaylistId !== null) playlistState.setCreatedPlaylistId(null)
       })
@@ -169,10 +178,12 @@ const AddASongModal = () => {
   const [uploadError, setUploadErrorValue] = useState("")
   const [uploadNotice, setUploadNotice] = useState("")
   const [duplicateSong, setDuplicateSong] = useState<SongUploadConflict | null>(null)
+
   const setUploadError = (message: string) => {
     setUploadErrorValue(message)
     setUploadNotice("")
   }
+
   const [embeddedImage, setEmbeddedImage] = useState<File | null>(null)
   const [readingMetadata, setReadingMetadata] = useState(false)
   const [songMetadata, setSongMetadata] = useState<SelectedSongMetadata | null>(null)
@@ -224,12 +235,14 @@ const AddASongModal = () => {
   const [tagsCustomized, setTagsCustomized] = useState(false)
   const [tagsPlaylistId, setTagsPlaylistId] = useState(selectedPlaylistId)
   const [appliedSuggestionKey, setAppliedSuggestionKey] = useState("")
+
   if (selectedPlaylistId !== tagsPlaylistId) {
     setTagsPlaylistId(selectedPlaylistId)
     setAppliedSuggestionKey("")
     if (!selectedPlaylistId) setTagsCustomized(false)
     if (!selectedPlaylistId || !tagsCustomized) setTags([])
   }
+
   const playlistReady = tagDismissalsReady && playlistRecentTags.ready && playlistRecentTags.playlistId === selectedPlaylistId
   const playlistSuggestionTags = playlistReady
     ? filterDismissedPlaylistTags(playlistRecentTags.top, dismissedPlaylistTags)
@@ -239,10 +252,12 @@ const AddASongModal = () => {
     : []
   const suggestionKey = playlistReady ? `${selectedPlaylistId}:${tagsToApply.join("\0")}` : ""
   const applyingSuggestion = !tagsCustomized && Boolean(suggestionKey) && suggestionKey !== appliedSuggestionKey
+
   if (applyingSuggestion) {
     setAppliedSuggestionKey(suggestionKey)
     setTags(tagsToApply)
   }
+
   const visibleTags = applyingSuggestion ? tagsToApply : tags
   const tagsMatchApplied = tagsToApply.length > 0 && visibleTags.length === tagsToApply.length && tagsToApply.every(tag => visibleTags.includes(tag))
   const playlistNote = !tagsMatchApplied || !selectedPlaylist
@@ -305,10 +320,12 @@ const AddASongModal = () => {
 
     event.preventDefault()
     const image = pastedImages.find(isSupportedCoverImage)
+
     if (!image) {
       setUploadError("Choose a JPG, JPEG, PNG, WebP, or AVIF image.")
       return
     }
+
     const transfer = new DataTransfer()
     transfer.items.add(image)
     input.files = transfer.files
@@ -318,8 +335,10 @@ const AddASongModal = () => {
   }
 
   const [prevModalIsOpen, setPrevModalIsOpen] = useState(uploadModal.isOpen)
+
   if (uploadModal.isOpen !== prevModalIsOpen) {
     setPrevModalIsOpen(uploadModal.isOpen)
+
     if (!uploadModal.isOpen) {
       setRequiresChallenge(false)
       setConfirmDiscard(false)
@@ -352,14 +371,17 @@ const AddASongModal = () => {
       setSelectedPlaylist(prev => prev
         ? (mapped.find(p => p.id === prev.id) ?? null)
         : (mapped.find(p => p.slug === decodeURIComponent(playlistSlug ?? "")) ?? null))
+
       return mapped
     }
   }, [userId, playlistSlug])
 
   const playlistsResetKey = `${uploadModal.isOpen}:${userId}`
   const [prevPlaylistsResetKey, setPrevPlaylistsResetKey] = useState(playlistsResetKey)
+
   if (playlistsResetKey !== prevPlaylistsResetKey) {
     setPrevPlaylistsResetKey(playlistsResetKey)
+
     if (!uploadModal.isOpen || !userId) {
       setPlaylists([])
       setSelectedPlaylist(null)
@@ -368,9 +390,11 @@ const AddASongModal = () => {
 
   useEffect(() => {
     if (!uploadModal.isOpen || !userId) return
+
     const runFetchPlaylists = async () => {
       await fetchPlaylists()
     }
+
     runFetchPlaylists()
   }, [uploadModal.isOpen, userId, fetchPlaylists])
 
@@ -429,10 +453,12 @@ const AddASongModal = () => {
 
   const onChange = (open: boolean) => {
     if (open || isLoading || editingPlaylistId !== null || confirmDiscard || duplicateSong) return
+
     if (hasUnsavedSongChanges()) {
       setConfirmDiscard(true)
       return
     }
+
     discardAndClose()
   }
 
@@ -445,6 +471,7 @@ const AddASongModal = () => {
   const savePlaylistSlug = async (event: React.SyntheticEvent, playlist: PlaylistOption) => {
     event.preventDefault()
     event.stopPropagation()
+
     if (!userId) {
       setPlaylistSlugError("Sign in to edit this playlist URL.")
       toast.error("Sign in to edit this playlist URL.")
@@ -452,6 +479,7 @@ const AddASongModal = () => {
     }
 
     const trimmedSlug = playlistSlugDraft.trim()
+
     if (!trimmedSlug) {
       setPlaylistSlugError("Enter a playlist URL slug.")
       toast.error("Enter a playlist URL slug.")
@@ -459,14 +487,17 @@ const AddASongModal = () => {
     }
 
     const slug = getPlaylistSlugPreservingCase(trimmedSlug)
+
     if (slug === playlist.slug) {
       setEditingPlaylistId(null)
       setPlaylistSlugDraft("")
       setPlaylistSlugError("")
       return
     }
+
     setIsSavingPlaylistSlug(true)
     setPlaylistSlugError("")
+
     try {
       const { data, error } = await supabaseClient
         .from("19_playlists")
@@ -480,6 +511,7 @@ const AddASongModal = () => {
         if (error.code === "23505") throw new Error("That playlist URL is already in use.")
         throw error
       }
+
       if (!data) throw new Error(`Playlist URL update matched no row for id ${playlist.id}.`)
 
       setPlaylists(current => current.map(item => item.id === playlist.id ? { ...item, slug } : item))
@@ -501,19 +533,23 @@ const AddASongModal = () => {
   const togglePlaylistSlugEditor = (event: React.MouseEvent<HTMLButtonElement>, playlist: PlaylistOption) => {
     event.preventDefault()
     event.stopPropagation()
+
     if (editingPlaylistId === playlist.id) {
       setEditingPlaylistId(null)
       setPlaylistSlugDraft("")
       setPlaylistSlugError("")
       return
     }
+
     setEditingPlaylistId(playlist.id)
     const generatedSlug = getPlaylistSlug(playlist.title)
+
     setPlaylistSlugDraft(
       generatedSlug === playlist.slug
         ? getPlaylistSlugPreservingCase(playlist.title)
         : playlist.slug,
     )
+
     setPlaylistSlugError("")
   }
 
@@ -526,6 +562,7 @@ const AddASongModal = () => {
       setPlaylistSlugError("")
       return
     }
+
     if (event.key !== "Enter") return
     event.preventDefault()
     event.stopPropagation()
@@ -542,18 +579,23 @@ const AddASongModal = () => {
 
   const readSongMetadata = async (file?: File, keepCover = false) => {
     const request = ++metadataRequest.current
+
     if (!keepCover) {
       setEmbeddedImage(null)
       resetField("image")
       setCoverPreviewFile(null)
     }
+
     setSongMetadata(null)
     setUploadError("")
+
     if (!file) {
       setReadingMetadata(false)
       return
     }
+
     setReadingMetadata(true)
+
     try {
       const metadata = await import("music-metadata")
         .then(({ parseBlob }) => parseBlob(file, { duration: true, skipCovers: keepCover }))
@@ -562,14 +604,17 @@ const AddASongModal = () => {
 
       const details = getSongFileDetails(file.name, metadata?.common.title, metadata?.common.artist)
       const fields = ["title", "author"] as const
+
       for (const field of fields) {
         const current = String(getValues(field) ?? "").trim()
         if (current && current !== inferredFields.current[field]) continue
         inferredFields.current[field] = details[field]
         setValue(field, details[field], { shouldDirty: true, shouldValidate: true })
       }
+
       const duration = metadata?.format?.duration
       const durationKnown = typeof duration === "number" && Number.isFinite(duration) && duration > 0
+
       setSongMetadata({
         file,
         title: String(getValues("title") ?? "").trim(),
@@ -634,14 +679,17 @@ const AddASongModal = () => {
   const handleSongChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     preparedAudio.current = null
     const file = event.target.files?.[0]
+
     if (file) {
       const message = songInputError(file.name, file.type)
+
       if (message) {
         clearSongPicker()
         setUploadError(message)
         return
       }
     }
+
     songInput.onChange(event)
     void readSongMetadata(file)
   }
@@ -649,6 +697,7 @@ const AddASongModal = () => {
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.target
     const file = input.files?.[0]
+
     if (file && !isCoverImageFile(file.name, file.type)) {
       input.value = ""
       imageInput.onChange(event)
@@ -656,10 +705,12 @@ const AddASongModal = () => {
       setUploadError("Choose a JPG, JPEG, PNG, WebP, or AVIF image.")
       return
     }
+
     if (file) {
       const type = coverTypeToStamp(file.name, file.type)
       if (type) assignInputFile(input, new File([file], file.name, { type, lastModified: file.lastModified }))
     }
+
     imageInput.onChange(event)
     setCoverPreviewFile(input.files?.[0] ?? embeddedImage)
     setUploadError("")
@@ -669,16 +720,20 @@ const AddASongModal = () => {
     const split = splitDroppedFiles(files)
     const songInputEl = songInputRef.current
     const imageInputEl = imageInputRef.current
+
     if (split.song && songInputEl) {
       assignInputFile(songInputEl, split.song)
       handleSongChange(fileChangeEvent(songInputEl))
     }
+
     if (split.image && imageInputEl) {
       assignInputFile(imageInputEl, split.image)
       handleImageChange(fileChangeEvent(imageInputEl))
     }
+
     if (split.song || split.image) return
     const name = split.skipped[0]?.name
+
     setUploadError(
       name
         ? `"${name}" is not a song or a cover image. Drop an audio file, or a JPG, JPEG, PNG, WebP, or AVIF image.`
@@ -708,6 +763,7 @@ const AddASongModal = () => {
     if (file.size < 1) {
       throw new Error(`File "${file.name}" is not on disk. It was moved or renamed. Pick the ${kind} again.`)
     }
+
     try {
       const end = file.size - 1
       await file.slice(end, end + 1).arrayBuffer()
@@ -754,10 +810,12 @@ const AddASongModal = () => {
         try {
           const response = await fetch(`/api/songs/upload-status?${storedQuery}&since=${sendStarted}`, { cache: "no-store", headers: { Authorization: `Bearer ${accessToken}` } })
           const bodyText = await response.text()
+
           if (!response.ok) {
             console.warn("[upload] stored check", response.status, bodyText.slice(0, 300))
             return null
           }
+
           const body = JSON.parse(bodyText) as { id?: number | null }
           return typeof body.id === "number" ? body.id : null
         } catch (error) {
@@ -765,6 +823,7 @@ const AddASongModal = () => {
           return null
         }
       }
+
       const markSent = () => {
         if (sendDone) return
         sendDone = true
@@ -775,6 +834,7 @@ const AddASongModal = () => {
         setUploadSpeed("")
         setUploadTimeLeft(formatTimeLeft(sendMs))
       }
+
       const stop = (message: string) => {
         stopReason = message
         xhr.abort()
@@ -784,16 +844,20 @@ const AddASongModal = () => {
       watch = window.setInterval(() => {
         if (settled) return
         const now = Date.now()
+
         if (!sendDone) {
           if (now - lastTick >= SEND_QUIET_MS) {
             stop(`Upload of "${songName}" stopped. No new bytes for ${SEND_QUIET_MS / 1000} seconds. Check the connection and send it again.`)
           }
+
           return
         }
+
         const waited = now - sendFinishedAt
         const left = sendMs - waited
         setUploadTimeLeft(left >= 1000 ? formatTimeLeft(left) : "")
         setUploadProgress(storePercent(waited, sendMs))
+
         if (!isCheckingStored && now - lastStoredCheck >= STORED_CHECK_MS) {
           lastStoredCheck = now
           isCheckingStored = true
@@ -804,6 +868,7 @@ const AddASongModal = () => {
             xhr.abort()
           })
         }
+
         if (waited >= storeWaitLimitMs(sendFinishedAt - sendStarted)) {
           stop(`Upload of "${songName}" was sent. The server did not finish storing it. Send it again.`)
         }
@@ -816,6 +881,7 @@ const AddASongModal = () => {
         const totalBytes = event.total
         const now = Date.now()
         const elapsed = (now - speedTick) / 1000
+
         if (sentBytes > lastBytes && elapsed > 0.2) {
           const perSec = (sentBytes - lastBytes) / elapsed
           setUploadSpeed(`${(perSec / 1024 / 1024).toFixed(1)} MB/s`)
@@ -824,6 +890,7 @@ const AddASongModal = () => {
           lastBytes = sentBytes
           speedTick = now
         }
+
         setUploadProgress(byteSendPercent(sentBytes, totalBytes))
         if (totalBytes > 0 && sentBytes >= totalBytes) markSent()
       }
@@ -837,14 +904,19 @@ const AddASongModal = () => {
             const body = xhr.responseText.replace(/\s+/g, " ").trim().slice(0, 300)
             finish(() => reject(new Error(`Upload of "${songName}" returned HTTP ${xhr.status} with a body that is not JSON. ${errorText(error)} Body: ${body || "empty"}.`)))
           }
+
           return
         }
+
         const conflict = xhr.status === 409 ? readSongUploadConflict(xhr.responseText) : null
+
         if (conflict) {
           finish(() => reject(new SongUploadConflictError(conflict)))
           return
         }
+
         const sameSongError = sameSongErrorText(xhr.responseText)
+
         finish(() => reject(new Error(sameSongError || httpErrorMessage({
           action: `Upload of "${songName}"`,
           status: xhr.status,
@@ -879,6 +951,7 @@ const AddASongModal = () => {
     if (cached?.source === source) return cached.prepared
 
     setIsPreparingAudio(true)
+
     try {
       const { prepareSongUpload } = await import("@/libs/songUpload")
       let shownPercent = 0
@@ -904,13 +977,16 @@ const AddASongModal = () => {
     const full = typedTags.length >= MAX_ENTERED_SONG_TAGS
     const needsTranslation = !cachedTags && typedTags.length > 0 && !full
     setTranslatingTags(needsTranslation)
+
     try {
       const tags = needsTranslation ? await fetchBilingualSongTags(typedTags, signal) : cachedTags ?? typedTags
+
       if (!signal.aborted) {
         if (needsTranslation) translatedTags.current = { key, tags }
         const entered = new Set(typedTags)
         setUploadTagPreview({ tags, added: tags.filter(tag => !entered.has(tag)).length, full })
       }
+
       return { tags }
     } catch (error) {
       // Let conversion finish so a retry after a translation failure can reuse the prepared file.
@@ -925,6 +1001,7 @@ const AddASongModal = () => {
     songCreateBusy = true
     submitGuard.current = true
     const translation = new AbortController()
+
     try {
       const form = formRef.current
       const tagInput = form?.querySelector<HTMLInputElement>("[data-song-tags-input]")
@@ -945,45 +1022,55 @@ const AddASongModal = () => {
         setIsLoading(false)
         return
       }
+
       if (!source) {
         setUploadError("Please select an audio file.")
         setIsLoading(false)
         return
       }
+
       const songChoiceError = songInputError(source.name, source.type)
+
       if (songChoiceError) {
         clearSongPicker()
         setUploadError(songChoiceError)
         setIsLoading(false)
         return
       }
+
       if (readingMetadata) {
         setUploadError("Cover art is still being read from the song file. Wait for the cover preview, then press Create.")
         setIsLoading(false)
         return
       }
+
       if (!imageFile) {
         setUploadError("Please select a cover image.")
         setIsLoading(false)
         return
       }
+
       if (!isSupportedCoverImage(imageFile)) {
         setUploadError("Choose a JPG, JPEG, PNG, WebP, or AVIF image.")
         setIsLoading(false)
         return
       }
+
       if (!selectedPlaylist) {
         setUploadError("Select a playlist before uploading.")
         setIsLoading(false)
         return
       }
+
       await Promise.all([ensureFileIsReadable(source, "song"), ensureFileIsReadable(imageFile, "image")])
 
       let duration: number
+
       try {
         const parsedDuration = songMetadata?.file === source ? songMetadata.duration : undefined
         duration = parsedDuration ?? await getSongDuration(source)
         const limit = 10
+
         if (duration / 3600 > limit) {
           setUploadError(`Song is too long. The limit is ${limit} hours.`)
           setIsLoading(false)
@@ -996,13 +1083,16 @@ const AddASongModal = () => {
       }
 
       const isDev = process.env.NODE_ENV !== "production"
+
       if (requiresChallenge && isHumanGateEnabled && !isDev) {
         if (!isVerified || !token) {
           setUploadError("The human check above Create is not done yet. Check its box, then press Create.")
           setIsLoading(false)
           return
         }
+
         const verifyResp = await verifyTurnstileTokenFn(token)
+
         if (typeof verifyResp === "string") {
           resetTurnstileFn()
           setUploadError(verifyResp)
@@ -1030,6 +1120,7 @@ const AddASongModal = () => {
       formData.append("isPaid", values.isPaid ? "true" : "false")
       formData.append("requiresLogin", values.requiresLogin ? "true" : "false")
       formData.append("tags", JSON.stringify(tagResult.tags))
+
       if (selectedPlaylist) {
         formData.append("playlistId", selectedPlaylist.id)
         formData.append("playlistSlug", selectedPlaylist.slug)
@@ -1097,15 +1188,18 @@ const AddASongModal = () => {
     const submittedTitle = String(values.title).trim()
     const submittedAuthor = String(values.author).trim()
     const sameFields = values.song?.[0] === readySong?.file && submittedTitle === readySong?.title && submittedAuthor === readySong.author
+
     if (sameFields && duplicatePreview.song) {
       setDuplicateSong(duplicatePreview.song)
       return
     }
+
     return uploadSong(values)
   }
 
   const saveTagDismissals = (dismissed: string[]) => {
     setDismissedPlaylistTagsState({ key: tagDismissalKey, tags: dismissed })
+
     try {
       writeDismissedPlaylistTags(window.localStorage, tagDismissalKey, dismissed)
     } catch { /* Keep the dismissal in memory when storage is unavailable. */ }
@@ -1115,10 +1209,12 @@ const AddASongModal = () => {
     const removed = removedPlaylistTags(visibleTags, nextTags)
     const added = nextTags.filter(tag => !visibleTags.includes(tag))
     const shouldSaveDismissals = Boolean(tagDismissalKey) && (removed.length > 0 || added.length > 0)
+
     if (shouldSaveDismissals) {
       const dismissed = Array.from(new Set([...dismissedPlaylistTags.filter(tag => !added.includes(tag)), ...removed]))
       saveTagDismissals(dismissed)
     }
+
     setTagsCustomized(true)
     setTags(nextTags)
     return () => {
@@ -1422,8 +1518,14 @@ const AddASongModal = () => {
             </div>
 
             <div className="mt-4 space-y-2">
-              <AccessCheckbox checked={isPaid} disabled={isLoading} onChange={checked => { setValue("isPaid", checked); setUploadError("") }} label="This is paid song" description="Listeners must purchase this playlist." />
-              <AccessCheckbox checked={requiresLogin} disabled={isLoading} onChange={checked => { setValue("requiresLogin", checked); setUploadError("") }} label="Require login to listen" description="Listeners must sign in; no payment required unless paid is also selected." />
+              <AccessCheckbox checked={isPaid} disabled={isLoading} onChange={checked => {
+                setValue("isPaid", checked);
+                setUploadError("")
+              }} label="This is paid song" description="Listeners must purchase this playlist." />
+              <AccessCheckbox checked={requiresLogin} disabled={isLoading} onChange={checked => {
+                setValue("requiresLogin", checked);
+                setUploadError("")
+              }} label="Require login to listen" description="Listeners must sign in; no payment required unless paid is also selected." />
               <p className="text-xs text-neutral-500">Paid applies to this playlist. Login applies wherever this song appears.</p>
             </div>
             {!selectedPlaylist && (

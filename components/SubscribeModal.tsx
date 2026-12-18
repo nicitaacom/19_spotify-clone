@@ -41,6 +41,7 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
 
   const handleCheckout = async (price: Price) => {
     setPriceIdLoading(price.id)
+
     if (!user) {
       setPriceIdLoading(undefined)
       return toast.error("Must be logged in")

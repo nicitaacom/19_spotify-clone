@@ -28,6 +28,7 @@ export const sliceAudioStream = (stream: ReadableStream<Uint8Array>, skip: numbe
     async pull(controller) {
       while (sent < length) {
         const { done, value } = await reader.read()
+
         if (done) {
           controller.error(new Error("Audio ended before the requested range was available."))
           return
@@ -40,10 +41,12 @@ export const sliceAudioStream = (stream: ReadableStream<Uint8Array>, skip: numbe
 
         controller.enqueue(value.subarray(start, start + available))
         sent += available
+
         if (sent === length) {
           controller.close()
           void reader.cancel().catch(() => {})
         }
+
         return
       }
     },

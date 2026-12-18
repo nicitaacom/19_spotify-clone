@@ -37,6 +37,7 @@ export const useVerifyHuman = (
         const runClearVerification = async () => {
           clearVerificationFn()
         }
+
         runClearVerification()
       }
 

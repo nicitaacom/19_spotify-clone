@@ -60,6 +60,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
 
   const changeTags = (next: string[], nextInsertAfter = insertAfter) => {
     if (disabled) return
+
     if (!sameTags(value, next)) {
       const previousChange = history.current.at(-1)
       if (previousChange && !sameTags(previousChange.after, value)) history.current = []
@@ -67,6 +68,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       history.current.push({ before: value, after: next, insertAfter, restore })
       focusTags(next)
     }
+
     setInsertAfter(nextInsertAfter)
     setError("")
   }
@@ -80,6 +82,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
 
     const change = history.current.at(-1)
     if (!change) return
+
     if (!sameTags(change.after, value)) {
       history.current = []
       return
@@ -88,8 +91,10 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     event.preventDefault()
     event.stopPropagation()
     history.current.pop()
+
     if (change.restore) change.restore()
     else onChange(change.before)
+
     setInsertAfter(change.insertAfter)
     setError("")
     focusTags(change.before)
@@ -100,6 +105,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     if (!suggestionsElement) return
 
     const isAtEnd = suggestionsElement.scrollLeft + suggestionsElement.clientWidth >= suggestionsElement.scrollWidth - 1
+
     suggestionsElement.scrollBy({
       left: isAtEnd ? -suggestionsElement.scrollLeft : Math.max(120, suggestionsElement.clientWidth * 0.75),
       behavior: "smooth",
@@ -108,6 +114,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
 
   const add = (candidate = draft) => {
     if (!candidate.trim() || disabled) return
+
     try {
       const next = songTagsWithDraft(value, candidate, insertIndex, maxTags)
       const prefix = normalizeSongTags([...value.slice(0, insertIndex), ...candidate.split(/[,\r\n]+/)])
@@ -115,6 +122,7 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       if (candidate === draft) setDraft("")
     } catch (issue) { setError(errorText(issue)) }
   }
+
   const remove = (tag: string, nextInsertAfter = insertAfter) => changeTags(value.filter(item => item !== tag), nextInsertAfter)
 
   const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
@@ -123,12 +131,16 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
     event.preventDefault()
     const input = event.currentTarget
     const combined = draft.slice(0, input.selectionStart ?? draft.length) + pasted + draft.slice(input.selectionEnd ?? draft.length)
+
     try {
       const next = songTagsWithDraft(value, combined, insertIndex, maxTags)
       const prefix = normalizeSongTags([...value.slice(0, insertIndex), ...combined.split(/[,\r\n]+/)])
       changeTags(next, prefix.at(-1) ?? null)
       setDraft("")
-    } catch (issue) { setDraft(combined.replace(/[\r\n]+/g, ",")); setError(errorText(issue)) }
+    } catch (issue) {
+      setDraft(combined.replace(/[\r\n]+/g, ","));
+      setError(errorText(issue))
+    }
   }
 
   const handleSuggestionsPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -143,24 +155,29 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       moved: false,
     }
   }
+
   const handleSuggestionsPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
 
     const distance = event.clientX - drag.startX
+
     if (Math.abs(distance) > 3) {
       drag.moved = true
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.setPointerCapture(event.pointerId)
     }
+
     if (!drag.moved) return
     event.currentTarget.scrollLeft = drag.startScrollLeft - distance * drag.scrollScale
   }
+
   const finishSuggestionsDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
     suppressClickRef.current = drag.moved
     dragRef.current = null
   }
+
   const handleSuggestionsClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
     if (!suppressClickRef.current) return
     event.preventDefault()
@@ -177,7 +194,10 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
       </span>
       {index + 1 !== insertIndex && !disabled && value.length < maxTags && (
         <button type="button" disabled={disabled || value.length >= maxTags} aria-label={`Insert tag after ${tag}`} title={`Insert tag after ${tag}`}
-          onClick={() => { setInsertAfter(tag); inputRef.current?.focus() }}
+          onClick={() => {
+            setInsertAfter(tag);
+            inputRef.current?.focus()
+          }}
           className="relative h-6 w-1.5 shrink-0 rounded-full text-neon opacity-0 hover:z-10 hover:bg-neon/20 hover:opacity-100 focus-visible:z-10 focus-visible:bg-neon/20 focus-visible:opacity-100 [@media(hover:none)]:z-10 [@media(hover:none)]:w-6 [@media(hover:none)]:opacity-100"><FiPlus size={14} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" /></button>
       )}
     </Fragment>
@@ -192,13 +212,24 @@ export function SongTagsInput({ value, onChange, disabled = false, id = "song-ta
           size={1}
           placeholder="Add a tag (Enter or comma)" title="Add a tag (Enter or comma)" maxLength={MAX_SONG_TAG_LENGTH * maxTags}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`} aria-invalid={Boolean(error)}
-          onChange={event => { setDraft(event.target.value); setError("") }}
+          onChange={event => {
+            setDraft(event.target.value);
+            setError("")
+          }}
           onPaste={handlePaste}
           onKeyDown={event => {
             if (event.nativeEvent.isComposing) return
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) return
-            if (event.key === "Enter" || event.key === ",") { event.preventDefault(); event.stopPropagation(); add() }
-            else if (event.key === "Backspace" && !draft && insertIndex > 0) { event.preventDefault(); remove(value[insertIndex - 1], value[insertIndex - 2] ?? null) }
+
+            if (event.key === "Enter" || event.key === ",") {
+              event.preventDefault();
+              event.stopPropagation();
+              add()
+            }
+            else if (event.key === "Backspace" && !draft && insertIndex > 0) {
+              event.preventDefault();
+              remove(value[insertIndex - 1], value[insertIndex - 2] ?? null)
+            }
           }}
           className={`w-0 flex-1 border-0 bg-transparent text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50 ${insertIndex > 0 ? "pl-3" : ""} ${compact ? "min-w-[4rem] py-1" : "min-w-[7rem] py-1.5"}`} />
         <button type="button" disabled={disabled || !draft.trim() || value.length >= maxTags}

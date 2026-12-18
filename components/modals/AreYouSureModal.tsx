@@ -29,10 +29,12 @@ export function AreYouSureModal({
   const [confirmation, setConfirmation] = useState("")
   const confirmationId = useId()
   const canConfirm = !requiredConfirmation || confirmation === requiredConfirmation
+
   const cancel = () => {
     setConfirmation("")
     handleCancel()
   }
+
   const confirm = () => {
     if (!canConfirm) return
     setConfirmation("")

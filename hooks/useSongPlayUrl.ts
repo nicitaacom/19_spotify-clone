@@ -16,6 +16,7 @@ export function invalidateSongPlayUrl(songId: string) {
   for (const key of Array.from(songUrlByUserSong.keys())) {
     if (key.endsWith(`:${songId}`)) songUrlByUserSong.delete(key)
   }
+
   window.dispatchEvent(new CustomEvent(SONG_AUDIO_REPLACED_EVENT, { detail: songId }))
 }
 
@@ -31,6 +32,7 @@ const useSongPlayUrl = (song?: Song) => {
     const onReplaced = (event: Event) => {
       if ((event as CustomEvent<string>).detail === id) retry()
     }
+
     window.addEventListener(SONG_AUDIO_REPLACED_EVENT, onReplaced)
     return () => window.removeEventListener(SONG_AUDIO_REPLACED_EVENT, onReplaced)
   }, [id, retry])
@@ -40,6 +42,7 @@ const useSongPlayUrl = (song?: Song) => {
     const userSongKey = `${user?.id ?? "guest"}:${id}`
     const reusable = attempt === 0 ? songUrlByUserSong.get(userSongKey) : undefined
     const controller = new AbortController()
+
     if (reusable && reusable.expiresAt - Date.now() > REUSE_MIN_LEFT_MS) {
       // set after the effect, like the /play answer below - the expiry check needs Date.now(), so it has no place in render
       void Promise.resolve().then(() => {
@@ -49,18 +52,23 @@ const useSongPlayUrl = (song?: Song) => {
       })
       return () => controller.abort()
     }
+
     const startedAt = performance.now()
+
     fetch(`/api/songs/${id}/play`, { signal: controller.signal, cache: "no-store" })
       .then(async response => {
         const bodyText = await response.text()
+
         if (!response.ok) {
           let unlockSlug: string | undefined
+
           try {
             const body = JSON.parse(bodyText) as { unlock_slug?: string }
             unlockSlug = body.unlock_slug
           } catch {
             unlockSlug = undefined
           }
+
           setState({
             key,
             url: "",
@@ -74,8 +82,10 @@ const useSongPlayUrl = (song?: Song) => {
             }),
             unlockSlug,
           })
+
           return
         }
+
         const body = JSON.parse(bodyText) as { url: string; expires_at?: number }
         console.log(`[player] song url for ${id} in ${Math.round(performance.now() - startedAt)}ms`)
         if (body.expires_at) songUrlByUserSong.set(userSongKey, { url: body.url, expiresAt: body.expires_at })
@@ -85,6 +95,7 @@ const useSongPlayUrl = (song?: Song) => {
         if (error instanceof Error && error.name === "AbortError") return
         setState({ key, url: "", error: errorText(error) })
       })
+
     return () => controller.abort()
   }, [id, key, isLoading, attempt, user?.id])
 

@@ -59,8 +59,14 @@ export function DbBackupModal() {
         <div className="flex gap-x-2 rounded-lg border border-white/10 bg-elevated/40 p-1">
           {(
             [
-              { value: "tables", label: "Tables (rows)" },
-              { value: "files", label: "Files (storage)" },
+              {
+                value: "tables",
+                label: "Tables (rows)"
+              },
+              {
+                value: "files",
+                label: "Files (storage)"
+              },
             ] as const
           ).map(option => {
             const isActive = mode === option.value

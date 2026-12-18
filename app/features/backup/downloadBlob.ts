@@ -17,6 +17,7 @@ type SaveFilePicker = (options: {
 export async function openArchiveFile(fileName: string, description: string, extension: string, mimeType: string) {
   const picker = (window as Window & { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker
   if (!picker || window.top !== window) return null
+
   try {
     const file = await picker.call(window, { suggestedName: fileName, types: [{ description, accept: { [mimeType]: [extension] } }] })
     return await file.createWritable()

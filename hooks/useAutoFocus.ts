@@ -21,6 +21,7 @@ export function useAutoFocus<T extends HTMLElement>(
   isShown: boolean,
   delayMs?: number,
 ): RefObject<T | null>
+
 export function useAutoFocus<T extends HTMLElement>(
   delayMsOrRef: number | RefObject<T | null> = 0,
   isShown?: boolean,
@@ -34,10 +35,12 @@ export function useAutoFocus<T extends HTMLElement>(
   useEffect(() => {
     // External-ref shape: focus only while shown (open), skipping the closed state.
     if (isExternal && !isShown) return
+
     if (delayMs <= 0) {
       ref.current?.focus()
       return
     }
+
     const timer = setTimeout(() => ref.current?.focus(), delayMs)
     return () => clearTimeout(timer)
   }, [delayMs, isExternal, isShown, ref])

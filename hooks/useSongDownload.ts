@@ -17,6 +17,7 @@ export default function useSongDownload(song: Song, playlistTitle: string) {
     downloadingRef.current = true
     setIsDownloading(true)
     setProgress(0)
+
     try {
       const { downloadSong } = await import("@/libs/songDownload")
       await downloadSong(song, playlistTitle, setProgress)

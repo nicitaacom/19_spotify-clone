@@ -15,6 +15,7 @@ export function getDeviceIdEncryptionKey(): Buffer {
   if (encryptionKey) return encryptionKey
 
   const keyHex = process.env.DEVICE_ID_ENCRYPTION_KEY
+
   if (!keyHex || !DEVICE_ID_KEY_PATTERN.test(keyHex))
     throw Error(
       "DEVICE_ID_ENCRYPTION_KEY must hold 64 hex characters (32 bytes) - generate one with `openssl rand -hex 32`",

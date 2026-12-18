@@ -9,16 +9,36 @@ const acceptTag = item => {
 
 test("model pairs keep a translation only when the alphabet changes", () => {
   const tags = ["visualization", "жоско", "hard"]
+
   assert.deepEqual(translationsFromModel({
     pairs: [
-      { tag: "visualization", translation: "визуализация" },
-      { tag: "visualization", translation: "представление" },
-      { tag: "hard", translation: "hardcore" },
-      { tag: "жоско", translation: "hard" },
-      { tag: "missing", translation: "вайб" },
-      { tag: "visualization", translation: 2 },
+      {
+        tag: "visualization",
+        translation: "визуализация"
+      },
+      {
+        tag: "visualization",
+        translation: "представление"
+      },
+      {
+        tag: "hard",
+        translation: "hardcore"
+      },
+      {
+        tag: "жоско",
+        translation: "hard"
+      },
+      {
+        tag: "missing",
+        translation: "вайб"
+      },
+      {
+        tag: "visualization",
+        translation: 2
+      },
     ],
   }, tags), ["визуализация", "hard"])
+
   assert.deepEqual(translationsFromModel({}, tags), [])
   assert.deepEqual(translationsFromModel(null, tags), [])
 })

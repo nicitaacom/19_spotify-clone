@@ -25,12 +25,15 @@ export function PlayableSongTransfer() {
     setError("")
     setStatus("")
     setProgress(null)
+
     try {
       const result = await exportPlayableSongs(setProgress, controller.signal)
+
       if (!result) {
         setStatus("Export canceled.")
         return
       }
+
       const { downloaded, skipped, savedToFile } = result
       const message = savedToFile ? "Archive saved" : "Download started"
       const downloadHint = savedToFile ? "" : " Check your browser’s downloads for the archive."

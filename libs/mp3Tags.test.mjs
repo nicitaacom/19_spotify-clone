@@ -9,6 +9,7 @@ import { getMp3AudioBytes, getSongDownloadFilename } from "./mp3Tags.ts"
 const encoder = new Mp3Encoder(1, 44100, 128)
 const audioBytes = Buffer.concat([Buffer.from(encoder.encodeBuffer(new Int16Array(44100))), Buffer.from(encoder.flush())])
 const coverBytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRX8AAAAASUVORK5CYII=", "base64")
+
 const metadata = {
   title: "RIP — 音楽 🎵",
   artist: "Neoni",

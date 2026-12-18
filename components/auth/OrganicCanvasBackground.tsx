@@ -90,6 +90,7 @@ class Particle {
 
     if (this.isVisible && this.hideTimer > this.hideDelay) {
       this.targetScale = 0
+
       if (this.scale <= 0.05) {
         this.isVisible = 0
         this.hideTimer = 0
@@ -125,6 +126,7 @@ class Particle {
     this.vy *= 0.99
 
     const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy)
+
     if (speed > 0.4) {
       this.vx = (this.vx / speed) * 0.4
       this.vy = (this.vy / speed) * 0.4
@@ -185,11 +187,13 @@ export const OrganicCanvasBackground = ({
   useEffect(() => {
     const canvas = canvasRef.current
     const container = containerRef.current
+
     if (!canvas || !container) {
       return
     }
 
     const context = canvas.getContext("2d")
+
     if (!context) {
       return
     }
@@ -234,9 +238,11 @@ export const OrganicCanvasBackground = ({
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current)
       }
+
       if (resizeTimeoutRef.current) {
         clearTimeout(resizeTimeoutRef.current)
       }
+
       window.removeEventListener("resize", handleResize)
     }
   }, [brandHsl, particleCount])

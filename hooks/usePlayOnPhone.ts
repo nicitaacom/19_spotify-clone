@@ -54,6 +54,7 @@ const usePlayOnPhone = ({ song, songUrl, expiresAt, getPositionSec, getDurationS
   // read through refs so postNowPlaying never lists a function in its deps
   const getPositionSecRef = useRef(getPositionSec)
   const getDurationSecRef = useRef(getDurationSec)
+
   useEffect(() => {
     getPositionSecRef.current = getPositionSec
     getDurationSecRef.current = getDurationSec
@@ -67,6 +68,7 @@ const usePlayOnPhone = ({ song, songUrl, expiresAt, getPositionSec, getDurationS
     (isPlaying: boolean) => {
       const parentOrigin = parentOriginRef.current
       if (!isPlayOnPhone || !parentOrigin || window.parent === window) return
+
       window.parent.postMessage(
         {
           type: "nowPlaying",
@@ -87,15 +89,18 @@ const usePlayOnPhone = ({ song, songUrl, expiresAt, getPositionSec, getDurationS
 
   useEffect(() => {
     if (!isPlayOnPhone) return
+
     const onParentMessage = (event: MessageEvent) => {
       if (!PLAY_ON_PHONE_PARENT_ORIGINS.includes(event.origin)) return
       const data = event.data as ParentMessage | null
       if (!data || typeof data !== "object") return
       const { requestPlaybackCommand } = usePlayer.getState()
+
       if (data.type === "play" || data.type === "pause") requestPlaybackCommand(data.type)
       else if (data.type === "localSound") setIsLocalSoundOn(Boolean(data.on))
       else if (data.type === "volume" && typeof data.percent === "number") setLocalVolumePercent(Math.max(0, Math.min(100, data.percent)))
     }
+
     window.addEventListener("message", onParentMessage)
     return () => window.removeEventListener("message", onParentMessage)
   }, [isPlayOnPhone])

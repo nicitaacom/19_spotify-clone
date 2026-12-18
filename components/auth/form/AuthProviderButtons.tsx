@@ -11,8 +11,16 @@ import { errorText } from "@/libs/errorText"
 import supabaseClient from "@/libs/supabaseClient"
 
 const providers = [
-  { id: "github", label: "GitHub", Icon: FaGithub },
-  { id: "google", label: "Google", Icon: FcGoogle },
+  {
+    id: "github",
+    label: "GitHub",
+    Icon: FaGithub
+  },
+  {
+    id: "google",
+    label: "Google",
+    Icon: FcGoogle
+  },
 ] as const
 
 export function AuthProviderButtons({ returnTo }: { returnTo?: string }) {
@@ -22,6 +30,7 @@ export function AuthProviderButtons({ returnTo }: { returnTo?: string }) {
     setAuthMessage("")
     setAuthStatus("error")
     setIsLoading(true)
+
     try {
       const { error } = await supabaseClient.auth.signInWithOAuth({
         provider,

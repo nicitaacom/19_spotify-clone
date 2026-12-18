@@ -28,6 +28,7 @@ export default function ModalProvider({ isOwner }: { isOwner: boolean }) {
   if (!isMounted) {
     return null
   }
+
   const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
 
   return (

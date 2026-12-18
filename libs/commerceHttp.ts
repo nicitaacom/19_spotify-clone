@@ -11,8 +11,10 @@ export async function requireCommerceUser(ownerOnly = false) {
     data: { user },
   } = await client.auth.getUser()
   if (!user || user.is_anonymous) return NextResponse.json({ error: "Sign in to continue." }, { status: 401 })
+
   if (ownerOnly && !isOwnerId(user.id))
     return NextResponse.json({ error: "Only the site owner can do this." }, { status: 403 })
+
   return user
 }
 

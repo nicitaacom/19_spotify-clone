@@ -8,6 +8,7 @@ export function useSiteBackupSession(open: boolean, onJob: (job: SiteBackupJob) 
 
   useEffect(() => {
     if (!open || persisted.current) return
+
     try {
       const session = JSON.parse(sessionStorage.getItem(key) ?? "null") as SiteBackupSession | null
       if (!session?.job?.id || !session.statusToken) return
@@ -24,6 +25,7 @@ export function useSiteBackupSession(open: boolean, onJob: (job: SiteBackupJob) 
 
   const remember = (session: SiteBackupSession | null) => {
     persisted.current = session
+
     try {
       if (session) sessionStorage.setItem(key, JSON.stringify(session))
       else sessionStorage.removeItem(key)
@@ -31,5 +33,6 @@ export function useSiteBackupSession(open: boolean, onJob: (job: SiteBackupJob) 
       // The current tab can still track the job in memory.
     }
   }
+
   return { persisted, remember }
 }

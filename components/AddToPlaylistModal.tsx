@@ -22,6 +22,7 @@ function useModalPlaylists(isOpen: boolean, user: ReturnType<typeof useUser>["us
 
   const resetKey = `${isOpen}:${user?.id ?? ""}`
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
+
   if (resetKey !== prevResetKey) {
     setPrevResetKey(resetKey)
     if (!isOpen || !user) setPlaylists([])
@@ -58,6 +59,7 @@ function useModalPlaylists(isOpen: boolean, user: ReturnType<typeof useUser>["us
 
     fetchPlaylists()
   }, [isOpen, user])
+
   return { playlists, isLoading }
 }
 
@@ -103,6 +105,7 @@ const AddToPlaylistModal = () => {
         toast.error("This song is already in that playlist. Pick another playlist.")
         return
       }
+
       toast.error(errorText(error))
     } finally {
       setLoadingPlaylistId(undefined)

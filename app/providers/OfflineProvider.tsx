@@ -35,6 +35,7 @@ const OfflineProvider = () => {
 
       const destination = new URL(anchor.href, window.location.href)
       if (destination.origin !== window.location.origin) return
+
       if (
         destination.pathname === window.location.pathname &&
         destination.search === window.location.search

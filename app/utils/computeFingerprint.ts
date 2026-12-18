@@ -62,6 +62,7 @@ export async function computeFingerprint(): Promise<string> {
     getCanvasSignal(),
     navigator.platform,
   ]
+
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(signals.join("~")))
 
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("")

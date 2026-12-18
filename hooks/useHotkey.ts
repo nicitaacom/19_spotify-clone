@@ -95,6 +95,7 @@ export const useHotkey = ({
 
       if (sequence && sequence.length > 0) {
         const expected = sequence[sequenceIndexRef.current]
+
         if (expected && matchesHotkey(event, expected)) {
           event.preventDefault()
           sequenceIndexRef.current += 1
@@ -113,6 +114,7 @@ export const useHotkey = ({
           sequenceIndexRef.current = 0
           if (sequenceTimerRef.current) clearTimeout(sequenceTimerRef.current)
         }
+
         return
       }
 

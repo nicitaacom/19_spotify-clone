@@ -15,13 +15,16 @@ import PlayerProgressBar from "./PlayerProgressBar"
 
 function useResetPlayerOnUserChange(isUserLoading: boolean, userId: string | undefined, resetPlayer: () => void) {
   const previousUser = useRef<string | null | undefined>(undefined)
+
   useEffect(() => {
     if (isUserLoading) return
     const nextUserId = userId ?? null
+
     if (previousUser.current === undefined) {
       previousUser.current = nextUserId
       return
     }
+
     if (previousUser.current !== nextUserId) resetPlayer()
     previousUser.current = nextUserId
   }, [isUserLoading, resetPlayer, userId])
@@ -31,6 +34,7 @@ function usePlayerKeyboard(requestSeek: (value: number) => void, togglePlayback:
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
+
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
         return
       }

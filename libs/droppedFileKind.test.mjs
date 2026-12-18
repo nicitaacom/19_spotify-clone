@@ -7,6 +7,7 @@ registerHooks({
     if (specifier === "./imageFiles") {
       return nextResolve(new URL("./imageFiles.ts", context.parentURL).href, context)
     }
+
     return nextResolve(specifier, context)
   },
 })
@@ -56,11 +57,26 @@ test("a video, a mismatched cover, and other files stay out", () => {
 
 test("one drop keeps the last song and the last cover", () => {
   const split = splitDroppedFiles([
-    { name: "first.mp3", type: "" },
-    { name: "notes.txt", type: "text/plain" },
-    { name: "cover.png", type: "" },
-    { name: "second.wav", type: "audio/wav" },
-    { name: "other.webp", type: "image/webp" },
+    {
+      name: "first.mp3",
+      type: ""
+    },
+    {
+      name: "notes.txt",
+      type: "text/plain"
+    },
+    {
+      name: "cover.png",
+      type: ""
+    },
+    {
+      name: "second.wav",
+      type: "audio/wav"
+    },
+    {
+      name: "other.webp",
+      type: "image/webp"
+    },
   ])
   assert.equal(split.song?.name, "second.wav")
   assert.equal(split.image?.name, "other.webp")

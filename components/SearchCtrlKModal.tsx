@@ -53,12 +53,15 @@ function SearchInput({ value, onChange }: { value: string; onChange: (value: str
 function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string, editingSong: boolean) {
   const [searchState, setSearchState] = useState({ results: emptyResults, outcome: null as SearchOutcome | null })
   const { results, outcome } = searchState
+
   const setResults = (nextResults: typeof results | ((current: typeof results) => typeof results)) => {
     setSearchState(current => ({ ...current, results: typeof nextResults === "function" ? nextResults(current.results) : nextResults }))
   }
+
   const setOutcome = (nextOutcome: SearchOutcome | null) => setSearchState(current => ({ ...current, outcome: nextOutcome }))
   const resetKey = `${isOpen}:${editingSong}:${query}`
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
+
   if (resetKey !== prevResetKey) {
     setPrevResetKey(resetKey)
     setOutcome(null)
@@ -72,11 +75,13 @@ function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string
 
     const fetchResults = async () => {
       let result: SearchResponse
+
       try {
         result = await searchSongsAndPlaylistsAction(query)
       } catch (error) {
         result = errorText(error)
       }
+
       if (isCancelled) return
 
       if (typeof result === "string") {
@@ -93,6 +98,7 @@ function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string
       isCancelled = true
     }
   }, [isOpen, query, debouncedQuery, editingSong])
+
   const isSearching = isOpen && Boolean(query) && !editingSong && outcome === null
   return { results, setResults, outcome, isSearching }
 }
@@ -119,11 +125,14 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
   const addToCurrentPlaylist = async (song: Song) => {
     if (!currentPlaylist || addingSongId) return
     const songId = String(song.id)
+
     const recordMembership = () => setResults(previous => ({
       ...previous,
       songPlaylists: { ...previous.songPlaylists, [songId]: [...(previous.songPlaylists[songId] ?? []), currentPlaylist] },
     }))
+
     setAddingSongId(songId)
+
     try {
       await addSongToPlaylist(currentPlaylist.id, songId)
       recordMembership()

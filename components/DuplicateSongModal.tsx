@@ -14,6 +14,7 @@ import useDuplicateSong from "./useDuplicateSong"
 function useTagEditorFocus(editingTags: boolean) {
   const editTagsButton = useRef<HTMLButtonElement>(null)
   const tagForm = useRef<HTMLFormElement>(null)
+
   useEffect(() => {
     if (!editingTags) return
     const form = tagForm.current
@@ -23,6 +24,7 @@ function useTagEditorFocus(editingTags: boolean) {
     focusTarget?.focus({ preventScroll: true })
     return () => returnFocus?.focus({ preventScroll: true })
   }, [editingTags])
+
   return { editTagsButton, tagForm }
 }
 
@@ -48,6 +50,7 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
 
   const handleOpenChange = (open: boolean) => {
     if (open || savingTagsRef.current) return
+
     if (editingTags) cancelTagEdit()
     else onCancel()
   }
@@ -59,6 +62,7 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
     savingTagsRef.current = true
     setSavingTags(true)
     setTagError("")
+
     try {
       const tags = songTagsWithDraft(tagDraft, input?.value ?? "", Number(input?.dataset.insertIndex ?? tagDraft.length))
       const response = await fetch(`/api/songs/${song.id}`, {
@@ -83,10 +87,12 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
     event.preventDefault()
     const newTitle = title.trim()
     const sameTitle = new RegExp(`^${musicTextPattern(song.title)}$`, "i").test(newTitle)
+
     if (!newTitle || sameTitle) {
       setError("Enter a different song title to upload a separate copy.")
       return
     }
+
     onRename(newTitle)
   }
 
@@ -127,7 +133,10 @@ export default function DuplicateSongModal({ song, onTagsSaved, onRename, onRepl
             <Input
               id="duplicate-song-title"
               value={title}
-              onChange={event => { setTitle(event.target.value); setError("") }}
+              onChange={event => {
+                setTitle(event.target.value);
+                setError("")
+              }}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "duplicate-song-error" : undefined}
             />

@@ -15,6 +15,7 @@ export function translationsFromModel(body, tags) {
   const known = new Set(tags)
   const translated = new Set()
   const added = []
+
   for (const pair of pairs) {
     if (!pair || typeof pair.tag !== "string" || typeof pair.translation !== "string") continue
     const candidate = pair.translation.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ")
@@ -23,17 +24,20 @@ export function translationsFromModel(body, tags) {
     translated.add(pair.tag)
     added.push(pair.translation)
   }
+
   return added
 }
 
 export function mergeBilingualTags(tags, added, acceptTag, maximum = 32) {
   const next = [...tags]
+
   for (const item of added) {
     const tag = acceptTag(item)
     if (typeof tag !== "string" || !tag || next.includes(tag)) continue
     if (next.length >= maximum) break
     next.push(tag)
   }
+
   return next
 }
 

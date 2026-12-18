@@ -5,6 +5,7 @@ import supabaseClient from "@/libs/supabaseClient"
 export function useCurrentPlaylist(isEnabled: boolean, userId: string | undefined, routeSlug: string | undefined) {
   const [result, setResult] = useState<{ key: string; playlist: { id: string; slug: string; title: string } | null } | null>(null)
   const key = `${userId ?? ""}:${routeSlug ?? ""}`
+
   useEffect(() => {
     let ignore = false
     if (!isEnabled || !userId || !routeSlug) return
@@ -15,5 +16,6 @@ export function useCurrentPlaylist(isEnabled: boolean, userId: string | undefine
       })
     return () => { ignore = true }
   }, [isEnabled, userId, routeSlug, key])
+
   return isEnabled && result?.key === key ? result.playlist : null
 }

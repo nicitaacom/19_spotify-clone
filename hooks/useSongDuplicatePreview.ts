@@ -8,12 +8,15 @@ type Preview = { metadata: SelectedSongMetadata; song: SongUploadConflict | null
 
 export function useSongDuplicatePreview(metadata: SelectedSongMetadata | null) {
   const [preview, setPreview] = useState<Preview | null>(null)
+
   useEffect(() => {
     if (!metadata?.title) return
     const { file, title, author, duration } = metadata
     const controller = new AbortController()
+
     const check = async () => {
       let song: SongUploadConflict | null = null
+
       try {
         const response = await fetch("/api/songs/duplicate", {
           method: "POST",
@@ -26,8 +29,10 @@ export function useSongDuplicatePreview(metadata: SelectedSongMetadata | null) {
       } catch {
         // The upload route still verifies duplicates if the early check is unavailable.
       }
+
       if (!controller.signal.aborted) setPreview({ metadata, song })
     }
+
     void check()
     return () => controller.abort()
   }, [metadata])
@@ -35,6 +40,7 @@ export function useSongDuplicatePreview(metadata: SelectedSongMetadata | null) {
   const updateSongTags = (id: number, tags: string[]) => {
     setPreview(current => current?.song?.id === id ? { ...current, song: { ...current.song, tags } } : current)
   }
+
   const current = preview?.metadata === metadata ? preview : null
   return { song: current?.song ?? null, isChecking: Boolean(metadata?.title && !current), updateSongTags }
 }
