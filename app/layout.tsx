@@ -13,7 +13,6 @@ import { getIsOwner } from "@/libs/getIsOwner"
 import { PlaybackSyncProvider } from "./providers/PlaybackSyncProvider"
 import OfflineProvider from "./providers/OfflineProvider"
 import { UTMTracker } from "./features/UTM/UTMTracker"
-import { IframeFlagsTracker } from "./features/iframe/IframeFlagsTracker"
 import { LayoutPreferenceProvider } from "./providers/LayoutPreferenceProvider"
 import { LAYOUT_COOKIE, readLayoutPreset } from "@/libs/layoutPreference"
 import { OwnerProvider } from "@/store/useOwnerStore"
@@ -35,6 +34,7 @@ export const revalidate = 0
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const pathname = (await headers()).get("x-pathname") ?? ""
+
   if (pathname === "/embed") {
     return (
       <html lang="en" data-embed="" suppressHydrationWarning>
@@ -59,7 +59,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ToasterProvider />
         <OfflineProvider />
         <UTMTracker />
-        <IframeFlagsTracker />
         <OwnerProvider isOwner={isOwner}>
         <UserProvider>
           <PlaybackSyncProvider>

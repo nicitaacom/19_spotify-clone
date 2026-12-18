@@ -13,9 +13,9 @@ type UserContextType = {
   subscription: Subscription | null
 }
 
-export const UserContext = createContext<UserContextType | undefined>(undefined)
+const UserContext = createContext<UserContextType | undefined>(undefined)
 
-export interface Props {
+interface Props {
   [propName: string]: unknown
 }
 

@@ -5,7 +5,7 @@ export interface EightDParams {
   enabled: boolean // 8D on/off (off = clean dry signal)
 }
 
-export interface EightDGraph {
+interface EightDGraph {
   source: AudioBufferSourceNode
   dryGain: GainNode // clean path level (1 when 8D off)
   wetGain: GainNode // spatialized path level (1 when 8D on)

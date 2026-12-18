@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { Song } from "@/types"
 import { useUser } from "@/hooks/useUser"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
+import { cacheSongPlayUrl, readCachedSongPlayUrl, SONG_AUDIO_REPLACED_EVENT } from "@/libs/songPlayUrlCache"
 
 type AudioUrlState = { key: string; url: string; error?: string; unlockSlug?: string; expiresAt?: number }
 
@@ -9,16 +10,6 @@ type AudioUrlState = { key: string; url: string; error?: string; unlockSlug?: st
 // another, so the preloaded bytes never served the player and the song downloaded twice. One address per song is
 // reused while it has REUSE_MIN_LEFT_MS left - a retry (attempt > 0) always asks /play for a fresh one.
 const REUSE_MIN_LEFT_MS = 10 * 60 * 1000
-const songUrlByUserSong = new Map<string, { url: string; expiresAt: number }>()
-const SONG_AUDIO_REPLACED_EVENT = "song-audio-replaced"
-
-export function invalidateSongPlayUrl(songId: string) {
-  for (const key of Array.from(songUrlByUserSong.keys())) {
-    if (key.endsWith(`:${songId}`)) songUrlByUserSong.delete(key)
-  }
-
-  window.dispatchEvent(new CustomEvent(SONG_AUDIO_REPLACED_EVENT, { detail: songId }))
-}
 
 const useSongPlayUrl = (song?: Song) => {
   const { user, isLoading } = useUser()
@@ -40,7 +31,7 @@ const useSongPlayUrl = (song?: Song) => {
   useEffect(() => {
     if (!id || isLoading) return
     const userSongKey = `${user?.id ?? "guest"}:${id}`
-    const reusable = attempt === 0 ? songUrlByUserSong.get(userSongKey) : undefined
+    const reusable = attempt === 0 ? readCachedSongPlayUrl(userSongKey) : undefined
     const controller = new AbortController()
 
     if (reusable && reusable.expiresAt - Date.now() > REUSE_MIN_LEFT_MS) {
@@ -88,7 +79,7 @@ const useSongPlayUrl = (song?: Song) => {
 
         const body = JSON.parse(bodyText) as { url: string; expires_at?: number }
         console.log(`[player] song url for ${id} in ${Math.round(performance.now() - startedAt)}ms`)
-        if (body.expires_at) songUrlByUserSong.set(userSongKey, { url: body.url, expiresAt: body.expires_at })
+        if (body.expires_at) cacheSongPlayUrl(userSongKey, body.url, body.expires_at)
         setState({ key, url: body.url, expiresAt: body.expires_at })
       })
       .catch(error => {

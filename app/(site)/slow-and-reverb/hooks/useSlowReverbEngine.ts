@@ -10,7 +10,7 @@ import { encodeMp3 } from "../lib/encodeMp3"
 import { extractId3Metadata, Id3Metadata } from "../lib/id3AlbumArt"
 import { createKickDetector, KickDetector } from "../lib/kickDetector"
 
-export interface PresetValues {
+interface PresetValues {
   speed: number
   reverb: number
   bass: number

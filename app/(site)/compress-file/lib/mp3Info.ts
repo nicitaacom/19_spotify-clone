@@ -4,10 +4,7 @@ const MPEG1_RATES = [44100, 48000, 32000]
 const MPEG2_RATES = [22050, 24000, 16000]
 const MPEG25_RATES = [11025, 12000, 8000]
 
-// A two hour stereo recording expands past 2 GB. Chrome rejects that decode.
-export const MAX_PCM_BYTES = 256 * 1024 * 1024
-
-export interface FrameHeader {
+interface FrameHeader {
   frameBytes: number
   sampleRate: number
   channels: number
@@ -15,7 +12,7 @@ export interface FrameHeader {
   samplesPerFrame: number
 }
 
-export interface Mp3Info extends FrameHeader {
+interface Mp3Info extends FrameHeader {
   durationSec: number
   audioStart: number
 }
@@ -76,6 +73,7 @@ export function readMp3Info(bytes: Uint8Array, fileBytes: number): Mp3Info | nul
 
 export function readMp3Frames(bytes: Uint8Array, fileBytes: number, fileOffset: number): Mp3Info | null {
   const scanEnd = Math.min(bytes.length - 4, 65536)
+
   for (let offset = 0; offset <= scanEnd; offset++) {
     const header = readFrameHeader(bytes, offset)
     if (!header) continue
@@ -89,5 +87,6 @@ export function readMp3Frames(bytes: Uint8Array, fileBytes: number, fileOffset: 
     if (!Number.isFinite(durationSec) || durationSec <= 0 || !Number.isFinite(bitrateBps) || bitrateBps <= 0) return null
     return { ...header, bitrateBps, durationSec, audioStart }
   }
+
   return null
 }

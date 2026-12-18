@@ -1,5 +1,5 @@
 import Header from "@/components/Header"
-import { getPublicPlaylists, getUserPlaylists } from "@/actions/playlists"
+import { getPublicPlaylistsWithSongs, getUserPlaylists } from "@/actions/playlists"
 import { getIsOwner } from "@/libs/getIsOwner"
 
 import PlaylistsBrowser from "./components/PlaylistsBrowser"
@@ -8,7 +8,7 @@ import PlaylistsPageActions from "./components/PlaylistsPageActions"
 export const revalidate = 0
 
 export default async function PlaylistsPage() {
-  const [publicPlaylists, userPlaylists, isOwner] = await Promise.all([getPublicPlaylists(), getUserPlaylists(), getIsOwner()])
+  const [{ playlists: publicPlaylists }, userPlaylists, isOwner] = await Promise.all([getPublicPlaylistsWithSongs(), getUserPlaylists(), getIsOwner()])
 
   return (
     <div className="bg-surface rounded-lg w-full h-full overflow-x-hidden">

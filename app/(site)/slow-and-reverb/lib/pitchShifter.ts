@@ -1,4 +1,4 @@
-export interface PitchShifter {
+interface PitchShifter {
   input: GainNode
   output: GainNode
   setRatio(ratio: number, time: number): void
@@ -18,10 +18,12 @@ function createRampBuffer(ctx: BaseAudioContext, shiftUp: boolean): AudioBuffer 
   const length = Math.floor(ACTIVE_TIME * ctx.sampleRate)
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
   const data = buffer.getChannelData(0)
+
   for (let i = 0; i < length; i++) {
     const ramp = i / length
     data[i] = shiftUp ? 1 - ramp : ramp
   }
+
   return buffer
 }
 
@@ -31,6 +33,7 @@ function createFadeBuffer(ctx: BaseAudioContext): AudioBuffer {
   const fadeOutStart = length - fadeLength
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
   const data = buffer.getChannelData(0)
+
   for (let i = 0; i < length; i++) {
     // Equal-power crossfade so the two half-grain-offset lines sum to constant power.
     if (i < fadeLength) {
@@ -41,6 +44,7 @@ function createFadeBuffer(ctx: BaseAudioContext): AudioBuffer {
       data[i] = 1
     }
   }
+
   return buffer
 }
 

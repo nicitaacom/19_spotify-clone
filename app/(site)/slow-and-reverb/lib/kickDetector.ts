@@ -14,13 +14,13 @@ export interface KickDetector {
   reset(): void
 }
 
-// The ONLY tuning knobs (exported for tests / the §3 tuning pass).
-export const HISTORY_LEN = 43 // ~0.7 s of frames at 60 fps — the "recent average" window
-export const WARMUP_FRAMES = 12 // return 0 until this many samples seen (~200 ms after play/seek)
-export const ABS_FLOOR = 0.008 // linear RMS (~ -42 dBFS): below this = silence, never fire
-export const TRIGGER_RATIO = 1.5 // fire when rms > TRIGGER_RATIO × recent mean
-export const FULL_RATIO = 3.0 // rms at (or above) FULL_RATIO × mean = full-strength pulse (1.0)
-export const REFRACTORY_MS = 120 // min gap between onsets — one kick can't double-fire
+// The ONLY tuning knobs for the §3 tuning pass.
+const HISTORY_LEN = 43 // ~0.7 s of frames at 60 fps — the "recent average" window
+const WARMUP_FRAMES = 12 // return 0 until this many samples seen (~200 ms after play/seek)
+const ABS_FLOOR = 0.008 // linear RMS (~ -42 dBFS): below this = silence, never fire
+const TRIGGER_RATIO = 1.5 // fire when rms > TRIGGER_RATIO × recent mean
+const FULL_RATIO = 3.0 // rms at (or above) FULL_RATIO × mean = full-strength pulse (1.0)
+const REFRACTORY_MS = 120 // min gap between onsets — one kick can't double-fire
 
 export function createKickDetector(): KickDetector {
   const history = new Float32Array(HISTORY_LEN)

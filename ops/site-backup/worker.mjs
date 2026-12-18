@@ -1,12 +1,12 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
 import { createReadStream, createWriteStream } from "node:fs"
-import { mkdir, readdir, realpath, stat, truncate, unlink, writeFile } from "node:fs/promises"
+import { mkdir, readdir, realpath, rm, stat, statfs, truncate, unlink, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
 import { isAbsolute, join } from "node:path"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import { archiveKeys, readArchive, writeArchive } from "./archive.mjs"
-import { availableBytes, clean, loadStack, packVolume, readJson, unpackVolume, volumeSize, writeJson } from "./stack.mjs"
+import { loadStack, packVolume, readJson, unpackVolume, writeJson } from "./stack.mjs"
 
 const hour = 60 * 60 * 1000
 const retention = 24 * hour
@@ -56,6 +56,15 @@ const artifactPath = job => join(jobDir(job), "snapshot.musicbackup")
 async function update(job, fields) {
   Object.assign(job, fields, { updatedAt: Date.now() })
   await writeJson(join(jobDir(job), "job.json"), job)
+}
+
+async function availableBytes(path) {
+  const { bavail, bsize } = await statfs(path)
+  return bavail * bsize
+}
+
+async function clean(path) {
+  await rm(path, { recursive: true, force: true })
 }
 
 async function reserve(path, bytes) {
@@ -145,7 +154,7 @@ async function fail(job, error) {
 async function capture(job) {
   await update(job, { stage: "preparing", completed: 0, total: null })
   const mounts = await stack.mounts()
-  const estimate = (await Promise.all(mounts.map(mount => volumeSize(mount.source)))).reduce((sum, size) => sum + size, 0)
+  const estimate = (await Promise.all(mounts.map(mount => stack.volumeSize(mount.source)))).reduce((sum, size) => sum + size, 0)
   await reserve(spool, estimate * 2)
   const running = await stack.running()
   if (!mounts.every(mount => running.includes(mount.service))) throw new Error("Start all configured database and storage services before backing up.")
@@ -157,7 +166,7 @@ async function capture(job) {
   try {
     await stack.stop(running)
     await stack.checkShutdown(mounts)
-    const sizes = await Promise.all(mounts.map(mount => volumeSize(mount.source)))
+    const sizes = await Promise.all(mounts.map(mount => stack.volumeSize(mount.source)))
     await update(job, { stage: "capturing" })
     const onBytes = progress(job, sizes.reduce((sum, size) => sum + size, 0))
 

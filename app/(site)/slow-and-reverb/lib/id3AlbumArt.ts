@@ -168,16 +168,3 @@ export function extractId3Metadata(data: ArrayBuffer): Id3Metadata {
     return empty
   }
 }
-
-/**
- * Extracts the first embedded album art (APIC/PIC frame) from an MP3 ArrayBuffer as a Blob.
- * Returns null for non-MP3, no art, or parse failure. Never throws.
- * Must be called on the *original* ArrayBuffer before decodeAudioData (which detaches it).
- *
- * Thin wrapper over extractId3Metadata — kept for the art-only callers.
- */
-export function extractAlbumArt(data: ArrayBuffer): Blob | null {
-  const { artData, artMime } = extractId3Metadata(data)
-  if (!artData || artData.length === 0) return null
-  return new Blob([artData], { type: artMime })
-}

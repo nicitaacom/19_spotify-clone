@@ -17,7 +17,12 @@ import { useDocumentDrag } from "../../slow-and-reverb/hooks/useDocumentDrag"
 import { useCompressedPreview } from "../hooks/useCompressedPreview"
 import { useCompressFileEngine } from "../hooks/useCompressFileEngine"
 import { createCompressFileState } from "../store/useCompressFileEngine"
-import { estimateMp3Bytes, formatBitrate, formatBytes } from "../lib/bitrate"
+import { estimateMp3Bytes, formatBytes } from "../lib/bitrate"
+
+function formatBitrate(bps: number): string {
+  if (!Number.isFinite(bps) || bps <= 0) return "0 kbps"
+  return `${Math.round(bps / 1000)} kbps`
+}
 
 function formatClock(seconds: number) {
   const whole = Math.max(0, Math.floor(seconds))

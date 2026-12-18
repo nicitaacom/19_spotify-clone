@@ -7,7 +7,7 @@ export interface SongEditPlaylist {
   canRemove: boolean
 }
 
-export interface SongEditContext {
+interface SongEditContext {
   playlists: SongEditPlaylist[]
   similarSongs: { id: string; playlists: Pick<SongEditPlaylist, "id" | "slug" | "title">[] }[]
 }
@@ -56,7 +56,7 @@ export interface Playlist {
   commerce?: PlaylistCommerce
 }
 
-export interface PlaylistSong {
+interface PlaylistSong {
   playlist_id: string
   song_id: Song["id"]
   position: number
@@ -117,11 +117,6 @@ export interface Price {
   trial_period_days?: number | null
   metadata?: Stripe.Metadata
   products?: Product
-}
-
-export interface Customer {
-  id: string
-  stripe_customer_id?: string
 }
 
 export interface UserDetails {

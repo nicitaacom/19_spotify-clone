@@ -1,4 +1,4 @@
-export interface Speaker {
+interface Speaker {
   id: string
   label: string
   angleDeg: number
@@ -56,18 +56,9 @@ const POSITION_VECTOR_SCALE = SPEAKER_COUNT / 4
  * on the unit circle at radius 1 (== refDistance, so distance attenuation is 1 for
  * every speaker). The listener faces −z by default, so front (0°) = (0, 0, -1).
  */
-export function speakerPosition(angleDeg: number): { x: number; y: number; z: number } {
+function speakerPosition(angleDeg: number): { x: number; y: number; z: number } {
   const rad = (angleDeg * Math.PI) / 180
   return { x: Math.sin(rad), y: 0, z: -Math.cos(rad) } // front (0°) = (0, 0, -1)
-}
-
-/** Slider weights (0–1) whose cosine falloff reconstructs the requested source position. */
-export function weightsForPosition(angleDeg: number, radius: number): number[] {
-  const clampedRadius = Math.max(0, Math.min(1, radius))
-  return SPEAKERS.map((speaker) => {
-    const deltaRad = ((angleDeg - speaker.angleDeg) * Math.PI) / 180
-    return clampedRadius * ((1 + Math.cos(deltaRad)) / 2)
-  })
 }
 
 /**
@@ -100,11 +91,4 @@ export function weightedPosition(weights: number[]): { x: number; y: number; z: 
 
   const radius = Math.min(1, magnitude)
   return { x, y: 0, z, radius }
-}
-
-/** Angle (degrees, clockwise from front) of a weighted position — for the ring visual. */
-export function positionAngle(x: number, z: number): number {
-  // Inverse of speakerPosition: x = sin, z = -cos → angle = atan2(x, -z).
-  const deg = (Math.atan2(x, -z) * 180) / Math.PI
-  return (deg + 360) % 360
 }

@@ -13,7 +13,3 @@ export function nextEncodeAtSec(startSec: number, chunkSec: number, encodeMs: nu
   const into = Math.min(chunkSec / 2, chunkSec - encodeSec)
   return startSec + Math.max(0, into)
 }
-
-export function shouldEncodeNext(positionSec: number, startSec: number, chunkSec: number, encodeMs: number): boolean {
-  return positionSec >= nextEncodeAtSec(startSec, chunkSec, encodeMs)
-}

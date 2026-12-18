@@ -5,12 +5,32 @@ import { useRouter } from "next/navigation"
 import { FiDownload, FiUpload } from "react-icons/fi"
 import Button from "@/components/Button"
 import Modal from "@/components/Modal"
-import { errorText, readHttpError } from "@/libs/errorText"
+import { errorText, readHttpError, readJsonBody } from "@/libs/errorText"
 import { openArchiveFile } from "./downloadBlob"
-import { activateBackup, archiveUrl, beginSiteBackup, cancelRestore, uploadArchive, waitForJob, type BackupStage, type SiteBackupJob, type SiteBackupSession } from "./siteBackupClient"
+import { SITE_BACKUP_ENDPOINT, uploadArchive, waitForJob, type BackupStage, type SiteBackupJob, type SiteBackupSession } from "./siteBackupClient"
 import { runTransfer, TransferProgress } from "./TransferProgress"
 import useDbBackupModal from "./useDbBackupModal"
 import { useSiteBackupSession } from "./useSiteBackupSession"
+
+async function beginSiteBackup(kind: SiteBackupJob["kind"], file?: File) {
+  const response = await fetch(SITE_BACKUP_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, size: file?.size }) })
+  const session = await readJsonBody<SiteBackupSession>(response, kind === "export" ? "Prepare backup" : "Begin restore")
+  return { ...session, fileName: file?.name, fileModified: file?.lastModified }
+}
+
+function archiveUrl(job: SiteBackupJob) {
+  return `${SITE_BACKUP_ENDPOINT}/${job.id}/download`
+}
+
+async function activateBackup(session: SiteBackupSession) {
+  const response = await fetch(`${SITE_BACKUP_ENDPOINT}/${session.job.id}/activate`, { method: "POST", headers: { "X-Backup-Confirm": "replace" } })
+  return (await readJsonBody<{ job: SiteBackupJob }>(response, "Restore full backup")).job
+}
+
+async function cancelRestore(session: SiteBackupSession) {
+  const response = await fetch(`${SITE_BACKUP_ENDPOINT}/${session.job.id}`, { method: "DELETE" })
+  await readJsonBody(response, "Cancel restore")
+}
 
 const stages: Record<BackupStage, string> = {
   preparing: "Preparing full backup…", capturing: "Copying database and storage…", packaging: "Encrypting and signing the archive…",

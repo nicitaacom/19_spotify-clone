@@ -1,13 +1,31 @@
 import { BACKUP_FILE_BATCH_SIZE, BACKUP_ROW_BATCH_SIZE, BACKUP_TABLES, getBackupContentType, isBackupBucket, type BackupFileRef, type BackupTableConfig } from "./backupConfig"
-import {
-  addTarEntry,
-  finalizeTar,
-  parseTar,
-  gzipBufferClient,
-  gunzipBufferClient,
-} from "./tarClient"
+import { addTarEntry, finalizeTar, parseTar } from "./tarClient"
 import { toCsv, parseCsv } from "./csvClient"
 import { errorText, httpErrorMessage, readHttpError, readJsonBody } from "@/libs/errorText"
+
+/**
+ * Gzip a buffer in the browser using the built-in CompressionStream Web API (zero deps).
+ * Output is a standard gzip stream, so the server's Node `gunzipBuffer` decompresses it
+ * identically — the archive format is byte-compatible with server-built archives.
+ */
+async function gzipBufferClient(input: Uint8Array): Promise<Uint8Array> {
+  const cs = new CompressionStream("gzip")
+  const stream = new Response(input).body!.pipeThrough(cs)
+  const compressed = await new Response(stream).arrayBuffer()
+  return new Uint8Array(compressed)
+}
+
+/**
+ * Decompress a gzip buffer in the browser using the built-in DecompressionStream Web API (zero
+ * deps). The counterpart to gzipBufferClient — reads .tar.gz archives client-side so archive
+ * bytes never reach a server function (see dev_readme-backup.md for why).
+ */
+async function gunzipBufferClient(input: Uint8Array): Promise<Uint8Array> {
+  const ds = new DecompressionStream("gzip")
+  const stream = new Response(input).body!.pipeThrough(ds)
+  const decompressed = await new Response(stream).arrayBuffer()
+  return new Uint8Array(decompressed)
+}
 
 /**
  * Upload a file/chunk to a Supabase signed upload URL with real progress events, using the same

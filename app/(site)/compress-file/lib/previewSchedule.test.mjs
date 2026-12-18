@@ -1,7 +1,11 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { chunkStartSec, nextEncodeAtSec, PREVIEW_CHUNK_SEC, shouldEncodeNext } from "./previewSchedule.ts"
+import { chunkStartSec, nextEncodeAtSec, PREVIEW_CHUNK_SEC } from "./previewSchedule.ts"
+
+function shouldEncodeNext(positionSec, startSec, chunkSec, encodeMs) {
+  return positionSec >= nextEncodeAtSec(startSec, chunkSec, encodeMs)
+}
 
 test("a 10 second part that took 5 seconds starts the next part at 5 seconds", () => {
   assert.equal(PREVIEW_CHUNK_SEC, 10)

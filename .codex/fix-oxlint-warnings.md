@@ -31,10 +31,10 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (159 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (118 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
 | `local-rules/require-new-lines` | 1,749 | 20 | 0 |
-| `local-rules/no-pointless-export` | 41 | 41 | 0 |
+| `local-rules/no-pointless-export` | 41 | 0 | 0 |
 | `local-rules/use-smth-hook` | 32 | 32 | 0 |
 | `local-rules/no-endless-consts-fns-blob` | 20 | 20 | 0 |
 | `local-rules/no-pointless-try-catch` | 16 | 16 | 0 |
@@ -50,7 +50,7 @@ reset, rerun the report and resume from the remaining diagnostics.
 **Before** records the original run on 449 files with 148 rules. Enabling
 `no-tiny-hook-file` and `no-zustand-in-custom-hook` added 9 and 4 warnings
 respectively. Both start at 0 in the original count. **Current** comes from
-the latest full run on 449 files with 150 rules and 0 errors. **After** is the
+the latest full run on 446 files with 150 rules and 0 errors. **After** is the
 required result until a clean run verifies it.
 
 ### Update this file during cleanup

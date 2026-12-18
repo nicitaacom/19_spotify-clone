@@ -14,7 +14,7 @@ const fixture = vi.hoisted(() => ({ user: null as { id: string; is_anonymous?: b
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
 vi.mock("@/libs/getIsOwner", () => ({ getIsOwner: async () => fixture.admin }))
 vi.mock("@/actions/getSongsByUserId", () => ({ default: fixture.readSongs }))
-vi.mock("@/actions/playlists", () => ({ getPublicPlaylists: async () => [], getUserPlaylists: async () => [], getUserSongPlaylists: async () => ({}) }))
+vi.mock("@/actions/playlists", () => ({ getPublicPlaylistsWithSongs: async () => ({ playlists: [], playlistSongsById: new Map() }), getUserPlaylists: async () => [], getUserSongPlaylists: async () => ({}) }))
 vi.mock("@/components/Header", () => ({ default: ({ children }: { children: React.ReactNode }) => <header>{children}</header> }))
 vi.mock("@/components/Library", () => ({ default: () => null }))
 vi.mock("@/app/(site)/my-songs/components/MySongsContent", () => ({ default: () => null }))

@@ -26,13 +26,6 @@ export async function readBackupPages<T>(read: (from: number, to: number) => Pro
   }
 }
 
-export async function ownedBackupPaths(userId: string, bucket: BackupBucket, paths: string[]) {
-  if (!paths.length) return []
-  const { data, error } = await commerceAdmin.rpc("owned_backup_paths", { p_user_id: userId, p_bucket: bucket, p_paths: paths })
-  if (error) throw error
-  return data ?? []
-}
-
 export async function signBackupDownloads(bucket: BackupBucket, paths: unknown[], expiresIn: number) {
   const requested = new Set(paths.filter(isStorageObjectPath))
   const urlsByPath = new Map<string, string>()

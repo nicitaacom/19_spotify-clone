@@ -440,12 +440,14 @@ back off on the next progress event. The modal shows an amber "Taking longer tha
 
 No external packages.
 
-**`tarClient.ts`** — pure `Buffer` math + the Web `CompressionStream` / `DecompressionStream` APIs,
-no Node imports, safe on client or server:
+**`tarClient.ts`** — tar encoding and parsing with `Buffer`:
 
 - `buildTarHeader()` / `buildLongNameEntry()` — POSIX ustar header + GNU long-name (`>100` char paths)
 - `addTarEntry(chunks, name, data)` / `finalizeTar(chunks)` — build a tar
 - `parseTar(buf)` — read entries back (handles GNU long names)
+
+**`BackupSDK.ts`** — browser gzip helpers:
+
 - `gzipBufferClient(bytes)` — browser gzip (`CompressionStream("gzip")`)
 - `gunzipBufferClient(bytes)` — browser gunzip (`DecompressionStream("gzip")`) — used by both
   imports to read `.tar.gz` archives entirely in the browser

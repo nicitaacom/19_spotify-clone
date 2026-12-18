@@ -205,11 +205,6 @@ export const getPublicPlaylistsWithSongs = async () => {
   return { playlists: summaries.map(p => ({ ...p, commerce: commerce.get(p.id) })), playlistSongsById }
 }
 
-export const getPublicPlaylists = async (): Promise<PlaylistSummary[]> => {
-  const { playlists } = await getPublicPlaylistsWithSongs()
-  return playlists
-}
-
 export const getUserPlaylists = async (): Promise<PlaylistSummary[]> => {
   const supabase = await createServerComponentClient()
   const {

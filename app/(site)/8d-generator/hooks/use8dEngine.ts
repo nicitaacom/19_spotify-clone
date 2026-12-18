@@ -6,8 +6,7 @@ import { errorText } from "@/libs/errorText"
 
 import { extractId3Metadata, Id3Metadata } from "../../slow-and-reverb/lib/id3AlbumArt"
 import { build8dGraph, EightDParams } from "../lib/build8dGraph"
-import { SPEAKER_COUNT, weightedPosition, positionAngle, weightsForPosition } from "../lib/speakers"
-import { renderOffline8d } from "../lib/renderOffline8d"
+import { SPEAKERS, SPEAKER_COUNT, weightedPosition } from "../lib/speakers"
 import { encodeMp3 } from "../../slow-and-reverb/lib/encodeMp3"
 
 const POS_SMOOTH = 0.05 // s — time constant for smoothly gliding the panner position
@@ -35,6 +34,40 @@ export interface EightDEngine {
   setEnabled(v: boolean): void
   isRendering: boolean
   download(): Promise<void>
+}
+
+/** Slider weights (0–1) whose cosine falloff reconstructs the requested source position. */
+function weightsForPosition(angleDeg: number, radius: number): number[] {
+  const clampedRadius = Math.max(0, Math.min(1, radius))
+  return SPEAKERS.map((speaker) => {
+    const deltaRad = ((angleDeg - speaker.angleDeg) * Math.PI) / 180
+    return clampedRadius * ((1 + Math.cos(deltaRad)) / 2)
+  })
+}
+
+/** Angle (degrees, clockwise from front) of a weighted position — for the ring visual. */
+function positionAngle(x: number, z: number): number {
+  // Inverse of speakerPosition: x = sin, z = -cos → angle = atan2(x, -z).
+  const deg = (Math.atan2(x, -z) * 180) / Math.PI
+  return (deg + 360) % 360
+}
+
+/**
+ * Renders the static 8-channel 8D mix offline to a stereo AudioBuffer, identical to
+ * live playback. Output length == input length. Output is always stereo — HRTF renders
+ * binaural stereo regardless of source channel count.
+ */
+async function renderOffline8d(
+  buffer: AudioBuffer,
+  params: EightDParams,
+): Promise<AudioBuffer> {
+  const length = Math.ceil(buffer.duration * buffer.sampleRate)
+  const offCtx = new OfflineAudioContext(2, length, buffer.sampleRate)
+
+  const graph = build8dGraph(offCtx, buffer, params)
+  graph.source.start(0)
+
+  return offCtx.startRendering()
 }
 
 export function use8dEngine(): EightDEngine {

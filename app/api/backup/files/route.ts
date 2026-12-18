@@ -1,12 +1,19 @@
 import { NextResponse } from "next/server"
-import { BACKUP_BUCKETS, BACKUP_FILE_BATCH_SIZE, getBackupContentType, isBackupBucket, type BackupFileRef } from "@/app/features/backup/backupConfig"
+import { BACKUP_BUCKETS, BACKUP_FILE_BATCH_SIZE, getBackupContentType, isBackupBucket, type BackupBucket, type BackupFileRef } from "@/app/features/backup/backupConfig"
 import { commerceAdmin } from "@/libs/commerceAdmin"
 import { requireCommerceUser } from "@/libs/commerceHttp"
 import { isStorageObjectPath } from "@/libs/storageObjectPath"
-import { backupHeaders, backupRequestError, ownedBackupPaths, readBackupPages, signBackupDownloads } from "../backupData"
+import { backupHeaders, backupRequestError, readBackupPages, signBackupDownloads } from "../backupData"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
+
+async function ownedBackupPaths(userId: string, bucket: BackupBucket, paths: string[]) {
+  if (!paths.length) return []
+  const { data, error } = await commerceAdmin.rpc("owned_backup_paths", { p_user_id: userId, p_bucket: bucket, p_paths: paths })
+  if (error) throw error
+  return data ?? []
+}
 
 export async function GET() {
   const user = await requireCommerceUser(true)

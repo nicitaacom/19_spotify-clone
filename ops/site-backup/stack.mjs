@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { createReadStream, createWriteStream } from "node:fs"
-import { lstat, open, readFile, readdir, realpath, rename, rm, statfs } from "node:fs/promises"
+import { lstat, open, readFile, readdir, realpath, rename } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
@@ -64,11 +64,6 @@ function streamed(program, args, callback) {
     child.kill("SIGKILL")
     throw error
   })
-}
-
-export async function availableBytes(path) {
-  const { bavail, bsize } = await statfs(path)
-  return bavail * bsize
 }
 
 export function loadStack(config, spool, healthKey) {
@@ -207,13 +202,13 @@ export function loadStack(config, spool, healthKey) {
   }
 
   return {
-    overridePath, mounts, running, checkShutdown, health, newVolumes, removeVolumes, override,
+    overridePath, mounts, running, checkShutdown, health, newVolumes, removeVolumes, override, volumeSize,
     stop: services => compose("stop", "-t", "90", ...services),
     start: services => compose("up", "-d", "--wait", "--wait-timeout", "180", ...services),
   }
 }
 
-export async function volumeSize(source) {
+async function volumeSize(source) {
   return Number((await command("du", ["-s", "--apparent-size", "--block-size=1", ...privateFiles, "--", source])).split("\t")[0])
 }
 
@@ -252,8 +247,4 @@ export async function unpackVolume(path, source, start, part, onBytes) {
   })
   const location = relative(source, await realpath(source))
   if (location) throw new Error("The destination volume path changed during restore.")
-}
-
-export async function clean(path) {
-  await rm(path, { recursive: true, force: true })
 }

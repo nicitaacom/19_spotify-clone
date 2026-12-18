@@ -6,7 +6,7 @@ import { FiCreditCard, FiDownload, FiInbox, FiMonitor, FiMusic, FiUpload } from 
 import type { IconType } from "react-icons"
 import toast from "react-hot-toast"
 
-import { useLayoutPreference } from "@/app/providers/LayoutPreferenceProvider"
+import { LayoutPresetOptions } from "@/app/providers/LayoutPreferenceProvider"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
 import Button from "@/components/Button"
 import useExclusivePlaybackPreferenceStore from "@/hooks/useExclusivePlaybackPreference"
@@ -14,22 +14,9 @@ import useUploadModal from "@/hooks/useUploadModal"
 import { useUser } from "@/hooks/useUser"
 import { errorText } from "@/libs/errorText"
 import { postData } from "@/libs/helpers"
-import type { LayoutPreset } from "@/libs/layoutPreference"
 import { songSuggestionsLink } from "@/libs/songRequestLinks"
 
 const actionClassName = "inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon"
-const layouts = [
-  {
-    value: "4:3",
-    label: "Stretched",
-    preview: "w-1/3"
-  },
-  {
-    value: "16:9",
-    label: "Standard",
-    preview: "w-1/4"
-  },
-] as const satisfies readonly { value: LayoutPreset; label: string; preview: string }[]
 
 function SettingsSection({ title, description, icon: Icon, children }: {
   title: string
@@ -54,31 +41,9 @@ function SettingsSection({ title, description, icon: Icon, children }: {
 }
 
 function LayoutSettings() {
-  const { preset, setPreset } = useLayoutPreference()
-
   return (
     <SettingsSection title="Layout" description="4:3 stretches the interface horizontally on wide screens. This browser remembers your choice." icon={FiMonitor}>
-      <div className="grid grid-cols-2 gap-2 sm:gap-3" role="group" aria-label="Layout preset">
-        {layouts.map(({ value, label, preview }) => {
-          const selected = preset === value
-          return (
-            <button
-              className={`flex min-w-0 flex-col items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus-visible:outline-neon ${
-                selected ? "border-neon/60 bg-neon/10 text-neon" : "border-white/10 bg-surface text-neutral-400 hover:border-white/25 hover:text-white"
-              }`}
-              key={value}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setPreset(value)}>
-              <span className="flex aspect-video w-[3.125rem] rounded border border-current p-1" aria-hidden="true">
-                <span className={`${preview} border-r border-current opacity-60`} />
-                <span className="ml-1 flex-1 rounded-sm bg-current opacity-25" />
-              </span>
-              <span className="text-sm font-semibold">{value} <span className="font-normal text-neutral-300">{label}</span></span>
-            </button>
-          )
-        })}
-      </div>
+      <LayoutPresetOptions />
     </SettingsSection>
   )
 }

@@ -3,7 +3,7 @@ import { IMAGE_MIME_BY_EXTENSION } from "@/libs/imageFiles"
 export const BACKUP_ROW_BATCH_SIZE = 500
 export const BACKUP_FILE_BATCH_SIZE = 100
 
-export type BackupTableName = "19_songs" | "19_liked_songs" | "19_playlists" | "19_playlist_songs" | "19_song_access" | "19_playlist_commerce"
+type BackupTableName = "19_songs" | "19_liked_songs" | "19_playlists" | "19_playlist_songs" | "19_song_access" | "19_playlist_commerce"
 
 export interface BackupTableConfig {
   name: BackupTableName

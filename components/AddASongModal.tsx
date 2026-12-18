@@ -9,7 +9,7 @@ import Image from "next/image"
 import { FiEdit2, FiPlus, FiCheck, FiX, FiCornerDownLeft } from "react-icons/fi"
 
 import useUploadModal from "@/hooks/useUploadModal"
-import { invalidateSongPlayUrl } from "@/hooks/useSongPlayUrl"
+import { invalidateSongPlayUrl } from "@/libs/songPlayUrlCache"
 import useCreatePlaylistModal from "@/hooks/useCreatePlaylistModal"
 import { useAutoFocus } from "@/hooks/useAutoFocus"
 import { useHotkey } from "@/hooks/useHotkey"

@@ -1,6 +1,6 @@
 import { readJsonBody } from "@/libs/errorText"
 
-const endpoint = "/api/backup/site"
+export const SITE_BACKUP_ENDPOINT = "/api/backup/site"
 const chunkSize = 8 * 1024 * 1024
 const finalStages = ["uploading", "review", "ready", "restored", "failed"]
 
@@ -20,18 +20,8 @@ export type SiteBackupSession = { job: SiteBackupJob; statusToken: string; fileN
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-export async function beginSiteBackup(kind: SiteBackupJob["kind"], file?: File) {
-  const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, size: file?.size }) })
-  const session = await readJsonBody<SiteBackupSession>(response, kind === "export" ? "Prepare backup" : "Begin restore")
-  return { ...session, fileName: file?.name, fileModified: file?.lastModified }
-}
-
-export function archiveUrl(job: SiteBackupJob) {
-  return `${endpoint}/${job.id}/download`
-}
-
 export async function readJob(session: SiteBackupSession) {
-  const response = await fetch(`${endpoint}/${session.job.id}`, { headers: { "X-Backup-Status-Token": session.statusToken }, cache: "no-store" })
+  const response = await fetch(`${SITE_BACKUP_ENDPOINT}/${session.job.id}`, { headers: { "X-Backup-Status-Token": session.statusToken }, cache: "no-store" })
   return (await readJsonBody<{ job: SiteBackupJob }>(response, "Check backup progress")).job
 }
 
@@ -65,7 +55,7 @@ export async function uploadArchive(session: SiteBackupSession, file: File, onJo
     const body = file.slice(job.completed, job.completed + chunkSize)
 
     try {
-      const response = await fetch(`${endpoint}/${job.id}/upload`, {
+      const response = await fetch(`${SITE_BACKUP_ENDPOINT}/${job.id}/upload`, {
         method: "PUT", headers: { "X-Backup-Offset": String(job.completed), "X-Backup-Length": String(body.size) }, body,
       })
       job = (await readJsonBody<{ job: SiteBackupJob }>(response, "Upload backup chunk")).job
@@ -80,14 +70,4 @@ export async function uploadArchive(session: SiteBackupSession, file: File, onJo
   }
 
   return waitForJob(session, onJob)
-}
-
-export async function activateBackup(session: SiteBackupSession) {
-  const response = await fetch(`${endpoint}/${session.job.id}/activate`, { method: "POST", headers: { "X-Backup-Confirm": "replace" } })
-  return (await readJsonBody<{ job: SiteBackupJob }>(response, "Restore full backup")).job
-}
-
-export async function cancelRestore(session: SiteBackupSession) {
-  const response = await fetch(`${endpoint}/${session.job.id}`, { method: "DELETE" })
-  await readJsonBody(response, "Cancel restore")
 }

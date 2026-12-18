@@ -1,9 +1,64 @@
 import { useEffect, useRef, useState } from "react"
 
-import { songRequestResponseStatus } from "@/libs/songRequestClient"
-import type { SongRequestActivity, SongRequestDraft, SongRequestQuota, SongRequestState } from "@/libs/songRequestInput"
+import { fetchSongRequestJson, songRequestResponseStatus } from "@/libs/songRequestClient"
+import {
+  parseSongRequestInput, songRequestAssetKinds, songRequestFileType,
+  type SongRequestActivity, type SongRequestAssetKind, type SongRequestDraft, type SongRequestQuota,
+  type SongRequestState, type StartSongRequestResult,
+} from "@/libs/songRequestInput"
+import { uploadSongRequestAsset } from "@/libs/uploadSongRequestAsset"
 
-import { deleteSongRequestDraft, loadSongRequestState, readSongRequestFiles, startSongRequestDraft, submitSongRequestDraft, uploadSongRequestDraftFiles } from "./songRequestSubmission"
+const requestPath = "/api/song-requests"
+type SongRequestFiles = Record<SongRequestAssetKind, File | null>
+
+function loadSongRequestState(signal?: AbortSignal) {
+  return fetchSongRequestJson<SongRequestState>(requestPath, "Check suggestion allowance", { signal })
+}
+
+function readSongRequestFiles(values: FormData): SongRequestFiles {
+  const audio = values.get("audio")
+  const cover = values.get("cover")
+  return { audio: audio instanceof File ? audio : null, cover: cover instanceof File ? cover : null }
+}
+
+function startSongRequestDraft(id: string, values: FormData, files: SongRequestFiles) {
+  const input = parseSongRequestInput({
+    title: values.get("title"), author: values.get("author"), audioUrl: values.get("audioUrl"),
+    audioExtension: songRequestFileType("audio", files.audio).extension,
+    coverExtension: songRequestFileType("cover", files.cover).extension,
+  })
+  return fetchSongRequestJson<StartSongRequestResult>(requestPath, "Start song suggestion", { method: "POST", body: { id, ...input } })
+}
+
+function submitSongRequestDraft(id: string) {
+  return fetchSongRequestJson<{ quota: SongRequestQuota }>(`${requestPath}/${id}`, "Send song suggestion", { method: "POST" })
+}
+
+function deleteSongRequestDraft(id: string) {
+  return fetchSongRequestJson<{ quota: SongRequestQuota }>(`${requestPath}/${id}`, "Discard song suggestion draft", { method: "DELETE" })
+}
+
+async function uploadSongRequestDraftFiles(
+  draft: SongRequestDraft,
+  files: SongRequestFiles,
+  onActivity: (activity: SongRequestActivity) => void,
+  onFileStored: (draft: SongRequestDraft) => void,
+) {
+  let currentDraft = draft
+
+  for (const kind of songRequestAssetKinds) {
+    if (currentDraft[`${kind}_uploaded`]) continue
+    const file = files[kind]
+    if (!file) throw new Error(`Choose the ${kind} file to continue this suggestion.`)
+
+    const label = `Uploading ${kind}…`
+    const trackUpload = (percent: number) => onActivity({ label, percent })
+    trackUpload(0)
+    await uploadSongRequestAsset(kind, currentDraft[`${kind}_path`], file, trackUpload)
+    currentDraft = { ...currentDraft, [`${kind}_uploaded`]: true }
+    onFileStored(currentDraft)
+  }
+}
 
 type FormFeedback = { kind: "error"; message: string } | { kind: "sent" }
 const draftRejectionStatuses = new Set([404, 409, 422, 429])
