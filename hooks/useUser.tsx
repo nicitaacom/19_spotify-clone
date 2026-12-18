@@ -81,7 +81,7 @@ export const MyUserContextProvider = (props: Props) => {
       }
     }
     runFetchUserData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [user, isLoadingUser])
 
   const value = {

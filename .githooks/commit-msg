@@ -7,7 +7,7 @@
 #
 # Rule 2 was born twice. First a whole session of commits landed with a subject line and nothing
 # else, one of them adding two variables to .env.example without telling Nikita to set them
-# anywhere: "TODO is A HARD RULE - it's even harder than eslint emoji". So the block was made
+# anywhere. So the block was made
 # mandatory - and the next batch of commits carried a make-work TODO each ("open a terminal -> run
 # pnpm exec cypress run -> expect 4 passing tests"), which he answered with "this is bad and you can
 # do it yourself - I need only meaningful TODO ... I expect only something that AI really have no
@@ -60,7 +60,7 @@ fail() {
    IF NOT EXISTS next to the real ALTER, and he read the no-op as the whole step.
    Belongs here: the Supabase SQL editor, a Vercel/Cloudflare/Stripe/PayPal dashboard, an env var
    or secret, DNS, an OAuth screen, his inbox, `git push`.
-   Never here: anything the AI runs or edits itself - pnpm, cypress, playwright, vitest, eslint,
+   Never here: anything the AI runs or edits itself - pnpm, cypress, playwright, vitest, oxlint,
    tsc, a build, a file change. It does that now and reports the result as a fact.
    Nothing out of reach in this commit? Then NO block - just the why.
    See commit-patterns.md.
@@ -103,7 +103,7 @@ items=$(printf '%s\n' "$body_raw" | awk '
 # Somewhere the AI holds no login for. This is what earns an item its place in the block.
 out_of_reach='supabase|vercel|cloudflare|netlify|railway|render\.com|fly\.io|heroku|aws\b|s3\b|stripe|paypal|printful|printify|resend|sendgrid|twilio|telegram|botfather|discord|openai|anthropic|gemini|upstash|sentry|chromatic|posthog|plausible|app ?store|play console|expo\b|testflight|dashboard|console|sql editor|admin ui|web ui|settings? (page|tab|panel)|environment variable|env var|secret|api key|access token|credential|password|\.env\.local|dns|registrar|namecheap|godaddy|domain|nameserver|oauth|consent screen|2fa|sign in|log ?in|logged in|account|inbox|your email|spam folder|your phone|your device|git push|github( actions| settings| secrets)|pull request|merge it'
 # Local tooling that needs no login - the AI runs all of it, so an item built on it is make-work.
-ai_doable='open (a|the|your) terminal|in (a|the|your) terminal|cd into|cd to|\bpnpm\b|\bnpm\b|\bnpx\b|\byarn\b|\bbun\b|\bpip\b|cypress|playwright|vitest|jest|storybook|eslint|prettier|\btsc\b|typecheck|type-check|run (the )?(tests?|test suite|lint(er)?|build|dev server|script)|git (add|commit|status|diff|log|checkout|switch|stash|rebase|merge|restore)|read (the )?(file|diff)|open (the )?diff'
+ai_doable='open (a|the|your) terminal|in (a|the|your) terminal|cd into|cd to|\bpnpm\b|\bnpm\b|\bnpx\b|\byarn\b|\bbun\b|\bpip\b|cypress|playwright|vitest|jest|storybook|oxlint|prettier|\btsc\b|typecheck|type-check|run (the )?(tests?|test suite|lint(er)?|build|dev server|script)|git (add|commit|status|diff|log|checkout|switch|stash|rebase|merge|restore)|read (the )?(file|diff)|open (the )?diff'
 # ...unless the command stops at an account the AI has no key for. Those stay real TODOs.
 needs_login='supabase (login|link|db|functions|migration|secrets)|vercel (env|deploy|link|domains)|wrangler|flyctl|heroku|gh auth|(npm|pnpm|yarn) publish|eas (build|submit)|docker push'
 # An SQL item holds its statement IN the body. `open dev_readme-supbase-sql.md:97 -> copy the ALTER

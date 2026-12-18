@@ -1,0 +1,198 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "off"
+  },
+  "plugins": ["typescript", "nextjs", "react", "jsx-a11y", "import"],
+  "jsPlugins": ["./oxlint-rules/index.js", "./oxlint-rules/react-compiler.js"],
+  "options": {
+    "reportUnusedDisableDirectives": "warn"
+  },
+  "ignorePatterns": [
+    ".next/**",
+    ".open-next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "oxlint-rules/**",
+    "**/node_modules/**",
+    "**/.git/**",
+    "**/.env.local",
+    "**/.env.local.*",
+    "**/*.astro",
+    "**/*.svelte",
+    "**/*.vue"
+  ],
+  "rules": {
+    "nextjs/google-font-display": "warn",
+    "nextjs/google-font-preconnect": "warn",
+    "nextjs/next-script-for-ga": "warn",
+    "nextjs/no-async-client-component": "warn",
+    "nextjs/no-before-interactive-script-outside-document": "warn",
+    "nextjs/no-css-tags": "warn",
+    "nextjs/no-head-element": "warn",
+    "nextjs/no-html-link-for-pages": "error",
+    "local-rules/no-img-element": "warn",
+    "nextjs/no-page-custom-font": "warn",
+    "nextjs/no-styled-jsx-in-document": "warn",
+    "nextjs/no-sync-scripts": "error",
+    "nextjs/no-title-in-document-head": "warn",
+    "nextjs/no-typos": "warn",
+    "nextjs/no-unwanted-polyfillio": "warn",
+    "nextjs/inline-script-id": "error",
+    "nextjs/no-assign-module-variable": "error",
+    "nextjs/no-document-import-in-page": "error",
+    "nextjs/no-duplicate-head": "error",
+    "nextjs/no-head-import-in-document": "error",
+    "nextjs/no-script-component-in-head": "error",
+    "typescript/ban-ts-comment": "error",
+    "no-array-constructor": "error",
+    "typescript/no-duplicate-enum-values": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-extra-non-null-assertion": "error",
+    "typescript/no-misused-new": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/no-this-alias": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-unsafe-declaration-merging": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "no-unused-expressions": "warn",
+    "no-unused-vars": [
+      "warn",
+      {
+        "args": "after-used",
+        "caughtErrors": "all",
+        "reportVarsOnlyUsedAsTypes": true
+      }
+    ],
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/prefer-as-const": "error",
+    "typescript/prefer-namespace-keyword": "error",
+    "typescript/triple-slash-reference": "error"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
+      "rules": {
+        "local-rules/display-name": "error",
+        "react/jsx-key": "error",
+        "react/jsx-no-comment-textnodes": "error",
+        "react/jsx-no-duplicate-props": "error",
+        "react/jsx-no-undef": "error",
+        "local-rules/jsx-uses-react": "error",
+        "local-rules/jsx-uses-vars": "error",
+        "react/no-children-prop": "error",
+        "react/no-danger-with-children": "error",
+        "local-rules/no-deprecated": "error",
+        "react/no-direct-mutation-state": "error",
+        "react/no-find-dom-node": "error",
+        "react/no-is-mounted": "error",
+        "react/no-render-return-value": "error",
+        "react/no-string-refs": "error",
+        "react/no-unescaped-entities": "error",
+        "react/require-render-return": "error",
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "warn",
+        "react-compiler/static-components": "error",
+        "react-compiler/use-memo": "error",
+        "react-compiler/preserve-manual-memoization": "error",
+        "react-compiler/incompatible-library": "warn",
+        "react-compiler/immutability": "error",
+        "react-compiler/globals": "error",
+        "react-compiler/refs": "error",
+        "react-compiler/set-state-in-effect": "error",
+        "react-compiler/error-boundaries": "error",
+        "react-compiler/purity": "error",
+        "react-compiler/set-state-in-render": "error",
+        "react-compiler/unsupported-syntax": "warn",
+        "react-compiler/config": "error",
+        "react-compiler/gating": "error",
+        "import/no-anonymous-default-export": "warn",
+        "jsx-a11y/alt-text": [
+          "warn",
+          {
+            "elements": ["img"],
+            "img": ["Image"]
+          }
+        ],
+        "jsx-a11y/aria-props": "warn",
+        "jsx-a11y/aria-proptypes": "warn",
+        "jsx-a11y/aria-unsupported-elements": "warn",
+        "jsx-a11y/role-has-required-aria-props": "warn",
+        "jsx-a11y/role-supports-aria-props": "warn"
+      }
+    },
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}"],
+      "rules": {
+        "no-var": "error",
+        "prefer-const": "error",
+        "prefer-rest-params": "error",
+        "prefer-spread": "error"
+      }
+    },
+    {
+      "files": ["**/*.{js,mjs,cjs,ts,tsx}"],
+      "rules": {
+        "local-rules/no-call-result-call": "error",
+        "local-rules/no-fn-call-in-condition": "warn",
+        "local-rules/no-complex-nested-conditions": "warn",
+        "local-rules/no-component-factory": "warn",
+        "local-rules/no-effect-in-large-component": "warn",
+        "local-rules/prefer-early-return": "warn"
+      }
+    },
+    {
+      "files": ["**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+      "rules": {
+        "local-rules/no-pointless-prop": "warn",
+        "local-rules/no-endless-consts-fns-blob": "warn",
+        "local-rules/use-smth-hook": "warn"
+      }
+    },
+    {
+      "files": ["**/*.{ts,tsx}"],
+      "rules": {
+        "no-unused-vars": [
+          "warn",
+          {
+            "args": "after-used",
+            "caughtErrors": "all",
+            "reportVarsOnlyUsedAsTypes": true,
+            "argsIgnorePattern": "^_"
+          }
+        ],
+        "local-rules/envs-order": "warn",
+        "local-rules/no-defined-unused-envs": "warn",
+        "local-rules/no-undefined-used-envs": "warn",
+        "local-rules/no-void-only-jsx-handler": "error",
+        "local-rules/no-inline-on-click": "warn",
+        "local-rules/no-zustand-get-state-in-condition": "warn",
+        "local-rules/no-vague-error-msg": "warn"
+      }
+    },
+    {
+      "files": [
+        "components/**/*.{ts,tsx}",
+        "hooks/**/*.{ts,tsx}",
+        "libs/**/*.{ts,tsx}",
+        "providers/**/*.{ts,tsx}",
+        "app/(site)/**/*.{ts,tsx}",
+        "app/features/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "local-rules/no-restricted-syntax": "warn"
+      }
+    },
+    {
+      "files": ["./next.config.js"],
+      "rules": {
+        "local-rules/no-pointless-folder": "warn",
+        "local-rules/no-unused-dependencies": "warn"
+      }
+    }
+  ]
+}

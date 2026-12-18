@@ -1,6 +1,6 @@
 "use strict"
 
-// dev_readme-eslint.md's "General code style" #3 - "Prefer early returns" - was documented but not
+// The general code style rule "Prefer early returns" was documented but not
 // enforced. This catches the one safe, mechanical shape of that: a function whose LAST statement is
 // a lone `if` (no `else`) wrapping the rest of the function's logic. Inverting the condition and
 // returning early flattens that nesting without changing behavior, since nothing follows the `if` to

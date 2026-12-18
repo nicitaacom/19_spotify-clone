@@ -1,0 +1,9 @@
+{
+  "oxc.enable.oxlint": true,
+  "oxc.path.oxlint": "node_modules/oxlint/bin/oxlint",
+  "oxc.configPath": ".oxlintrc.json",
+  "oxc.lint.run": "onType",
+  "[typescriptreact]": {
+    "editor.renderValidationDecorations": "on"
+  }
+}

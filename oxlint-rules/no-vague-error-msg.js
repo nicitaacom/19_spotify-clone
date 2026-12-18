@@ -1,6 +1,6 @@
 "use strict"
 
-// DEPENDS ON: outreach-tool's eslint-rules/no-vague-error-msg.js - copied from there, plus react-hot-toast's
+// Based on outreach-tool's no-vague-error-msg rule, plus react-hot-toast's
 // toast.error("...") (isHotToastErrorCall below), the error toast this repo shows. Edit both.
 //
 // An error message the user reads has to answer 3 questions: what actually failed, what they lost

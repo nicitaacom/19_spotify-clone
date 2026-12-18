@@ -1,9 +1,9 @@
 import { createRequire } from "node:module"
-import { RuleTester } from "eslint"
+import { RuleTester } from "oxlint/plugins-dev"
 
 const require = createRequire(import.meta.url)
-const rule = require("../eslint-rules/no-fn-call-in-condition.js")["no-fn-call-in-condition"]
-const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022 } })
+const rule = require("../oxlint-rules/no-fn-call-in-condition.js")["no-fn-call-in-condition"]
+const tester = new RuleTester()
 
 tester.run("no-fn-call-in-condition", rule, {
   valid: [

@@ -7,8 +7,8 @@
 // for nothing, and no way to tell it apart from a package the app truly needs. Same shape as
 // no-defined-unused-envs, which does this for env.d.ts declarations.
 //
-// It runs ON package.json through the local `json` processor, so the warning lands on the dependency
-// line itself.
+// Oxlint doesn't lint JSON files. Run once from next.config.js and include the
+// dependency's package.json location in the warning.
 //
 // A package counts as USED when any of these mention it, because each is a real way to depend on
 // something without an import statement:
@@ -22,14 +22,14 @@
 // them would be noise on every lint:
 //
 //   - @types/*            TypeScript picks these up from the folder, no file ever names them
-//   - eslint / eslint-config-* / eslint-plugin-* / @typescript-eslint/*   named in eslint config
+//   - oxlint and its platform packages
 //   - the framework floor: next, react, react-dom, typescript, postcss, autoprefixer, tailwindcss
 //
 // Never fixable, on purpose - same reasoning as no-defined-unused-envs. A reported package has two possible
 // settlements and only the owner knows which: it is read somewhere this walk does not look (a
 // Dockerfile, a deploy script), or it is genuinely left over and the line should go. Removing it is
 // also not free: `pnpm remove` re-resolves the lockfile, and several of these repos pin dependencies
-// to "latest", where a re-resolve has broken eslint before.
+// to "latest", where a re-resolve has broken linting before.
 
 const fs = require("fs")
 const path = require("path")
@@ -50,7 +50,7 @@ function isSkippedFolder(name) {
 }
 
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]
-const EXTRA_TEXT_FILES = /(\.config\.(ts|js|mjs|cjs)|\.eslintrc\.json|\.ya?ml|Dockerfile|\.sh)$/
+const EXTRA_TEXT_FILES = /(\.config\.(ts|js|mjs|cjs)|\.oxlintrc\.json|\.ya?ml|Dockerfile|\.sh)$/
 
 // A lockfile names EVERY installed package, so reading one marks every dependency as used and the
 // rule goes permanently silent. This is not hypothetical: ioredis appears 6 times in
@@ -60,7 +60,7 @@ const LOCKFILES = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "
 
 // Named in a config or run by the toolchain, never imported by a source file.
 const NEVER_REPORTED = new Set([
-  "eslint",
+  "oxlint",
   "typescript",
   "next",
   "react",
@@ -74,11 +74,8 @@ const NEVER_REPORTED = new Set([
 
 const NEVER_REPORTED_PREFIXES = [
   "@types/",
-  "eslint-config-",
-  "eslint-plugin-",
-  "@typescript-eslint/",
   "@next/",
-  "@eslint/",
+  "@oxlint/",
 ]
 
 // `import "server-only"` is a bare side-effect import with no `from` and no parens - missing it
@@ -128,7 +125,7 @@ function collectUsed(repoRoot) {
         continue
       }
 
-      if (LOCKFILES.has(entry.name)) continue
+      if (!entry.isFile() || LOCKFILES.has(entry.name)) continue
 
       const isSource = SOURCE_EXTENSIONS.some(extension => entry.name.endsWith(extension))
       // Everything inside a config folder counts as text, not just as source. .storybook/main.ts
@@ -175,16 +172,27 @@ function collectUsed(repoRoot) {
  * The two lists have to come out, or every dependency would match its own name and the rule would
  * report nothing, ever.
  */
-function tokensOutsideDependencyLists(sourceText, topLevelNode) {
-  let text = sourceText
-  for (const property of topLevelNode.properties) {
-    const sectionName = property.key?.value ?? property.key?.name
+function readDependencies(repoRoot) {
+  const filename = path.join(repoRoot, "package.json")
+  if (!fs.lstatSync(filename, { throwIfNoEntry: false })?.isFile()) return null
+  let text = fs.readFileSync(filename, "utf8")
+  const manifest = require("typescript").parseJsonText(filename, text)
+  const properties = manifest.statements[0]?.expression?.properties
+  if (!properties || manifest.parseDiagnostics.length) return null
+
+  const declared = []
+  for (const property of properties) {
+    const sectionName = property.name.text
     if (sectionName !== "dependencies" && sectionName !== "devDependencies") continue
-    const [start, end] = property.range
+    const { pos: start, end } = property
     text = text.slice(0, start) + " ".repeat(end - start) + text.slice(end)
+    for (const dependency of property.initializer.properties ?? []) {
+      const { line, character } = manifest.getLineAndCharacterOfPosition(dependency.getStart(manifest))
+      declared.push({ name: dependency.name.text, location: `package.json:${line + 1}:${character + 1}` })
+    }
   }
 
-  return new Set(text.match(IDENTIFIER_PATTERN) ?? [])
+  return { declared, otherWords: new Set(text.match(IDENTIFIER_PATTERN) ?? []) }
 }
 
 /**
@@ -226,49 +234,22 @@ module.exports = {
       schema: [],
       messages: {
         unusedDependency:
-          'package.json lists "{{name}}" and nothing in this repo mentions it - no import, no subpath ' +
+          '{{location}} lists "{{name}}" and nothing in this repo mentions it - no import, no subpath ' +
           "import, no config file, no npm script, no CI workflow. Two ways to settle it, and only the " +
           "owner knows which: keep it if something outside this walk reads it (a Dockerfile, a deploy " +
           "script), or drop the line. Never removed automatically - `pnpm remove` re-resolves the " +
-          'lockfile, and the "latest" pins in these repos have broken eslint that way before',
+          'lockfile, and the "latest" pins in these repos have broken linting that way before',
       },
     },
 
     create(context) {
-      const filename = context.filename ?? context.getFilename()
-      // The json processor hands eslint a virtual block named "<real path>/package.json/0.js", so the
-      // basename here is 0.js rather than package.json. Both spellings are accepted.
-      const marker = filename.lastIndexOf("package.json")
-      if (marker === -1) return {}
-      const packageJsonPath = filename.slice(0, marker + "package.json".length)
-
       return {
-        ObjectExpression(node) {
-          // only the top-level object - the added parens make it the sole ExpressionStatement
-          if (node.parent?.type !== "ExpressionStatement") return
-
-          let packageJson
-          try {
-            packageJson = JSON.parse(context.sourceCode.getText().replace(/^\s*\(|\)\s*$/g, ""))
-          } catch {
-            return
-          }
-
-          const repoRoot = path.dirname(packageJsonPath)
+        Program() {
+          const repoRoot = path.dirname(path.resolve(context.cwd, context.physicalFilename))
+          const dependencies = readDependencies(repoRoot)
+          if (!dependencies) return
+          const { declared, otherWords } = dependencies
           const used = collectUsed(repoRoot)
-          const otherWords = tokensOutsideDependencyLists(context.sourceCode.getText(), node)
-
-          const declared = []
-          for (const property of node.properties) {
-            const sectionName = property.key?.value ?? property.key?.name
-            if (sectionName !== "dependencies" && sectionName !== "devDependencies") continue
-            if (property.value?.type !== "ObjectExpression") continue
-
-            for (const dependency of property.value.properties) {
-              const name = dependency.key?.value
-              if (typeof name === "string") declared.push({ name, node: dependency })
-            }
-          }
 
           // A peer of something already in use is required, so it counts as used. Two passes are
           // enough in practice: a peer of a peer is rare and the second pass covers it.
@@ -280,15 +261,15 @@ module.exports = {
             }
           }
 
-          for (const { name, node: dependency } of declared) {
+          for (const { name, location } of declared) {
             if (isNeverReported(name)) continue
             if (isUsed(name, used, otherWords)) continue
             if (requiredByPeer.has(name)) continue
 
             context.report({
-              loc: { start: dependency.loc.start, end: dependency.loc.end },
+              loc: { line: 1, column: 0 },
               messageId: "unusedDependency",
-              data: { name },
+              data: { name, location },
             })
           }
         },

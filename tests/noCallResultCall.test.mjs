@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module'
-import { RuleTester } from 'eslint'
+import { RuleTester } from 'oxlint/plugins-dev'
 
 const require = createRequire(import.meta.url)
-const rule = require('../eslint-rules/no-call-result-call.js')['no-call-result-call']
-const tester = new RuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } } })
+const rule = require('../oxlint-rules/no-call-result-call.js')['no-call-result-call']
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'jsx' } } })
 
 tester.run('no-call-result-call', rule, {
   valid: [
@@ -21,8 +21,7 @@ tester.run('no-call-result-call', rule, {
   ],
 })
 
-const typescriptParser = require(require.resolve('@typescript-eslint/parser', { paths: [require.resolve('eslint-config-next')] }))
-const typescriptTester = new RuleTester({ languageOptions: { parser: typescriptParser, parserOptions: { ecmaFeatures: { jsx: true } } } })
+const typescriptTester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } })
 typescriptTester.run('no-call-result-call with TypeScript', rule, {
   valid: ['const handler = getHandler(); handler(id)'],
   invalid: [

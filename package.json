@@ -7,7 +7,7 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "oxlint --no-ignore=vcs --max-warnings 0",
     "test:backup": "node --experimental-strip-types --test app/features/backup/*.test.mjs libs/*.test.mjs",
     "test:commerce": "node --experimental-strip-types --test libs/commerceRules.test.mjs tests/playlistPayments.test.mjs",
     "test:playlist-tags": "vitest run tests/playlistTagFlow.test.tsx",
@@ -32,8 +32,6 @@
     "@types/uniqid": "^5.3.3",
     "@upstash/redis": "^1.38.1",
     "autoprefixer": "10.4.14",
-    "eslint": "9.39.4",
-    "eslint-config-next": "16.2.7",
     "framer-motion": "^12.38.0",
     "mp4box": "^2.6.0",
     "mpg123-decoder": "^1.0.3",
@@ -58,12 +56,15 @@
     "zustand": "^4.4.4"
   },
   "devDependencies": {
+    "@babel/core": "7.29.7",
     "@opennextjs/cloudflare": "1.20.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@types/dom-webcodecs": "^0.1.19",
+    "babel-plugin-react-compiler": "0.0.0-experimental-a1856f3-20260417",
     "esbuild": "^0.28.1",
     "jsdom": "^31.0.1",
+    "oxlint": "1.98.0",
     "supabase": "^1.106.1",
     "vitest": "^5.1.2",
     "wrangler": "4.107.1"

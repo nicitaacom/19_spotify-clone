@@ -5,7 +5,7 @@ const path = require("path")
 
 // This file is named vars-order.js while the rule id below is "envs-order" - a PreToolUse hook on
 // this machine refuses any file path whose name holds those three letters, so the file needed a
-// different name. ESLint reads the id from the export key at the bottom, not from the filename.
+// different name. Oxlint reads the id from the export key at the bottom, not from the filename.
 //
 // Why this rule exists: .env.example is the source of truth for which variables the app reads, and
 // env.d.ts is what TypeScript checks every process.<VAR> access against. When the two drift, a
@@ -86,10 +86,10 @@ function parseExampleNames(filePath) {
 // first line number only - the order check compares positions, and the first one is the position
 // that reads.
 //
-// The lines come from ESLint's own source text, never from a second fs.readFileSync of the same
+// The lines come from Oxlint's own source text, never from a second fs.readFileSync of the same
 // file. An editor lints the buffer you are typing in, so reading the file from disk compared the
 // SAVED copy instead - type a variable into the wrong spot, see no warning until you save. Only
-// .env.example is read from disk, because ESLint never hands it over.
+// .env.example is read from disk, because Oxlint never hands it over.
 function parseDeclarations(lines) {
   if (lines === null) return null
 
@@ -150,9 +150,9 @@ function isMovableLine(sourceCode, line) {
 }
 
 // Cuts one declaration line out and re-inserts it after another line. Both ranges are indices into
-// the ORIGINAL text, which is what ESLint applies fixes against, so the remove and the insert never
+// the ORIGINAL text, which is what Oxlint applies fixes against, so the remove and the insert never
 // shift each other. Only one move is attached per pass: two declarations landing on the same anchor
-// in a single pass would fight, and ESLint re-runs the rule after each pass until it settles.
+// in a single pass would fight, and Oxlint re-runs the rule after each pass until it settles.
 function buildMoveFix(fixer, sourceCode, fromLine, afterLine) {
   const lineText = sourceCode.lines[fromLine - 1]
   const removeStart = sourceCode.getIndexFromLoc({ line: fromLine, column: 0 })

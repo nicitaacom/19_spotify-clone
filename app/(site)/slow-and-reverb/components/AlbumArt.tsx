@@ -113,7 +113,7 @@ export default function AlbumArt({
     <div
       ref={wrapRef}
       className="pointer-events-none absolute inset-0 z-0 overflow-hidden will-change-transform">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* oxlint-disable-next-line local-rules/no-img-element */}
       <img
         src={albumArtUrl}
         alt="Background"

@@ -7,7 +7,7 @@ import { supabaseClientOptions } from "@/libs/supabaseFetch"
 // No schema type parameter: createClientComponentClient casts to `any` internally (same as
 // libs/supabaseServer.ts), so a <Database> argument never changed anything - it silently produced
 // a client whose query builders resolve to `never`. Cast the return value instead.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any
 const supabaseClient = createClientComponentClient<any>({
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   supabaseKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,

@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module'
-import { RuleTester } from 'eslint'
+import { RuleTester } from 'oxlint/plugins-dev'
 
 const require = createRequire(import.meta.url)
-const rule = require('../eslint-rules/no-void-only-jsx-handler.js')['no-void-only-jsx-handler']
-const tester = new RuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module', parserOptions: { ecmaFeatures: { jsx: true } } } })
+const rule = require('../oxlint-rules/no-void-only-jsx-handler.js')['no-void-only-jsx-handler']
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'jsx' } } })
 
 tester.run('no-void-only-jsx-handler', rule, {
   valid: [

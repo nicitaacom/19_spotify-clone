@@ -42,7 +42,7 @@ Work top to bottom. Check off items as they are completed. **Stop after each num
 - [x] `app/(site)/slow-and-reverb/lib/impulseResponse.ts` — `createImpulseResponse(ctx, seconds = 2.5, decay = 2.5)`.
 - [x] `app/(site)/slow-and-reverb/lib/buildEffectsGraph.ts` — shared graph builder used by BOTH live playback and offline render.
 - [x] `app/(site)/slow-and-reverb/hooks/useSlowReverbEngine.ts` — the full hook (API in §4).
-- [x] Verify: no lint/type errors (targeted eslint + tsc on feature files pass; pre-existing project-wide issues ignored); logic reviewed (UI comes later, so no manual playback test yet).
+- [x] Verify: no lint/type errors (targeted linting + tsc on feature files pass; pre-existing project-wide issues ignored); logic reviewed (UI comes later, so no manual playback test yet).
 
 ### Step 3 — `Waveform.tsx`
 - [x] `app/(site)/slow-and-reverb/components/Waveform.tsx` — canvas peaks, progress overlay, click/drag seek, play/pause overlay button, time row.
@@ -569,4 +569,4 @@ The first implementation rendered a static `bg-black/40` overlay over the editor
 - [x] Presets: exactly six buttons in two rows + separator; each sets its four values; Lofi/Dreamy/Vinyl gone from UI **and** hook types.
 - [x] Two-column layout at md+; stacked (media first) on mobile; nothing overlaps the Header or footer. *(media div `md:order-2`, inputs `md:order-1`; single-column below md.)*
 - [x] Dragging pitch −12…+12 smoothly darkens/lightens the page shell (footer + header area included); leaving the page restores normal `bg-surface` elsewhere; art dims/brightens visibly more than the page. *(`--srv-bg` set on `<html>` in `useEffect`, removed on unmount; shell reads `var(--srv-bg, #111111)`; art slope 0.9/0.15 = 1.5× site 0.6/0.107. Visual smoothness needs manual check.)*
-- [x] `tsc --noEmit` + eslint on feature files pass.
+- [x] `tsc --noEmit` + linting on feature files pass.

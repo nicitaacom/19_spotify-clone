@@ -1,8 +1,6 @@
 "use strict"
 
-// This project's own eslint rules, handed to eslint.config.mjs as the "local-rules" plugin. Each
-// rule file exports { "<rule-id>": { meta, create } }, so spreading them here registers the id.
-module.exports = {
+const rules = {
   // file name differs from the rule id ("envs-order") on purpose - see the header of vars-order.js
   ...require("./vars-order"),
   // same here - the rule id is "no-defined-unused-envs", see the header of unused-declared-vars.js
@@ -23,6 +21,11 @@ module.exports = {
   ...require("./no-zustand-get-state-in-condition"),
   // copied from outreach-tool, plus toast.error("...") - see the header of no-vague-error-msg.js
   ...require("./no-vague-error-msg"),
-  // runs on package.json through ./json-processor.js
   ...require("./no-unused-dependencies"),
+  ...require("./no-restricted-syntax"),
+  ...require("./no-img-element"),
+  ...require("./react-jsx"),
+  ...require("./no-deprecated"),
 }
+
+module.exports = { meta: { name: "local-rules" }, rules }

@@ -4,7 +4,7 @@ const fs = require("fs")
 const path = require("path")
 
 // This file is named unused-declared-vars.js while the rule id below is "no-defined-unused-envs" -
-// ESLint reads the id from the export key at the bottom, not from the filename. vars-order.js in
+// Oxlint reads the id from the export key at the bottom, not from the filename. vars-order.js in
 // this same folder uses the id "envs-order" for the same reason.
 //
 // Why this rule exists: env.d.ts only ever grows. A declaration stays behind long after the code
@@ -78,7 +78,7 @@ const SETTLEMENTS =
   "value as a commented line in .env.local. A commented declaration is stripped before this rule " +
   "parses, so the warning goes on its own - and TS autocomplete stops offering a name nothing reads\n" +
   "2. a library reads it without being handed it, the way Redis.fromEnv() reads UPSTASH_REDIS_REST_" +
-  "URL - keep it, and suppress here: // eslint-disable-next-line local-rules/no-defined-unused-envs " +
+  "URL - keep it, and suppress here: // oxlint-disable-next-line local-rules/no-defined-unused-envs " +
   "-- read by Redis.fromEnv() in proxy.ts\n" +
   "3. that same library also takes it as an argument - hand it over explicitly instead of " +
   "suppressing, createClientComponentClient({ supabaseKey: process.env.{{name}} }), and the warning " +
@@ -189,7 +189,7 @@ function collectUsedNames(repoRoot) {
 // Every "IDENTIFIER: type" line inside the ProcessEnv interface is one declaration. Comments are
 // stripped first, so a commented-out declaration counts for nothing.
 //
-// The lines come from ESLint's own source text, never from a second fs.readFileSync of the same
+// The lines come from Oxlint's own source text, never from a second fs.readFileSync of the same
 // file. An editor lints the buffer being typed in, so reading the file from disk would compare the
 // SAVED copy instead - delete the last read of a variable and see no warning until the file is
 // written out.

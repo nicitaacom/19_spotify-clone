@@ -367,8 +367,8 @@ rather than `23_store`'s serialized metadata, and the shared table's `created_at
 - ✅ `pnpm lint` on every file this feature touches — exit 0, zero problems
 - ✅ `pnpm lint` repo-wide reports **0 warnings**. Two fixes got it there, both outside this feature:
   `.open-next/**` added to `globalIgnores` (the Cloudflare build output was 23057 of the 23123
-  problems), and the 11 real warnings cleared — see `chore: eslint no-unused-vars` and
-  `chore: eslint exhaustive-deps`.
+  problems), and the 11 real warnings cleared in `ed160af` (unused variables)
+  and `b85f21a` (hook dependencies).
 - ⚠️ `pnpm lint` still reports **55 errors** across 34 **other** files, all predating this work:
   30 `no-explicit-any`, 16 `react-hooks/set-state-in-effect`, 4 `ban-ts-comment`,
   2 `no-empty-object-type`, plus `react-hooks/purity`, `no-unescaped-entities` and `no-var` —

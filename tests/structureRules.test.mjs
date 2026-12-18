@@ -1,12 +1,12 @@
 import { createRequire } from "node:module"
-import { RuleTester } from "eslint"
+import { RuleTester } from "oxlint/plugins-dev"
 
 const require = createRequire(import.meta.url)
-const nested = require("../eslint-rules/no-complex-nested-conditions.js")["no-complex-nested-conditions"]
-const factory = require("../eslint-rules/no-component-factory.js")["no-component-factory"]
-const effect = require("../eslint-rules/no-effect-in-large-component.js")["no-effect-in-large-component"]
-const earlyReturn = require("../eslint-rules/obvious/prefer-early-return.js")["prefer-early-return"]
-const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, parserOptions: { ecmaFeatures: { jsx: true } } } })
+const nested = require("../oxlint-rules/no-complex-nested-conditions.js")["no-complex-nested-conditions"]
+const factory = require("../oxlint-rules/no-component-factory.js")["no-component-factory"]
+const effect = require("../oxlint-rules/no-effect-in-large-component.js")["no-effect-in-large-component"]
+const earlyReturn = require("../oxlint-rules/obvious/prefer-early-return.js")["prefer-early-return"]
+const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "jsx" } } })
 
 tester.run("no-complex-nested-conditions", nested, {
   valid: [

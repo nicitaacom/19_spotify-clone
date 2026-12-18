@@ -22,7 +22,7 @@ const getSongs = async (): Promise<Song[]> => {
   }
 
   const songsWithLikes =
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    // oxlint-disable-next-line typescript/no-explicit-any
     (data as any[])?.map(song => ({
       ...song,
       likes_count: song["19_liked_songs"]?.[0]?.count || 0,

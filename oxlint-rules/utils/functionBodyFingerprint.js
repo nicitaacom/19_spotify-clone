@@ -14,10 +14,8 @@ const { namePairSignals, NAME_DIST_MAX } = require("./duplicateNameSignals")
 // meaningfully" gate (MIN_BODY_LINES lives in the rule file, this just does the counting).
 // blockNode.loc holds the two line numbers the parser already computed. getLocFromIndex(range) asks
 // for the identical pair but THROWS a RangeError when the index lands past the end of the source text,
-// and a rule that throws aborts the ENTIRE eslint run with exit 2 - which takes `pnpm build` down with
-// it, since build runs `eslint . --max-warnings=-1` first. Hit for real on handleDeleteEmail.ts
-// ("requested index 37691, but source text has length 37686") while a second eslint --fix was
-// rewriting the same files. Reading loc directly removes the whole failure class.
+// which can happen when another lint process rewrites the file. Reading loc directly
+// keeps that race from aborting the lint run.
 function countRealBodyLines(sourceCode, blockNode) {
   const startLine = blockNode.loc.start.line
   const endLine = blockNode.loc.end.line
@@ -201,13 +199,13 @@ const CANDIDATE_SHARED_SHINGLE_FLOOR = 3
 const STOP_SHINGLE_DOC_FREQ_CAP = 50
 const STOP_SHINGLE_DOC_FREQ_RATIO = 0.05
 
-// Built incrementally off each file's OWN AST as ESLint naturally lints it - never a second
+// Built incrementally off each file's OWN AST as Oxlint naturally lints it - never a second
 // full-repo parse pass (no-solo-importer.js's own comment states that would cost more than the
 // lint run itself, same constraint applies here). Cached per appRoot, process-lifetime, same shape
 // as every other repo-wide cache in this rule set.
 //
 // Accepted trade-off: this only gives full, order-independent coverage on a from-scratch
-// whole-repo `eslint .` run in one process. A file linted EARLY in the run's file order won't see
+// whole-repo `oxlint .` run in one process. A file linted EARLY in the run's file order won't see
 // duplicates that only appear in files linted LATER - only later files benefit from everything
 // indexed before them. Same asymmetry class as any incremental single-process cache.
 const bodyRegistryByAppRoot = new Map()

@@ -17,6 +17,6 @@ Existing MP3 audio is copied without re-encoding. `libs/mp3Tags.ts` removes prev
 
 No database migration, storage write, new dependency, or server-side encoder is required. The browser prepares one whole audio file in memory, so M4A conversion uses more memory and takes longer than an MP3 download.
 
-Checks: `pnpm type-check`, ESLint on the changed files, and `node --experimental-strip-types --test libs/mp3Tags.test.mjs`. The metadata tests use real MP3 frames and the independent `music-metadata` parser to verify readable tags and cover bytes, unchanged audio, old-tag removal, malformed headers, and safe filenames.
+Checks: `pnpm type-check`, linting on the changed files, and `node --experimental-strip-types --test libs/mp3Tags.test.mjs`. The metadata tests use real MP3 frames and the independent `music-metadata` parser to verify readable tags and cover bytes, unchanged audio, old-tag removal, malformed headers, and safe filenames.
 
 Metadata format reference: [ID3v2.3 specification](https://id3.org/id3v2.3.0). Browser decoding reference: [decodeAudioData](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/decodeAudioData).

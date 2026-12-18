@@ -33,7 +33,7 @@ Use `chore:` for non-documentation maintenance, not documentation-only changes.
 - `-chore: night-run.sh`
 - `chore: getCached -> getRedis`
 - `chore: err -> error`
-- `chore: eslint fix imports-order`
+- `chore: oxlint fix imports-order`
 
 ## 🚨 TODO — only what the AI has no way to do
 
@@ -46,7 +46,7 @@ waiting. The description answers that first — but only when the step is genuin
 | ----------------------------------------------- | ------------------------------------------------ |
 | the Supabase SQL editor, a migration to apply   | `pnpm` / `npm` / `npx` — the AI has a terminal   |
 | a Vercel / Cloudflare / Stripe / PayPal console | cypress, playwright, vitest, storybook           |
-| an env var, a secret, an API key                | eslint, prettier, `tsc`, a build                 |
+| an env var, a secret, an API key                | oxlint, prettier, `tsc`, a build                 |
 | DNS, a domain, an OAuth consent screen          | editing a file, reading a diff                   |
 | my inbox, my phone, a 2FA prompt                | `git add` / `git commit` / `git checkout`        |
 | the runnable SQL, pasted into the body          | a `file:line` pointer to where the SQL lives     |
@@ -153,6 +153,6 @@ Layer 1 comes back with `~/.claude/` — the hooks are also copied to
 5. No scopes (no `fix(dialer): ...`).
 6. Every commit has a description. The `🚨 TODO` block only when a step is waiting that the AI has no
    way to do - see the section above. Never for something it could run itself.
-7. A kebab-case name followed by `:` in the body IS an eslint rule name, so that line starts with 🟣
+7. A kebab-case name followed by `:` in the body IS an Oxlint rule name, so that line starts with 🟣
    (e.g. `🟣 imports-order:`).
 8. Never add a Claude/Anthropic co-author trailer.
