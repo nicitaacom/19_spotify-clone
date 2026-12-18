@@ -193,6 +193,7 @@
         "local-rules/no-void-only-jsx-handler": "error",
         "local-rules/no-inline-on-click": "warn",
         "local-rules/no-zustand-get-state-in-condition": "warn",
+        "local-rules/no-zustand-in-custom-hook": "warn",
         "local-rules/zustand-creator-name-matches-store": "warn",
         "local-rules/zustand-destructure": "warn",
         "local-rules/zustand-extract-set-type": "warn",

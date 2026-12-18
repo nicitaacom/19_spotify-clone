@@ -23,10 +23,8 @@ module.exports = {
           const [store] = getZustandStores(context.sourceCode)
           if (!store) return
 
-          // In createStore<State>()(creator), underline just the factory name.
-          const { callee } = store.call
           context.report({
-            node: callee.type === "CallExpression" ? callee.callee : callee,
+            node: store.factoryNode,
             messageId: "storeFilename",
             data: { filename },
           })

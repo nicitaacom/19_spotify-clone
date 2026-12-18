@@ -43,8 +43,8 @@ function storeNames(module) {
   for (const [, alias] of module.content.matchAll(/\bcreate(?:Store)?\s+as\s+(\w+)/g)) factories.add(alias)
   for (const [, name, callee] of module.content.matchAll(/\bconst\s+(\w+)\s*=\s*(\w+)\s*[<(]/g)) {
     if (!factories.has(callee)) continue
-    if (/^use[A-Z]/.test(name)) names.add(name)
-    else factories.add(name)
+    names.add(name)
+    if (!/^use[A-Z]/.test(name)) factories.add(name)
   }
   return names
 }
@@ -56,6 +56,15 @@ function importedStoreNames(context, source) {
     const module = files.get(base + extension)
     if (module) return storeNames(module)
   }
+}
+
+function isImportedStore(context, binding) {
+  const { node, parent } = binding
+  if (getStoreHooks(context).has(node.local.name)) return true
+  const source = parent.source.value
+  if (!source.startsWith(".") && !source.startsWith("@/")) return false
+  const original = node.imported?.name ?? basename(source).replace(/\.[jt]sx?$/, "")
+  return importedStoreNames(context, source)?.has(original) ?? false
 }
 
 function getStoreHooks(context) {
@@ -84,4 +93,4 @@ function getStoreHooks(context) {
   return hooks
 }
 
-module.exports = { getStoreHooks, projectFiles }
+module.exports = { getStoreHooks, isImportedStore, projectFiles }

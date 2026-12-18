@@ -15,8 +15,13 @@ function definition(identifier, sourceCode) {
 }
 
 function importedName(identifier, sourceCode) {
-  const binding = definition(identifier, sourceCode)
+  const member = identifier.type === "MemberExpression"
+  const binding = definition(member ? identifier.object : identifier, sourceCode)
   if (binding?.type !== "ImportBinding" || !/^zustand(?:\/|$)/.test(binding.parent.source.value)) return
+  if (member) {
+    if (binding.node.type !== "ImportNamespaceSpecifier") return
+    return identifier.computed ? identifier.property.value : identifier.property.name
+  }
   if (binding.node.type === "ImportDefaultSpecifier") return "create"
   return binding.node.imported?.name
 }
@@ -85,7 +90,9 @@ function analyzeStore(call, factory, sourceCode, types) {
   const type = storeTypeBody(factory.typeArguments?.params[0], types)
     ?? storeTypeBody(creator?.returnType?.typeAnnotation, types)
   const id = call.parent.type === "VariableDeclarator" ? call.parent.id : null
-  return { call, id, creatorId, object, type, persist }
+  // In createStore<State>()(creator), underline just the factory name.
+  const factoryNode = call.callee.type === "CallExpression" ? call.callee.callee : call.callee
+  return { call, factoryNode, id, creatorId, object, type, persist }
 }
 
 function getZustandStores(sourceCode) {
@@ -124,4 +131,7 @@ function stripSetterVerb(name) {
   return match?.[1].replace(/^[A-Z]+(?=[A-Z][a-z]|$)|^[A-Z]/, prefix => prefix.toLowerCase())
 }
 
-module.exports = { getZustandStores, isExportedStore, isPersistCall, stripSetterVerb }
+module.exports = {
+  definition, importedName, returnedValue,
+  getZustandStores, isExportedStore, isPersistCall, stripSetterVerb,
+}

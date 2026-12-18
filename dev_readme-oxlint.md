@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**148 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 68 and the React Compiler plugin provides 14. A rule can report many
+**149 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 69 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -160,12 +160,12 @@ if it still shows the previous paths.
 
 ## zustand
 
-The **23 Zustand rules** and the general [hook naming rule](#components-and-hooks)
-run at `warn` on `.ts` and `.tsx` files. To compare a
-store module and a component that creates its own store, run the following command.
+The **24 Zustand rules** and the general [hook naming rule](#components-and-hooks)
+run at `warn` on `.ts` and `.tsx` files. To compare a store module and a custom
+hook that creates its own store, run the following command.
 
 ```sh
-pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/components/MySongsContent.tsx'
+pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/components/useMySongs.ts'
 ```
 
 ### Store definitions
@@ -174,6 +174,7 @@ pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/compone
 | --- | --- | --- |
 | [`local-rules/zustand-no-in-hooks-folder`](./oxlint-rules/zustand/zustand-no-in-hooks-folder.js) | warn | A file directly under `hooks/` creates a Zustand store. Move the definition to `store/` and update its imports. |
 | [`local-rules/zustand-file-starts-with-use`](./oxlint-rules/zustand/zustand-file-starts-with-use.js) | warn | Define stores in a `.ts` file whose name starts with `use` and a capital letter, such as `useMySongs.ts`. The first `create` or `createStore` call in a misnamed file or any `.tsx` file gets one warning, even inside a function. Reading a store with `useStore` is allowed. |
+| [`local-rules/no-zustand-in-custom-hook`](./oxlint-rules/zustand/no-zustand-in-custom-hook.js) | warn | Warns on the hook name when it only returns the entire store, including `return useStore(store)` and `return usePlayer()`. Moving the factory to a different file still leaves the wrapper. In other hooks, the rule highlights `create` or `createStore`, including nested callbacks and local factories called directly or passed to `useState`, `useMemo` or `useReducer`. |
 | [`local-rules/zustand-store-export-matches-filename`](./oxlint-rules/zustand/zustand-store-export-matches-filename.js) | warn | An exported store name differs from the filename. An `index` file can export several names. |
 | [`local-rules/zustand-creator-name-matches-store`](./oxlint-rules/zustand/zustand-creator-name-matches-store.js) | warn | A named creator differs from its hook name with `use` removed. For example, `useVolumeStore` expects `volumeStore`. |
 | [`local-rules/zustand-extract-set-type`](./oxlint-rules/zustand/zustand-extract-set-type.js) | warn | A named function with `set` as its first parameter declares inline function types for its first two parameters. Extract `SetState` and `GetState`. |
@@ -181,9 +182,12 @@ pnpm exec oxlint --no-ignore=vcs store/usePlayer.ts 'app/(site)/my-songs/compone
 | [`local-rules/zustand-no-pointless-store`](./oxlint-rules/zustand/zustand-no-pointless-store.js) | warn | A small exported store has one apparent consumer or holds just one value. Check persistence and state lifetime before moving it. |
 | [`local-rules/zustand-require-method`](./oxlint-rules/zustand/zustand-require-method.js) | warn | A file with at least five `useState` pairs has a handler that only calls a setter. Check whether each component instance needs its own state. |
 
-For a component like `MySongsContent.tsx`, move the store factory to
-`store/useMySongs.ts` and keep `useState(() => createMySongsStore(initialSongs))`
-in the component. Each mounted instance keeps its own store.
+A module-level store such as `export const usePlayer = create(init)` is allowed.
+Read it directly where it is used. A hook can derive a value from the store or
+check that a provider exists. A hook like `useMySongs` that initializes a store
+and returns `useStore(store)` gets one warning on `useMySongs`, even when
+`createMySongsStore` is imported. To keep a separate store per mount, define the
+factory in a store module and initialize it once in the component or provider.
 
 ### Reading a store
 

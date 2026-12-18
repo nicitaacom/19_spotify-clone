@@ -193,3 +193,77 @@ test("hook naming checks returned handlers, setter results, automatic updates an
   lint(rule, client, [{ messageId: "pusherHookWrongName" }], { filename: "useSongs.ts" })
   lint(rule, client, [], { filename: "useSubscribeSongs.ts" })
 })
+
+test("custom hooks cannot create Zustand stores, even in correctly named files", () => {
+  const rule = "no-zustand-in-custom-hook"
+  const file = { filename: "useHotKey.ts" }
+  const error = { messageId: "storeInHook", data: { hook: "useHotKey" } }
+  const imports = 'import { create, useStore } from "zustand"; '
+
+  lint(rule, imports + 'export function useHotKey() { return create(init) }', [error], file)
+
+  lint(rule, 'import { createStore as make } from "zustand/vanilla"; export const useSongHandlers = () => useMemo(() => make<State>()(init), [])',
+    [{ messageId: "storeInHook", data: { hook: "useSongHandlers" } }], { filename: "useSongHandlers.tsx" })
+
+  lint(rule, 'import * as zustand from "zustand"; export default () => zustand.create(init)', [error], file)
+  lint(rule, imports + 'export const useHotKey = create(init); function useKeys() { return useHotKey().keys }', [], file)
+  lint(rule, imports + 'const store = create(init); function useHotKey() { return useStore(store, s => s.keys) }', [], file)
+  lint(rule, imports + 'function useHotKey(create) { return create(init) }', [], file)
+})
+
+test("store factories used by custom hooks are resolved by binding and reported once", () => {
+  const rule = "no-zustand-in-custom-hook"
+  const file = { filename: "useMySongs.ts" }
+  const factory = 'import { createStore } from "zustand/vanilla"\nfunction make() { return createStore<State>()(init) }\n'
+  const error = { messageId: "storeInHook", data: { hook: "useMySongs" }, line: 2, column: 25, endColumn: 36 }
+
+  lint(rule, factory + 'function useMySongs() { return useState(() => make()) }', [error], file)
+  lint(rule, factory + 'const useMySongs = () => React.useState(make)', [error], file)
+  lint(rule, factory + 'const useMySongs = () => [make(), make()]', [error], file)
+  lint(rule, factory + 'function useMySongs(make) { return make() }', [], file)
+  lint(rule, factory + 'function Songs() { return useState(make) }', [], file)
+})
+
+test("a hook that only returns the whole store warns on its name even with an imported factory", () => {
+  const rule = "no-zustand-in-custom-hook"
+  const file = { filename: "useMySongs.ts" }
+  const hook = [
+    'export default function useMySongs(initialSongs) {',
+    '  const [store] = useState(() => createMySongsStore(initialSongs))',
+    '  return useStore(store)',
+    '}',
+  ].join("\n")
+  const imports = 'import { createStore, useStore } from "zustand"\n'
+  const error = { messageId: "storeWrapper", data: { hook: "useMySongs" }, line: 3, column: 24, endColumn: 34 }
+
+  lint(rule, imports + 'function createMySongsStore(songs) { return createStore(() => ({ songs })) }\n' + hook, [error], file)
+  lint(rule, imports + 'import { createMySongsStore } from "./songs"\n' + hook, [error], file)
+  lint(rule, imports + 'function useMySongs(useStore) { return useStore(store) }', [], file)
+  lint(rule, imports + 'function useMySongs() { if (!store) throw Error(); return useStore(store) }', [], file)
+  lint(rule, imports + 'function useMySongs() { const state = useStore(store); return state.songs }', [], file)
+})
+
+test("a store wrapper can forward a bound hook or a whole store through a local variable", () => {
+  const rule = "no-zustand-in-custom-hook"
+  const file = { filename: "useSongs.ts" }
+  const errors = [{ messageId: "storeWrapper", data: { hook: "useSongs" } }]
+  const imported = 'import { usePlayer as read } from "@/store/usePlayer"; '
+
+  lint(rule, imported + 'export const useSongs = () => read()', errors, file)
+  lint(rule, imported + 'export function useSongs(read) { return read() }', [], file)
+  lint(rule, 'import { useStore as read } from "zustand"; const useSongs = () => { const state = read(store); return state }', errors, file)
+  lint(rule, 'import { create } from "zustand"; const usePlayer = create(init); const useSongs = () => usePlayer()', errors, file)
+  lint(rule, 'import { useStore } from "another-library"; const useSongs = () => useStore(store)', [], file)
+})
+
+test("an imported vanilla store is recognized by its definition even under a local alias", t => {
+  const cwd = mkdtempSync(join(tmpdir(), "oxlint-vanilla-store-"))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const file = { cwd, filename: join(cwd, "useMySongs.ts") }
+  const rule = "no-zustand-in-custom-hook"
+
+  writeFileSync(join(cwd, "songs.ts"), 'import { createStore } from "zustand/vanilla"; export const songs = createStore(init); export const other = {}')
+
+  lint(rule, 'import { songs as state } from "./songs"; export const useMySongs = () => state', [{ messageId: "storeWrapper" }], file)
+  lint(rule, 'import { other as state } from "./songs"; export const useMySongs = () => state', [], file)
+})

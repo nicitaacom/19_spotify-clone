@@ -26,6 +26,14 @@ function getFunctionName(node) {
   return node.id?.name
 }
 
+function getCustomHook(fn, filename) {
+  const id = fn.parent.type === "VariableDeclarator" ? fn.parent.id : fn.id
+  const name = getFunctionName(fn) ?? (fn.parent.type === "ExportDefaultDeclaration"
+    ? basename(filename, extname(filename))
+    : undefined)
+  if (/^use[A-Z]/.test(name)) return { name, node: id ?? fn }
+}
+
 function calleeName(call) {
   if (call?.type !== "CallExpression") return
   const { callee } = call
@@ -91,6 +99,6 @@ function getComponentName(node, context) {
 }
 
 module.exports = {
-  getComponentName, getFunctionName, isFunction, walk,
+  getComponentName, getCustomHook, getFunctionName, isFunction, walk,
   calleeName, ownerNameOf, nearestEnclosingFunction, outermostNestedFunction, depsHookOf,
 }
