@@ -146,3 +146,50 @@ test("the project config loads the local plugin and warns on derived hook argume
   ], { cwd, encoding: "utf8" })
   assert.ok(JSON.parse(output).diagnostics.some(d => d.code === "local-rules(no-pointless-prop)" && d.severity === "warning"))
 })
+
+test("the Store suffix follows persistence on the actual Zustand initializer", () => {
+  const rule = "hook-naming-convention"
+  const persisted = [
+    'import { create as make } from "zustand"',
+    'import { devtools, persist as save } from "zustand/middleware"',
+    'const init = save(volume, { name: "volume" })',
+    'export const useVolume = make<State>()(devtools(init))',
+  ].join("\n")
+  const plain = 'import { createStore } from "zustand/vanilla"; const volume = createStore(init) // persist(init)'
+
+  lint(rule, persisted, [{ messageId: "nonStoreHasPersist", line: 4 }], { filename: "store/useVolume.ts" })
+  lint(rule, persisted.replace("useVolume =", "useVolumeStore ="), [], { filename: "store/useVolumeStore.ts" })
+  lint(rule, plain, [{ messageId: "storeMissingPersist" }], { filename: "store/useVolumeStore.tsx" })
+  lint(rule, plain, [], { filename: "store/useVolume.ts" })
+  lint(rule, 'import { useStore } from "zustand"; useStore(volume)', [], { filename: "useVolumeStore.ts" })
+  lint(rule, 'import { create } from "zustand"; const persist = x => x; create(persist(init))', [], { filename: "useVolume.ts" })
+})
+
+test("hook naming checks returned handlers, setter results, automatic updates and subscriptions", () => {
+  const rule = "hook-naming-convention"
+  const handlers = { filename: "useSongHandlers.ts" }
+  const update = { filename: "useAutoUpdateSongs.ts" }
+  const client = 'const pusherClient = getPusherClient()'
+
+  lint(rule, 'const useSongHandlers = () => ({ handlePlay: () => { if (ready) play() }, localError: null })', [], handlers)
+
+  lint(rule, 'function useSongHandlers() { const handlePlay = useCallback(() => play(), []); return { handlePlay } }',
+    [{ messageId: "trivialPassthroughHandler" }], handlers)
+
+  lint(rule, 'export const useSongHandlers = () => ({ count: 1, play: () => {} })', [
+    { messageId: "handlersReturnsNonFunction" },
+    { messageId: "handlersReturnsNonHandleName" },
+    { messageId: "handlersFileHasNoHandlers" },
+  ], handlers)
+
+  lint(rule, 'export const useSetSongs = () => ({ isSkeleton: true, songs: [] })',
+    [{ messageId: "setFileWrongReturn" }], { filename: "useSetSongs.ts" })
+
+  lint(rule, 'export function useAutoUpdateSongs() { useEffect(() => setSongs([]), []) }', [], update)
+
+  lint(rule, 'export function useAutoUpdateSongs() { return { handlePlay: () => {} } }',
+    [{ messageId: "autoUpdateReturnsHandlers" }, { messageId: "autoUpdateNoOp" }], update)
+
+  lint(rule, client, [{ messageId: "pusherHookWrongName" }], { filename: "useSongs.ts" })
+  lint(rule, client, [], { filename: "useSubscribeSongs.ts" })
+})

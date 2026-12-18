@@ -186,6 +186,7 @@
           }
         ],
         "local-rules/check-importers": "warn",
+        "local-rules/hook-naming-convention": "warn",
         "local-rules/envs-order": "warn",
         "local-rules/no-defined-unused-envs": "warn",
         "local-rules/no-undefined-used-envs": "warn",

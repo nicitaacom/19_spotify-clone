@@ -60,11 +60,16 @@ function storeTypeBody(type, types) {
 function analyzeStore(call, factory, sourceCode, types) {
   let creator = unwrap(call.arguments[0])
   let persist
-  while (creator?.type === "CallExpression") {
-    const name = importedName(creator.callee, sourceCode) ?? creator.callee.name
+  // The initializer can be stored first: const init = persist(fn, options); create(init).
+  const seen = new Set()
+  while (creator) {
+    const wrapper = creator.type === "Identifier" ? unwrap(definition(creator, sourceCode)?.node.init) : creator
+    if (wrapper?.type !== "CallExpression" || seen.has(wrapper)) break
+    seen.add(wrapper)
+    const name = importedName(wrapper.callee, sourceCode) ?? wrapper.callee.name
     if (!middleware.has(name)) break
-    if (name === "persist" || name === "persistIfOneDeviceFn") persist = creator
-    creator = unwrap(creator.arguments[0])
+    if (name === "persist" || name === "persistIfOneDeviceFn") persist = wrapper
+    creator = unwrap(wrapper.arguments[0])
   }
 
   // persist(set => volumeStore(set), options) delegates to the named creator.

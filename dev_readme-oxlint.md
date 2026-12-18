@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**147 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 67 and the React Compiler plugin provides 14. A rule can report many
+**148 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 68 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -73,6 +73,7 @@ and never need a rule entry in `.oxlintrc.json`.
 | Helper | Responsibility |
 | --- | --- |
 | [`componentFunctions.js`](./oxlint-rules/utils/componentFunctions.js) | Find function and component names, recognize React wrappers and walk a function body. |
+| [`mainExportLoc.js`](./oxlint-rules/utils/mainExportLoc.js) | Locate the main export line for `check-importers` and `hook-naming-convention`. |
 | [`isComponentFile.js`](./oxlint-rules/utils/isComponentFile.js) | Check for a capitalized `.tsx` filename and signs of JSX in the file. |
 | [`lineWidth.js`](./oxlint-rules/utils/lineWidth.js) | Preserve indentation, including tabs, when a fix moves code. |
 | [`functionBodyFingerprint.js`](./oxlint-rules/utils/functionBodyFingerprint.js) | Count nonblank lines in an exported function body. |
@@ -159,7 +160,8 @@ if it still shows the previous paths.
 
 ## zustand
 
-All **23 Zustand rules** run at `warn` on `.ts` and `.tsx` files. To compare a
+The **23 Zustand rules** and the general [hook naming rule](#components-and-hooks)
+run at `warn` on `.ts` and `.tsx` files. To compare a
 store module and a component that creates its own store, run the following command.
 
 ```sh
@@ -213,10 +215,18 @@ in the component. Each mounted instance keeps its own store.
 | [`local-rules/zustand-persist-named-store`](./oxlint-rules/zustand/zustand-persist-named-store.js) | warn | The first argument to `persist` is an inline store definition. A named creator or a callback that calls one is allowed. |
 | [`local-rules/zustand-persist-if-one-device`](./oxlint-rules/zustand/zustand-persist-if-one-device.js) | warn | A `use…Store` file persists fields written by a `useSet…` hook or an imported `…Fn` helper. Review which fields should stay on one device. |
 
-Calling `persist()` does not require the filename or hook name to end in `Store`.
-For example, `useVolume.ts` exporting `useVolume` with `persist(volume, { name: "volume" })`
-passes the naming checks. The `use…Store` pattern only limits which files
-`zustand-persist-if-one-device` examines.
+[`local-rules/hook-naming-convention`](./oxlint-rules/hook-naming-convention.js)
+checks the filename of a Zustand `create` or `createStore` definition.
+`zustand-store-export-matches-filename` checks the exported hook against that filename.
+
+| Store definition | Filename | Exported hook |
+| --- | --- | --- |
+| With `persist(...)` or `persistIfOneDeviceFn(...)` | `useVolumeStore.ts` | `useVolumeStore` |
+| Without persistence | `useVolume.ts` | `useVolume` |
+
+The rule follows middleware wrappers and aliased imports. A comment mentioning
+`persist()` or a hook that only reads an existing store does not trigger it.
+When renaming a persisted store, check the storage key separately to preserve saved data.
 
 ### Example of a conditional read
 
@@ -252,7 +262,13 @@ after that operation. Use a store subscription for values that drive rendering.
 | [`local-rules/no-endless-consts-fns-blob`](./oxlint-rules/no-endless-consts-fns-blob.js) | warn | A component declares more than ten local variables and named functions at the top of its body. The warning marks the first declaration over the limit. |
 | [`local-rules/no-pointless-prop`](./oxlint-rules/no-pointless-prop.js) | warn | A derived `const` has one read as an argument to a local hook. Pass the original inputs and compute the value in the hook. |
 | [`local-rules/use-smth-hook`](./oxlint-rules/use-smth-hook.js) | warn | A component defines an async handler, or an effect logs or loads data and sets state. Also checks the `useSet…` name for hooks that set state in an effect and return `isSkeleton`. |
+| [`local-rules/hook-naming-convention`](./oxlint-rules/hook-naming-convention.js) | warn | Checks the [Zustand persistence suffix](#persistence) and the hook filename conventions below. |
 | [`local-rules/no-inline-on-click`](./oxlint-rules/no-inline-on-click.js) | warn | An inline `onXxx` handler in a component has more than four lines of code in its block. This includes events such as `onChange`. |
+
+- `use…Handlers` returns at least one `handle…` function. It may also return `isLocalLoading` and `localError`. A handler that only forwards a call gets a warning.
+- `useSet…` may return skeleton flags, `is…LoadingOnTop`, `refetch…` functions and named errors.
+- `useAutoUpdate…` should call a setter, call an `update…Fn` helper or await work. Returning a handler triggers a warning.
+- `useSubscribe…` is required for a hook declaring `const pusherClient = getPusherClient()`.
 
 For example, `use-smth-hook` suggests `useEditSongModalHandlers` for async handlers
 in `EditSongModal`. Group handlers that share inputs. Keep each modal instance's

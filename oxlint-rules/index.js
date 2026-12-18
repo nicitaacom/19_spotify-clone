@@ -15,6 +15,7 @@ const rules = {
   ...require("./no-pointless-folder"),
   ...require("./no-endless-consts-fns-blob"),
   ...require("./use-smth-hook"),
+  ...require("./hook-naming-convention"),
   ...require("./obvious/commented-lines-steps-order"),
   ...require("./obvious/no-call-result-call"),
   ...require("./obvious/no-double-spaces-in-commented-line"),
