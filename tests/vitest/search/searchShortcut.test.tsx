@@ -117,6 +117,29 @@ test('shows an empty state only when the latest request completes with no matche
   expect(screen.getByRole('status').textContent).toBe('No results found.')
 })
 
+test('keeps the newest search results when an older request finishes last', async () => {
+  const input = openSearch()
+  let finishOld!: (results: typeof emptyResults) => void
+  let finishNew!: (results: typeof emptyResults) => void
+  search
+    .mockReturnValueOnce(new Promise<typeof emptyResults>(resolve => { finishOld = resolve }))
+    .mockReturnValueOnce(new Promise<typeof emptyResults>(resolve => { finishNew = resolve }))
+  const oldSong: Song = { id: '17', title: 'Old result', author: 'Artist', user_id: 'author', song_path: '', image_path: '' }
+  const newSong: Song = { ...oldSong, id: '18', title: 'New result' }
+
+  fireEvent.change(input, { target: { value: 'old' } })
+  await advanceDebounce()
+  fireEvent.change(input, { target: { value: 'new' } })
+  await advanceDebounce()
+  expect(search).toHaveBeenCalledTimes(2)
+  await act(async () => { finishNew({ ...emptyResults, songs: [newSong] }) })
+  expect(screen.getByText('New result')).toBeTruthy()
+  await act(async () => { finishOld({ ...emptyResults, songs: [oldSong] }) })
+  expect(screen.getByText('New result')).toBeTruthy()
+  expect(screen.queryByText('Old result')).toBeNull()
+  expect(search).toHaveBeenCalledTimes(2)
+})
+
 test('search offers a playback button and keeps the playlist link separate', async () => {
   const input = openSearch()
   const song: Song = { id: '17', title: 'Naomi', author: 'Artist', user_id: 'author', song_path: '', image_path: '' }

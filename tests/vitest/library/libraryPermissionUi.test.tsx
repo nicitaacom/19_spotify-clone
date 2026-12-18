@@ -8,6 +8,7 @@ import SuggestASongPage from "@/app/(site)/suggest-a-song/page"
 import Sidebar from "@/components/Sidebar"
 import AddToPlaylistModal from "@/components/AddToPlaylistModal"
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
+import { OwnerProvider } from "@/store/useOwnerStore"
 
 const fixture = vi.hoisted(() => ({ user: null as { id: string; is_anonymous?: boolean } | null, admin: false, readSongs: vi.fn(async () => []) }))
 vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
@@ -70,7 +71,7 @@ testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async 
 test("a non-admin can still choose an existing playlist without a creation shortcut", async () => {
   fixture.user = { id: "listener" }
   useAddToPlaylistModal.setState({ isOpen: true })
-  render(<><Sidebar songs={[]} isOwner={false}><div /></Sidebar><AddToPlaylistModal /></>)
+  render(<OwnerProvider isOwner={false}><Sidebar songs={[]} isOwner={false}><div /></Sidebar><AddToPlaylistModal /></OwnerProvider>)
   expect(await screen.findByRole("button", { name: /Existing playlist/ })).toBeTruthy()
   expect(screen.queryByRole("button", { name: "Create new playlist" })).toBeNull()
 })
