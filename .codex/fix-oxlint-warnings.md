@@ -31,12 +31,12 @@ reset, rerun the report and resume from the remaining diagnostics.
 
 ## Warning counts by rule
 
-| Oxlint rule | Before (1,879 warnings) | Current (51 warnings) | After (0 warnings required) |
+| Oxlint rule | Before (1,879 warnings) | Current (35 warnings) | After (0 warnings required) |
 | --- | ---: | ---: | ---: |
 | `local-rules/require-new-lines` | 1,749 | 0 | 0 |
 | `local-rules/no-pointless-export` | 41 | 0 | 0 |
-| `local-rules/use-smth-hook` | 32 | 28 | 0 |
-| `local-rules/no-endless-consts-fns-blob` | 20 | 18 | 0 |
+| `local-rules/use-smth-hook` | 32 | 13 | 0 |
+| `local-rules/no-endless-consts-fns-blob` | 20 | 17 | 0 |
 | `local-rules/no-pointless-try-catch` | 16 | 0 | 0 |
 | `local-rules/no-export-const-classname` | 11 | 0 | 0 |
 | `local-rules/no-tiny-hook-file` | 0 | 0 | 0 |

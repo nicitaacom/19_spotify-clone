@@ -17,7 +17,7 @@ import { normalizeYoutubePlaylist, parsePlaylistPrice } from "@/libs/commerceRul
 
 const visibilityOptions: PlaylistVisibility[] = ["public", "unlisted", "private"]
 
-const CreatePlaylistModal = () => {
+function useCreatePlaylistForm() {
   const router = useRouter()
   const createPlaylistModal = useCreatePlaylistModal()
 
@@ -80,6 +80,18 @@ const CreatePlaylistModal = () => {
       setIsLoading(false)
     }
   }
+
+  return {
+    createPlaylistModal, title, setTitle, description, setDescription, visibility, setVisibility, price,
+    setPrice, youtube, setYoutube, isLoading, resetForm, onChange, handleCreatePlaylist,
+  }
+}
+
+const CreatePlaylistModal = () => {
+  const {
+    createPlaylistModal, title, setTitle, description, setDescription, visibility, setVisibility, price,
+    setPrice, youtube, setYoutube, isLoading, resetForm, onChange, handleCreatePlaylist,
+  } = useCreatePlaylistForm()
 
   return (
     <Modal

@@ -7,14 +7,9 @@ import SongRequestFields from "./SongRequestFields"
 import { useSongRequestForm } from "./useSongRequestForm"
 
 
-export default function SongRequestSubmissionForm() {
+function useSongRequestSubmission() {
   const { state, activity, feedback, submitSongSuggestion, discardSongSuggestionDraft, refreshSongSuggestionAllowance } = useSongRequestForm()
   const formRef = useRef<HTMLFormElement>(null)
-  const quota = state?.quota
-  const draft = state?.draft ?? null
-  const isExhausted = quota?.remaining === 0
-  const isWorking = Boolean(activity)
-  const error = feedback?.kind === "error" ? feedback.message : ""
 
   const handleSongSuggestionSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -25,6 +20,24 @@ export default function SongRequestSubmissionForm() {
   const handleDiscardSongDraft = async () => {
     if (await discardSongSuggestionDraft()) formRef.current?.reset()
   }
+
+  return {
+    state, activity, feedback, refreshSongSuggestionAllowance,
+    formRef, handleSongSuggestionSubmit, handleDiscardSongDraft,
+  }
+}
+
+export default function SongRequestSubmissionForm() {
+  const {
+    state, activity, feedback, refreshSongSuggestionAllowance,
+    formRef, handleSongSuggestionSubmit, handleDiscardSongDraft,
+  } = useSongRequestSubmission()
+
+  const quota = state?.quota
+  const draft = state?.draft ?? null
+  const isExhausted = quota?.remaining === 0
+  const isWorking = Boolean(activity)
+  const error = feedback?.kind === "error" ? feedback.message : ""
 
   return (
     <>

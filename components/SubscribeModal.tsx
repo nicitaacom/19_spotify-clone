@@ -27,7 +27,7 @@ const formatPrice = (price: Price) => {
   return priceString
 }
 
-const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
+function useSubscriptionCheckout() {
   const subscribeModal = useSubscribeModal()
   const { user, isLoading, subscription } = useUser()
 
@@ -68,6 +68,12 @@ const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
       setPriceIdLoading(undefined)
     }
   }
+
+  return { subscribeModal, isLoading, priceIdLoading, subscription, onChange, handleCheckout }
+}
+
+const SubscribeModal: React.FC<SubscribeModalProps> = ({ products }) => {
+  const { subscribeModal, isLoading, priceIdLoading, subscription, onChange, handleCheckout } = useSubscriptionCheckout()
 
   let content = <div className="text-center">No products available.</div>
 

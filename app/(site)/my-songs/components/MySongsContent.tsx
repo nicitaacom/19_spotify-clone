@@ -29,13 +29,7 @@ interface MySongsContentProps {
   isOwner: boolean
 }
 
-function SongRow({ song, playlists, onDelete, onUpdate }: {
-  song: Song
-  playlists: Pick<PlaylistOption, "id" | "slug" | "title">[]
-  onDelete: (id: string) => void
-  onUpdate: (updated: Song) => void
-}) {
-  const imagePath = getSupabasePublicUrl("images", song?.image_path)
+function useSongRowDeletion(song: Song, onDelete: (id: string) => void) {
   const [deleting, setDeleting] = useState(false)
 
 
@@ -55,6 +49,18 @@ function SongRow({ song, playlists, onDelete, onUpdate }: {
       setDeleting(false)
     }
   }
+
+  return { deleting, handleDelete }
+}
+
+function SongRow({ song, playlists, onDelete, onUpdate }: {
+  song: Song
+  playlists: Pick<PlaylistOption, "id" | "slug" | "title">[]
+  onDelete: (id: string) => void
+  onUpdate: (updated: Song) => void
+}) {
+  const imagePath = getSupabasePublicUrl("images", song?.image_path)
+  const { deleting, handleDelete } = useSongRowDeletion(song, onDelete)
 
   return (
     <div className="flex items-center gap-4 rounded-2xl border border-white/5 bg-elevated/60 p-3 transition hover:border-neon/20 hover:bg-elevated">

@@ -43,7 +43,7 @@ function useLikedSong(songId: string, userId: string | undefined, setIsLiked: Re
   }, [songId, userId, setIsLiked])
 }
 
-const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassName, size = 25, onToggle }) => {
+function useSongLike(songId: string, onToggle?: LikeButtonProps["onToggle"]) {
   const router = useRouter()
 
   const { user } = useUser()
@@ -59,8 +59,6 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassNam
   }
 
   useLikedSong(songId, user?.id, setIsLiked)
-
-  const Icon = isLiked ? AiFillHeart : AiOutlineHeart
 
   const handleLike = async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
@@ -94,6 +92,14 @@ const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassNam
 
     router.refresh()
   }
+
+  return { isLiked, handleLike }
+}
+
+const LikeButton: React.FC<LikeButtonProps> = ({ songId, className, iconClassName, size = 25, onToggle }) => {
+  const { isLiked, handleLike } = useSongLike(songId, onToggle)
+
+  const Icon = isLiked ? AiFillHeart : AiOutlineHeart
 
   return (
     <button

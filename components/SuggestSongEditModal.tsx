@@ -10,7 +10,7 @@ import Button from "./Button"
 import Input from "./Input"
 import Modal from "./Modal"
 
-const SuggestSongEditModal = () => {
+function useSongEditSuggestion() {
   const { isOpen, song, onClose } = useSuggestSongModal()
   const [seenSongId, setSeenSongId] = useState(song?.id ?? "")
   const [title, setTitle] = useState(song?.title ?? "")
@@ -63,6 +63,18 @@ const SuggestSongEditModal = () => {
       setBusy(false)
     }
   }
+
+  return {
+    isOpen, song, title, setTitle, author, setAuthor,
+    tags, setTags, busy, errorMessage, onChange, sendSuggestion,
+  }
+}
+
+const SuggestSongEditModal = () => {
+  const {
+    isOpen, song, title, setTitle, author, setAuthor,
+    tags, setTags, busy, errorMessage, onChange, sendSuggestion,
+  } = useSongEditSuggestion()
 
   return (
     <Modal title="Suggest an edit" description="The site admin reviews this before it changes the song." isOpen={isOpen} onChange={onChange}>

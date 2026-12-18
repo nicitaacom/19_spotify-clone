@@ -7,7 +7,7 @@ import { FiTrash2 } from "react-icons/fi"
 import { errorText, readHttpError } from "@/libs/errorText"
 import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
 
-export default function DeletePlaylistButton({ id, title, disabled = false }: { id: string; title: string; disabled?: boolean }) {
+function useDeletePlaylist(id: string, title: string) {
   const router = useRouter()
   const { openModal } = useAreYouSureModals()
   const [busy, setBusy] = useState(false)
@@ -32,6 +32,12 @@ export default function DeletePlaylistButton({ id, title, disabled = false }: { 
       setBusy(false)
     }
   }
+
+  return { busy, remove }
+}
+
+export default function DeletePlaylistButton({ id, title, disabled = false }: { id: string; title: string; disabled?: boolean }) {
+  const { busy, remove } = useDeletePlaylist(id, title)
 
   return (
     <button type="button" disabled={disabled || busy} onClick={remove}

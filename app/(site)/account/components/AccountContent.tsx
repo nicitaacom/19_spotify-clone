@@ -82,13 +82,8 @@ function PlaybackSettings({ userId }: { userId: string }) {
   )
 }
 
-export default function AccountContent({ isOwner }: { isOwner: boolean }) {
-  const { isLoading, subscription, user } = useUser()
-  const dbBackupModal = useDbBackupModal()
-  const { transferActive } = useDbBackupModal()
-  const uploadModal = useUploadModal()
+function useCustomerPortal() {
   const [openingPortal, setOpeningPortal] = useState(false)
-  const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
 
   const openCustomerPortal = async () => {
     setOpeningPortal(true)
@@ -102,6 +97,18 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       setOpeningPortal(false)
     }
   }
+
+  return { openingPortal, openCustomerPortal }
+}
+
+export default function AccountContent({ isOwner }: { isOwner: boolean }) {
+  const { isLoading, subscription, user } = useUser()
+  const dbBackupModal = useDbBackupModal()
+  const { transferActive } = useDbBackupModal()
+  const uploadModal = useUploadModal()
+  const { openingPortal, openCustomerPortal } = useCustomerPortal()
+
+  const canAdminister = isOwner && Boolean(user && !user.is_anonymous)
 
   return (
     <div className="mx-auto grid max-w-[calc(56rem+2*var(--page-inset))] gap-3 px-[var(--page-inset)] pb-8 pt-4 sm:gap-4">

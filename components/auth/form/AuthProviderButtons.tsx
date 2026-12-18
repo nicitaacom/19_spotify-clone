@@ -23,7 +23,7 @@ const providers = [
   },
 ] as const
 
-export function AuthProviderButtons({ returnTo }: { returnTo?: string }) {
+function useProviderSignIn(returnTo?: string) {
   const { isLoading, setAuthMessage, setAuthStatus, setIsLoading } = useAuthStore()
 
   const signInWithProvider = async (provider: "github" | "google") => {
@@ -44,6 +44,12 @@ export function AuthProviderButtons({ returnTo }: { returnTo?: string }) {
       setIsLoading(false)
     }
   }
+
+  return { isLoading, signInWithProvider }
+}
+
+export function AuthProviderButtons({ returnTo }: { returnTo?: string }) {
+  const { isLoading, signInWithProvider } = useProviderSignIn(returnTo)
 
   return (
     <>

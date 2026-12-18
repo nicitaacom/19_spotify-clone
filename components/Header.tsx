@@ -31,7 +31,7 @@ const emptySubscribe = () => () => {}
 const CTRL_MODIFIER: Array<"ctrl"> = ["ctrl"]
 const META_MODIFIER: Array<"meta"> = ["meta"]
 
-const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = true }) => {
+function useHeaderNavigation() {
   const router = useRouter()
 
   const { user } = useUser()
@@ -56,6 +56,12 @@ const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = 
       toast.success("Logged out!")
     }
   }
+
+  return { router, user, isIframe, authUrl, shouldOpenExternalAuth, searchModal, handleLogout }
+}
+
+const Header: React.FC<HeaderProps> = ({ children, className, showAuthActions = true }) => {
+  const { router, user, isIframe, authUrl, shouldOpenExternalAuth, searchModal, handleLogout } = useHeaderNavigation()
 
   return (
     // p-4 on a phone: p-6 pr-8 took 56px of a 360px screen and wrapped "Sign up" / "Log in" onto 2 lines each

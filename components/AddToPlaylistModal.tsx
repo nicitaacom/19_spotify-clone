@@ -63,7 +63,7 @@ function useModalPlaylists(isOpen: boolean, user: ReturnType<typeof useUser>["us
   return { playlists, isLoading }
 }
 
-const AddToPlaylistModal = () => {
+function useAddSongToPlaylist() {
   const router = useRouter()
   const addToPlaylistModal = useAddToPlaylistModal()
 
@@ -111,6 +111,18 @@ const AddToPlaylistModal = () => {
       setLoadingPlaylistId(undefined)
     }
   }
+
+  return {
+    addToPlaylistModal, canCreate, playlists, isLoading,
+    loadingPlaylistId, onChange, handleCreateShortcut, handleAddToPlaylist,
+  }
+}
+
+const AddToPlaylistModal = () => {
+  const {
+    addToPlaylistModal, canCreate, playlists, isLoading,
+    loadingPlaylistId, onChange, handleCreateShortcut, handleAddToPlaylist,
+  } = useAddSongToPlaylist()
 
   return (
     <Modal

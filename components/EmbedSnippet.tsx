@@ -9,7 +9,7 @@ function subscribeOrigin() {
   return () => {}
 }
 
-export default function EmbedSnippet({ songId }: { songId: string }) {
+function useEmbedSnippet(songId: string) {
   const origin = useSyncExternalStore(subscribeOrigin, () => window.location.origin, () => "")
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -37,8 +37,6 @@ export default function EmbedSnippet({ songId }: { songId: string }) {
     }
   }, [open])
 
-  if (!/^\d+$/.test(songId)) return null
-
   const toggle = () => {
     setCopied(false)
     setOpen(current => !current)
@@ -53,6 +51,14 @@ export default function EmbedSnippet({ songId }: { songId: string }) {
       console.error(error)
     }
   }
+
+  return { open, copied, rootRef, snippetId, code, toggle, copy }
+}
+
+export default function EmbedSnippet({ songId }: { songId: string }) {
+  const { open, copied, rootRef, snippetId, code, toggle, copy } = useEmbedSnippet(songId)
+
+  if (!/^\d+$/.test(songId)) return null
 
   return (
     <div ref={rootRef} className="contents">

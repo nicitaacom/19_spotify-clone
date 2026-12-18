@@ -22,7 +22,7 @@ interface DeleteSongButtonProps {
   ariaLabel?: string
 }
 
-const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted, nativeConfirmation = false, ariaLabel }) => {
+function useDeleteSong(song: Song, nativeConfirmation: boolean, onDeleted?: DeleteSongButtonProps["onDeleted"]) {
   const router = useRouter()
   const [isDeleting, setIsDeleting] = useState(false)
   const deleteGuard = useRef(false)
@@ -58,6 +58,12 @@ const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, ic
       setIsDeleting(false)
     }
   }
+
+  return { isDeleting, handleDelete }
+}
+
+const DeleteSongButton: React.FC<DeleteSongButtonProps> = ({ song, className, iconClassName, size = 15, disabled = false, onDeleted, nativeConfirmation = false, ariaLabel }) => {
+  const { isDeleting, handleDelete } = useDeleteSong(song, nativeConfirmation, onDeleted)
 
   return (
     <button

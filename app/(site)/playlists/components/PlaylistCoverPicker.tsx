@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 
-const PlaylistCoverPicker = ({ playlistId }: { playlistId: string }) => {
+function usePlaylistCoverUpload(playlistId: string) {
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -42,6 +42,12 @@ const PlaylistCoverPicker = ({ playlistId }: { playlistId: string }) => {
       setBusy(false)
     }
   }
+
+  return { inputRef, busy, errorMessage, uploadCover }
+}
+
+const PlaylistCoverPicker = ({ playlistId }: { playlistId: string }) => {
+  const { inputRef, busy, errorMessage, uploadCover } = usePlaylistCoverUpload(playlistId)
 
   return (
     <>
