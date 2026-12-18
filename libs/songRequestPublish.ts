@@ -22,6 +22,7 @@ async function removeCatalogFiles(audio?: string | null, cover?: string | null) 
 export async function publishSongRequestUpload(args: PublicationArgs, previousCoverPath?: string | null) {
   const publish = () => commerceAdmin.rpc("publish_requested_song", args).single()
   let result = await publish()
+
   if (result.error && !hasDatabaseOutcome(result.error.code)) {
     // A lost response may have committed. The request lock and upload ID make this retry safe.
     result = await publish()

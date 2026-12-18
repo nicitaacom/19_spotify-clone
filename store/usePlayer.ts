@@ -10,6 +10,7 @@ const repeatPreferenceKey = "player-repeat-mode"
 
 function readRepeatMode(): RepeatMode {
   if (typeof window === "undefined") return "next"
+
   try {
     const storedMode = window.localStorage.getItem(repeatPreferenceKey)
     return storedMode === "one" ? "one" : "next"
@@ -82,6 +83,7 @@ const usePlayer = create<PlayerStore>((set, get) => ({
   setRepeatMode: (repeatMode: RepeatMode) => {
     set({ repeatMode })
     if (typeof window === "undefined") return
+
     try {
       window.localStorage.setItem(repeatPreferenceKey, repeatMode)
     } catch {
@@ -96,6 +98,7 @@ const usePlayer = create<PlayerStore>((set, get) => ({
   startPlayback: (id: string, songs?: Song[], playlistId?: string, autoplay = true) => {
     const progressState = usePlayerProgress.getState()
     if (progressState.progress !== 0) progressState.setProgress(0)
+
     set(state => {
       const queue = songs ?? state.songs
       return {
@@ -148,6 +151,7 @@ const usePlayer = create<PlayerStore>((set, get) => ({
     const isActive = String(player.activeId ?? "") === songId
     const progress = usePlayerProgress.getState()
     if (isActive && progress.progress !== 0) progress.setProgress(0)
+
     set(state => ({
       songs: state.songs.filter(song => String(song.id) !== songId),
       ids: state.ids.filter(queuedId => String(queuedId) !== songId),
@@ -158,6 +162,7 @@ const usePlayer = create<PlayerStore>((set, get) => ({
   reset: () => {
     const progressState = usePlayerProgress.getState()
     if (progressState.progress !== 0) progressState.setProgress(0)
+
     set({
       songs: [],
       ids: [],

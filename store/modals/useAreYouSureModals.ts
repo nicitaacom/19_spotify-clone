@@ -44,10 +44,12 @@ export const useAreYouSureModals = createAreYouSureStore(set => ({
       const modalId = state.currentModalId
       if (!modalId) return state
       const resolver = state.confirmationResolvers[modalId]
+
       if (resolver) {
         resolver(true)
         delete state.confirmationResolvers[modalId]
       }
+
       return {
         isOpen: { ...state.isOpen, [modalId]: false },
         modalData: { ...state.modalData, [modalId]: initialModalData[modalId] },
@@ -61,10 +63,12 @@ export const useAreYouSureModals = createAreYouSureStore(set => ({
       const modalId = state.currentModalId
       if (!modalId) return state
       const resolver = state.confirmationResolvers[modalId]
+
       if (resolver) {
         resolver(false)
         delete state.confirmationResolvers[modalId]
       }
+
       return {
         isOpen: { ...state.isOpen, [modalId]: false },
         modalData: { ...state.modalData, [modalId]: initialModalData[modalId] },

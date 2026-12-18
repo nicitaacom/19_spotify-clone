@@ -8,15 +8,33 @@ const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.Modu
 
 test("prepares all playlist memberships permissions and matching songs with list data", async () => {
   const catalog = [
-    { id: 1, title: "Song", author: "Artist", tags: ["focus"] },
-    { id: 2, title: "song", author: "ARTIST", tags: [] },
-    { id: 3, title: "Different", author: "Artist", tags: [] },
+    {
+      id: 1,
+      title: "Song",
+      author: "Artist",
+      tags: ["focus"]
+    },
+    {
+      id: 2,
+      title: "song",
+      author: "ARTIST",
+      tags: []
+    },
+    {
+      id: 3,
+      title: "Different",
+      author: "Artist",
+      tags: []
+    },
   ]
+
   const memberships = {
     1: [{ id: "p1", slug: "first", title: "First" }, { id: "p2", slug: "other", title: "Other" }],
     2: [{ id: "p2", slug: "other", title: "Other" }],
   }
+
   const playlistRows = [{ id: "p1", user_id: "owner" }, { id: "p2", user_id: "other" }]
+
   const supabase = {
     auth: { getUser: async () => ({ data: { user: { id: "owner" } } }) },
     from(table) {
@@ -25,6 +43,7 @@ test("prepares all playlist memberships permissions and matching songs with list
       return { select: () => ({ in: async () => ({ data: playlistRows, error: null }) }) }
     },
   }
+
   const deps = {
     "server-only": {},
     react: { cache: fn => fn },
@@ -32,9 +51,15 @@ test("prepares all playlist memberships permissions and matching songs with list
     "@/libs/getOwnerIds": { isOwnerId: () => false },
     "@/libs/supabaseServer": { createServerComponentClient: async () => supabase },
   }
+
   const loadedModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)
-  executeModule(name => { assert.ok(name in deps, name); return deps[name] }, loadedModule, loadedModule.exports)
+
+  executeModule(name => {
+    assert.ok(name in deps, name);
+    return deps[name]
+  }, loadedModule, loadedModule.exports)
+
   const [song] = await loadedModule.exports.withSongEditContexts([{ id: "1", title: "Song", author: "Artist" }])
   assert.deepEqual(song.tags, ["focus"])
   assert.deepEqual(song.edit_context.playlists.map(item => [item.id, item.canRemove]), [["p1", true], ["p2", false]])

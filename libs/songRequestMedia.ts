@@ -12,9 +12,11 @@ async function signSongRequestAssets(kind: SongRequestAssetKind, paths: string[]
   if (!paths.length) return urls
   const { data, error } = await commerceAdmin.storage.from(songRequestAssetRules[kind].bucket).createSignedUrls(paths, PREVIEW_SECONDS)
   if (error) throw error
+
   for (const entry of data) {
     if (entry.path && entry.signedUrl && !entry.error) urls.set(entry.path, entry.signedUrl)
   }
+
   return urls
 }
 
@@ -31,11 +33,13 @@ export async function signSongRequestMedia(requests: RequestAssetPaths[]) {
     signSongRequestAssets("cover", requests.map(row => row.cover_path)),
   ])
   const media = new Map<string, SongRequestMedia>()
+
   for (const row of requests) {
     const audio = describeAsset("audio", row.audio_path, audioUrls)
     const cover = describeAsset("cover", row.cover_path, coverUrls)
     if (audio && cover) media.set(row.id, { audio, cover })
   }
+
   return media
 }
 
@@ -78,6 +82,7 @@ export async function cleanupSongRequestMedia(id?: string) {
         .update({ media_deleted_at: new Date().toISOString() }).eq("id", row.id)
       if (updateError) throw updateError
     }))
+
     for (const result of results) {
       if (result.status === "rejected") console.warn("Song request media cleanup will retry", errorText(result.reason))
     }

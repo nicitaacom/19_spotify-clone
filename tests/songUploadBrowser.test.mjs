@@ -18,6 +18,7 @@ test("long M4A upload uses real incremental browser decoding and creates audible
   const original = Boolean(process.env.SONG_UPLOAD_TEST_FILE)
   let server
   let browser
+
   try {
     await execFile("pnpm", ["exec", "esbuild", "libs/songUpload.ts", "--bundle", "--platform=browser", "--format=iife", "--global-name=Upload", `--outfile=${join(dir, "bundle.js")}`])
     const bundle = await readFile(join(dir, "bundle.js"))
@@ -58,13 +59,20 @@ window.runUploadTest = async () => {
   } catch (e) { return {error:String(e), stack:e.stack}; }
 };</script></body>`
     server = createServer((req, res) => {
-      if (req.url === "/bundle.js") { res.writeHead(200, { "Content-Type": "text/javascript" }); res.end(bundle) }
-      else if (req.url === "/fixture.m4a") { res.writeHead(200, { "Content-Type": "audio/mp4" }); createReadStream(sourcePath).pipe(res) }
+      if (req.url === "/bundle.js") {
+        res.writeHead(200, { "Content-Type": "text/javascript" });
+        res.end(bundle)
+      }
+      else if (req.url === "/fixture.m4a") {
+        res.writeHead(200, { "Content-Type": "audio/mp4" });
+        createReadStream(sourcePath).pipe(res)
+      }
       else if (req.url === "/output.mp3" && req.method === "POST") {
         // The multipart request is parsed by the browser's FormData implementation;
         // retain its one file body for independent MP3 validation below.
         const chunks = []
         req.on("data", chunk => chunks.push(chunk))
+
         req.on("end", () => {
           const body = Buffer.concat(chunks)
           const start = body.indexOf("\r\n\r\n") + 4
@@ -73,38 +81,57 @@ window.runUploadTest = async () => {
           output.end(body.subarray(start, end), () => res.end("ok"))
         })
       }
-      else { res.writeHead(200, { "Content-Type": "text/html" }); res.end(html) }
+      else {
+        res.writeHead(200, { "Content-Type": "text/html" });
+        res.end(html)
+      }
     })
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve))
     const port = server.address().port
     const profile = join(dir, "profile")
     browser = spawn(process.env.CHROME_BIN || "/usr/bin/google-chrome", ["--headless", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" })
     let debugPort
+
     for (let attempt = 0; attempt < 100; attempt++) {
-      try { debugPort = Number((await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]); break } catch { await new Promise(resolve => setTimeout(resolve, 100)) }
+      try {
+        debugPort = Number((await readFile(join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]);
+        break
+      } catch { await new Promise(resolve => setTimeout(resolve, 100)) }
     }
+
     assert.ok(debugPort, "browser did not start")
     const target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?http://127.0.0.1:${port}/`, { method: "PUT" })).json()
     const socket = new WebSocket(target.webSocketDebuggerUrl)
-    await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject })
+    await new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      socket.onerror = reject
+    })
     let id = 0
     const pending = new Map()
     socket.onmessage = event => {
       const message = JSON.parse(event.data)
       const resolve = pending.get(message.id)
-      if (resolve) { resolve(message); pending.delete(message.id) }
+
+      if (resolve) {
+        resolve(message);
+        pending.delete(message.id)
+      }
     }
+
     const evaluate = expression => new Promise(resolve => {
       const requestId = ++id
       pending.set(requestId, resolve)
       socket.send(JSON.stringify({ id: requestId, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }))
     })
+
     let response
+
     for (let attempt = 0; attempt < 100; attempt++) {
       response = await evaluate("typeof window.runUploadTest")
       if (response.result?.result?.value === "function") break
       await new Promise(resolve => setTimeout(resolve, 50))
     }
+
     response = await evaluate("window.runUploadTest()")
     socket.close()
     assert.ok(response.result, JSON.stringify(response))
@@ -119,6 +146,7 @@ window.runUploadTest = async () => {
     const data = await readFile(join(dir, "output.mp3"))
     assert.equal(result.size, data.length)
     assert.ok(data.length <= 50 * 1024 * 1024)
+
     if (original) {
       const { stdout } = await execFile("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=bit_rate,codec_name", "-of", "json", join(dir, "output.mp3")])
       const info = JSON.parse(stdout)
@@ -131,12 +159,14 @@ window.runUploadTest = async () => {
       assert.ok(Math.sqrt(energy / (pcm.length / 4)) > 0.001, "midpoint of original recording must remain audible")
       return
     }
+
     assert.ok(result.nativeDecoded > 0.9 && result.nativeDecoded < 1.2)
     const metadata = await parseBuffer(data, "audio/mpeg")
     assert.equal(metadata.format.bitrate, 112000)
     assert.ok(Math.abs(metadata.format.duration - 1) < 0.15)
     const decoder = new MPEGDecoder()
     await decoder.ready
+
     try {
       const audio = decoder.decode(data)
       const samples = audio.channelData[0]
@@ -144,7 +174,11 @@ window.runUploadTest = async () => {
       assert.ok(rms > 0.03, `decoded MP3 must contain the tone: ${rms}`)
     } finally { decoder.free() }
   } finally {
-    if (browser) { browser.kill(); await new Promise(resolve => browser.once("exit", resolve)) }
+    if (browser) {
+      browser.kill();
+      await new Promise(resolve => browser.once("exit", resolve))
+    }
+
     if (server) await new Promise(resolve => server.close(resolve))
     await rm(dir, { recursive: true, force: true })
   }

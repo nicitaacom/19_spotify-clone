@@ -50,11 +50,14 @@ export function uploadButtonLabel(input: {
   if (input.preparing && input.compressSizes) {
     return `Converting ${toMb(input.compressSizes.fromBytes)} MB -> ${toMb(input.compressSizes.toBytes)} MB… ${percent}%`
   }
+
   if (input.preparing) return `Reading audio… ${percent}%`
+
   if (input.storing) {
     const tail = input.timeLeft ? `${input.timeLeft} left` : "still working"
     return `Inserting song in DB… ${percent}% · ${tail}`
   }
+
   const parts = [`Uploading… ${percent}%`]
   if (input.speed) parts.push(input.speed)
   if (input.timeLeft) parts.push(`${input.timeLeft} left`)

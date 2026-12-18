@@ -44,6 +44,7 @@ test('holding an arrow previews each step and seeks once on release', () => {
     clock.mockReturnValue(time)
     fireEvent.keyDown(document.body, { ...right, repeat: true })
   }
+
   act(() => usePlayerProgress.getState().setProgress(23 / 180))
   const expectedPosition = 125
   expect(usePlayerProgress.getState().seekPreview).toBe(expectedPosition / 180)

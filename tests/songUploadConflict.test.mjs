@@ -16,10 +16,12 @@ async function load(modulePath, dependencies) {
   }).outputText
   const compiledModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)
+
   executeModule(name => {
     assert.ok(name in dependencies, `Unexpected dependency: ${name}`)
     return dependencies[name]
   }, compiledModule, compiledModule.exports)
+
   return compiledModule.exports
 }
 
@@ -28,6 +30,7 @@ class NextResponse extends Response {
 }
 
 const uploadId = "12345678-1234-4234-8234-123456789abc"
+
 const originalSong = {
   id: 7, user_id: "admin", title: "Server room", author: "unknown", size_bytes: 5,
   song_path: "old.mp3", image_path: "old.png", created_at: "2020-01-01T00:00:00Z", tags: ["ambient"],
@@ -36,47 +39,96 @@ const originalSong = {
 async function setup({ fail = () => null, membership = true, owner = "admin", concurrent = false, simulateGenreTrigger = false, databaseTagLimit = 64, isAdmin = true } = {}) {
   const tables = {
     "19_playlists": [
-      { id: "playlist-1", user_id: "admin", title: "Mix", slug: "mix" },
-      { id: "playlist-2", user_id: "admin", title: "Night shift", slug: "night-shift" },
+      {
+        id: "playlist-1",
+        user_id: "admin",
+        title: "Mix",
+        slug: "mix"
+      },
+      {
+        id: "playlist-2",
+        user_id: "admin",
+        title: "Night shift",
+        slug: "night-shift"
+      },
     ],
     "19_songs": [{ ...originalSong, user_id: owner }],
     "19_playlist_songs": [
       ...(membership ? [{ playlist_id: "playlist-1", song_id: 7, position: 3 }] : []),
-      { playlist_id: "playlist-2", song_id: 7, position: 9 },
+      {
+        playlist_id: "playlist-2",
+        song_id: 7,
+        position: 9
+      },
     ],
     "19_song_access": [
       ...(membership ? [{ playlist_id: "playlist-1", song_id: 7, is_paid: true }] : []),
-      { playlist_id: "playlist-2", song_id: 7, is_paid: true },
+      {
+        playlist_id: "playlist-2",
+        song_id: 7,
+        is_paid: true
+      },
     ],
     "19_liked_songs": [{ user_id: "listener", song_id: 7 }],
   }
+
   const files = { songs: new Map([["old.mp3", "old audio"]]), images: new Map([["old.png", "old cover"]]) }
   const events = []
+
   function from(table) {
     let operation = "select"
     let values
     let limit = Infinity
     let order
     const filters = []
+
     const query = {
       select: () => query,
-      eq: (key, value) => { filters.push([key, value]); return query },
+      eq: (key, value) => {
+        filters.push([key, value]);
+        return query
+      },
       filter: (key, operator, pattern) => {
         assert.equal(operator, "imatch")
         filters.push([key, new RegExp(pattern, "i")])
         return query
       },
-      is: (key, value) => { filters.push([key, value]); return query },
-      order: (key, options) => { order = [key, options.ascending]; return query },
-      limit: count => { limit = count; return query },
-      insert: value => { operation = "insert"; values = value; return query },
-      upsert: value => { operation = "upsert"; values = value; return query },
-      update: value => { operation = "update"; values = value; return query },
-      delete: () => { operation = "delete"; return query },
+      is: (key, value) => {
+        filters.push([key, value]);
+        return query
+      },
+      order: (key, options) => {
+        order = [key, options.ascending];
+        return query
+      },
+      limit: count => {
+        limit = count;
+        return query
+      },
+      insert: value => {
+        operation = "insert";
+        values = value;
+        return query
+      },
+      upsert: value => {
+        operation = "upsert";
+        values = value;
+        return query
+      },
+      update: value => {
+        operation = "update";
+        values = value;
+        return query
+      },
+      delete: () => {
+        operation = "delete";
+        return query
+      },
       maybeSingle: async () => execute(true),
       single: async () => execute(true),
       then: (resolve, reject) => Promise.resolve(execute(false)).then(resolve, reject),
     }
+
     function execute(single) {
       const event = { table, operation, values, filters }
       events.push(event)
@@ -85,18 +137,22 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
       let rows = tables[table].filter(row => filters.every(([key, value]) =>
         value instanceof RegExp ? typeof row[key] === "string" && value.test(row[key]) : row[key] === value
       ))
+
       if (operation === "insert" || operation === "upsert") {
         const existing = operation === "upsert" && tables[table].find(row => row.song_id === values.song_id && row.playlist_id === values.playlist_id)
+
         if (existing) {
           Object.assign(existing, values)
           rows = [existing]
         } else {
           const row = { ...(table === "19_songs" ? { id: 8, created_at: new Date().toISOString() } : {}), ...values }
           tables[table].push(row)
+
           if (table === "19_playlist_songs" && simulateGenreTrigger) {
             const song = tables["19_songs"].find(item => item.id === row.song_id)
             if (song) song.tags = [...new Set([...song.tags, "chill", "hip-hop"])]
           }
+
           rows = [row]
         }
       } else if (operation === "update") {
@@ -104,12 +160,15 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
       } else if (operation === "delete") {
         tables[table] = tables[table].filter(row => !rows.includes(row))
       }
+
       if (order) rows.sort((a, b) => (a[order[0]] < b[order[0]] ? -1 : 1) * (order[1] ? 1 : -1))
       rows = rows.slice(0, limit).map(row => ({ ...row }))
       return { data: single ? rows[0] ?? null : rows, error: null }
     }
+
     return query
   }
+
   const admin = {
     from,
     storage: { from: bucket => ({
@@ -135,6 +194,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
       },
     }) },
   }
+
   const row = await load("../libs/songUploadRow.ts", {
     "@/actions/playlists": { getUserSongPlaylists: async ([id]) => {
       const links = tables["19_playlist_songs"].filter(link => link.song_id === Number(id))
@@ -144,6 +204,7 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     "@/libs/musicTextMatch": musicTextMatch,
     "music-metadata": musicMetadata,
   })
+
   const dependencies = {
     "next/server": { NextResponse },
     uniqid: () => "unique",
@@ -168,9 +229,11 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     "../backup/requireUser": { requireUser: async () => ({ userId: "admin", email: "admin@example.invalid" }) },
     "../../backup/requireUser": { requireUser: async () => ({ userId: "admin", email: "admin@example.invalid" }) },
   }
+
   const route = await load("../app/api/songs/route.ts", dependencies)
   const status = await load("../app/api/songs/upload-status/route.ts", dependencies)
   const duplicate = await load("../app/api/songs/duplicate/route.ts", dependencies)
+
   async function post({ replaceSongId, title = "Server room", author = "unknown", size = 5, name = "audio.mp3", type = "audio/mpeg", bytes = new Uint8Array(size), requiresLogin = false, tags = ["ambient"] } = {}) {
     const data = new FormData()
     data.set("song", new File([bytes], name, { type }))
@@ -185,15 +248,18 @@ async function setup({ fail = () => null, membership = true, owner = "admin", co
     if (replaceSongId !== undefined) data.set("replaceSongId", String(replaceSongId))
     return route.POST(new Request("https://music.example/api/songs", { method: "POST", body: data }))
   }
+
   async function poll(size = 5, id = uploadId) {
     const query = new URLSearchParams({ title: "Server room", author: "unknown", size: String(size), playlistId: "playlist-1", since: String(Date.now()), uploadId: id })
     return status.GET(new Request(`https://music.example/api/songs/upload-status?${query}`))
   }
+
   async function check(details) {
     return duplicate.POST(new Request("https://music.example/api/songs/duplicate", {
       method: "POST", body: JSON.stringify(details),
     }))
   }
+
   return { post, poll, check, tables, files, events }
 }
 
@@ -219,9 +285,11 @@ test("a duplicate returns the existing song details without writing files or row
   const state = await setup()
   const response = await state.post({ tags: ["piano"] })
   assert.equal(response.status, 409)
+
   assert.deepEqual(guard.readSongUploadConflict(await response.text()), {
     id: 7, title: "Server room", author: "unknown", playlistTitles: ["Mix", "Night shift"], tags: ["ambient"],
   })
+
   assert.equal(state.events.some(event => event.operation !== "select"), false)
 })
 
@@ -238,9 +306,11 @@ test("the early check accepts duration metadata and finds an existing song witho
   state.files.songs.set("old.mp3", new Blob([existing], { type: "audio/mpeg" }))
   const response = await state.check({ title: "Server room", size: 20, duration: 4 })
   assert.equal(response.status, 200)
+
   assert.deepEqual(await response.json(), {
     song: { id: 7, title: "Server room", author: "unknown", playlistTitles: ["Mix", "Night shift"], tags: ["ambient"] },
   })
+
   assert.equal(response.headers.get("Cache-Control"), "private, no-store")
   assert.equal(state.events.every(event => event.operation === "select" || event.operation === "download"), true)
 })
@@ -261,9 +331,11 @@ test("a duration match warns about a legacy track of another format and Cyrillic
 
   const response = await state.post({ title: "четвертый всадник (оригинал)", author: "face", bytes: mp3WithDuration(1) })
   assert.equal(response.status, 409)
+
   assert.deepEqual(guard.readSongUploadConflict(await response.text()), {
     id: 7, title, author: "FACE", playlistTitles: ["Night shift"], tags: ["ambient"], canReplace: false,
   })
+
   assert.equal(state.events.some(event => event.path === "old.m4a" && event.operation === "download"), true)
   assert.equal(state.events.some(event => event.operation === "upload"), false)
 })

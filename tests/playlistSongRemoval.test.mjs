@@ -16,17 +16,32 @@ function setup({ userId = "owner", paid = false, purchased = false } = {}) {
     "19_playlist_orders": purchased ? [{ id: "order", playlist_id: playlistId, status: "paid" }] : [],
     "19_songs": [{ id: 17, user_id: "owner", song_path: "song.mp3" }],
   }
+
   const operations = []
+
   const admin = {
     from(table) {
       let operation = "select"
       const filters = []
+
       const query = {
         select: () => query,
-        delete: () => { operation = "delete"; return query },
-        update: () => { operation = "update"; return query },
-        eq: (key, value) => { filters.push(row => row[key] === value); return query },
-        in: (key, values) => { filters.push(row => values.includes(row[key])); return query },
+        delete: () => {
+          operation = "delete";
+          return query
+        },
+        update: () => {
+          operation = "update";
+          return query
+        },
+        eq: (key, value) => {
+          filters.push(row => row[key] === value);
+          return query
+        },
+        in: (key, values) => {
+          filters.push(row => values.includes(row[key]));
+          return query
+        },
         limit: () => query,
         maybeSingle: async () => ({ data: tables[table].find(row => filters.every(filter => filter(row))) ?? null, error: null }),
         then: resolve => {
@@ -36,18 +51,22 @@ function setup({ userId = "owner", paid = false, purchased = false } = {}) {
           return Promise.resolve({ data: rows, error: null }).then(resolve)
         },
       }
+
       return query
     },
   }
+
   class NextResponse extends Response {
     static json(body, options) { return new NextResponse(JSON.stringify(body), options) }
   }
+
   const dependencies = {
     "next/server": { NextResponse },
     "@/libs/commerceAdmin": { commerceAdmin: admin },
     "@/libs/commerceHttp": { requireCommerceUser: async () => ({ id: userId }), isId: () => true, commerceError: error => { throw error } },
     "@/libs/getOwnerIds": { isOwnerId: () => false },
   }
+
   const compiledModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)
   executeModule(name => dependencies[name], compiledModule, compiledModule.exports)

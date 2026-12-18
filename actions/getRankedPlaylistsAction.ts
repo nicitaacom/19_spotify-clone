@@ -30,8 +30,8 @@ const getRankedPlaylistsAction = async (): Promise<PlaylistSummary[]> => {
     scoreBySongId.set(key, (scoreBySongId.get(key) ?? 0) + 1)
   }
 
-  ;(plays ?? []).forEach(play => addScore(play.song_id))
-  ;(likes ?? []).forEach(like => addScore(like.song_id))
+  plays?.forEach(play => addScore(play.song_id))
+  likes?.forEach(like => addScore(like.song_id))
 
   const rankedPlaylists = playlists.map(playlist => {
     const playlistSongs = playlistSongsById.get(playlist.id) ?? []

@@ -65,9 +65,11 @@ test('a playlist song link selects the song paused once on a fresh history entry
 test('a full reload does not start the song from the saved playlist address', () => {
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [{ song_id: song.id, song, position: 0 }] } as unknown as PlaylistDetail
   window.history.replaceState(null, '', '/playlists/playlist?songId=17')
+
   vi.spyOn(window.performance, 'getEntriesByType').mockReturnValue([
     { type: 'reload', name: window.location.href } as PerformanceNavigationTiming,
   ])
+
   render(<PlaylistDetailContent canManage={false} viewerId={null} playlist={playlist} songId={song.id} />)
 
   expect(fixtures.play).not.toHaveBeenCalled()
@@ -103,7 +105,15 @@ test('playlist trash removes only the membership and keeps the song in the libra
   const request = vi.fn(async () => new Response('{}', { status: 200 }))
   vi.stubGlobal('fetch', request)
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
-    { song_id: song.id, song, position: 0 }, { song_id: other.id, song: other, position: 1 },
+    {
+      song_id: song.id,
+      song,
+      position: 0
+    }, {
+      song_id: other.id,
+      song: other,
+      position: 1
+    },
   ] } as unknown as PlaylistDetail
   usePlayer.getState().startPlayback(song.id, [song, other], playlist.id)
   render(<><aside><Library songs={[song, other]} /></aside><main><PlaylistDetailContent canManage viewerId="owner" playlist={playlist} /></main><SearchCtrlKModal isOwner /></>)
@@ -129,7 +139,11 @@ test('cancelling or failing playlist removal keeps the song in the playlist', as
   const request = vi.fn(async () => new Response('failed', { status: 500 }))
   vi.stubGlobal('fetch', request)
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
-    { song_id: song.id, song, position: 0 },
+    {
+      song_id: song.id,
+      song,
+      position: 0
+    },
   ] } as unknown as PlaylistDetail
   render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
   const remove = screen.getByRole('button', { name: 'Remove Target song from playlist' })
@@ -148,7 +162,11 @@ test('playlist permanent delete uses the song confirmation and permanent deletio
   const request = vi.fn(async () => new Response('{}', { status: 200 }))
   vi.stubGlobal('fetch', request)
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
-    { song_id: song.id, song, position: 0 },
+    {
+      song_id: song.id,
+      song,
+      position: 0
+    },
   ] } as unknown as PlaylistDetail
   render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
   expect(screen.getByRole('button', { name: 'Remove Target song from playlist' })).toBeTruthy()
@@ -169,8 +187,16 @@ test('playlist permanent delete uses the song confirmation and permanent deletio
 test('paid playlist tracks have a play control that invokes the existing access-aware handler', async () => {
   const paidSong = { ...other, is_paid: true, can_play: false }
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
-    { song_id: song.id, song, position: 0 },
-    { song_id: paidSong.id, song: paidSong, position: 1 },
+    {
+      song_id: song.id,
+      song,
+      position: 0
+    },
+    {
+      song_id: paidSong.id,
+      song: paidSong,
+      position: 1
+    },
   ] } as unknown as PlaylistDetail
   render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
   expect(screen.queryByRole('button', { name: 'Play Target song' })).toBeNull()
@@ -257,8 +283,16 @@ test('adds a search result to the current playlist and hides the action once add
 test('playlist rows show login requirements independently of payment and update after editing', async () => {
   const paidSong = { ...other, is_paid: true, can_play: true, login_restricted: true }
   const playlist = { id: 'p1', title: 'Playlist', slug: 'playlist', songs: [
-    { song_id: song.id, song: { ...song, can_play: true }, position: 0 },
-    { song_id: paidSong.id, song: paidSong, position: 1 },
+    {
+      song_id: song.id,
+      song: { ...song, can_play: true },
+      position: 0
+    },
+    {
+      song_id: paidSong.id,
+      song: paidSong,
+      position: 1
+    },
   ] } as unknown as PlaylistDetail
   render(<PlaylistDetailContent canManage viewerId="owner" playlist={playlist} />)
   const paidRow = screen.getByRole('button', { name: 'Edit Other song' }).closest('.group') as HTMLElement

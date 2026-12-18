@@ -32,10 +32,12 @@ function json(body: unknown, status = 200) {
 function mockCatalog(songs: Song[], phraseMatches: Song[] | null = []) {
   const fetch = vi.fn<typeof globalThis.fetch>(async input => {
     const url = new URL(String(input))
+
     if (url.pathname.endsWith("/rpc/search_music_songs")) {
       if (phraseMatches) return json(phraseMatches)
       return json({ code: "PGRST202", message: "Search function unavailable" }, 404)
     }
+
     if (url.pathname.endsWith("/19_playlists")) return json([])
     expect(url.pathname).toBe("/rest/v1/19_songs")
     const matches = songs.filter(item => {
@@ -47,6 +49,7 @@ function mockCatalog(songs: Song[], phraseMatches: Song[] | null = []) {
     })
     return json(matches)
   })
+
   fixtures.createServerComponentClient.mockResolvedValue(createClient("https://music.example.test", "fixture-key", {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { fetch },
@@ -64,6 +67,7 @@ test("finds Easy Man even when the phrase lookup returns an empty list", async (
 })
 
 const testMatchingTerms = test.each(["every day", "everyday ev", "Басс-кик", "nom inal"])
+
 testMatchingTerms("matches all typed terms for %s", async query => {
   mockCatalog([everyday, splitAcrossFields])
 

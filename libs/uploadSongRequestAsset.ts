@@ -30,6 +30,7 @@ export async function uploadSongRequestAsset(
         resolve()
         return
       }
+
       reject(new Error(httpErrorMessage({ action: `Upload the ${kind}`, status: xhr.status, bodyText: xhr.responseText })))
     }
     xhr.onerror = () => reject(new Error(`The ${kind} upload was interrupted. Check your connection and try again.`))

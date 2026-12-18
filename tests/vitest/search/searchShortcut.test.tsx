@@ -16,10 +16,12 @@ vi.mock('@/hooks/useOnPlay', () => ({ default: () => play }))
 vi.mock('@/hooks/useCurrentPlaylist', () => ({ useCurrentPlaylist: () => null }))
 
 const CTRL: Array<'ctrl'> = ['ctrl']
+
 function Shortcut({ onPress }: { onPress: () => void }) {
   useHotkey({ hotkey: 'k', modifiers: CTRL, onKeyPressFn: onPress })
   return <input aria-label="Search" />
 }
+
 afterEach(() => {
   cleanup()
   usePlayer.getState().reset()
@@ -100,6 +102,7 @@ test('shows an empty state only when the latest request completes with no matche
   const input = openSearch()
   let finishOldSearch!: (results: typeof emptyResults) => void
   let finishCurrentSearch!: (results: typeof emptyResults) => void
+
   search
     .mockReturnValueOnce(new Promise<typeof emptyResults>(resolve => { finishOldSearch = resolve }))
     .mockReturnValueOnce(new Promise<typeof emptyResults>(resolve => { finishCurrentSearch = resolve }))
@@ -121,9 +124,11 @@ test('keeps the newest search results when an older request finishes last', asyn
   const input = openSearch()
   let finishOld!: (results: typeof emptyResults) => void
   let finishNew!: (results: typeof emptyResults) => void
+
   search
     .mockReturnValueOnce(new Promise<typeof emptyResults>(resolve => { finishOld = resolve }))
     .mockReturnValueOnce(new Promise<typeof emptyResults>(resolve => { finishNew = resolve }))
+
   const oldSong: Song = { id: '17', title: 'Old result', author: 'Artist', user_id: 'author', song_path: '', image_path: '' }
   const newSong: Song = { ...oldSong, id: '18', title: 'New result' }
 
@@ -181,6 +186,7 @@ test('only the playing search result shows the pause icon and label', async () =
     const playerState = usePlayer.getState()
     if (playerState.isPlaying === true) playerState.setIsPlaying(false)
   })
+
   expect(icon('Play Deep End')).toBe(playIcon)
   act(() => usePlayer.setState({ activeId: other.id, isPlaying: true }))
   expect(icon('Pause Deep Blue')).toBe(pauseIcon)

@@ -16,6 +16,7 @@ export async function fulfillPlaylistCheckout(sessionId: string, expectedUserId?
     .eq("id", session.metadata.order_id)
     .maybeSingle()
   if (error) throw error
+
   if (
     !order ||
     (expectedUserId && order.user_id !== expectedUserId) ||
@@ -27,12 +28,14 @@ export async function fulfillPlaylistCheckout(sessionId: string, expectedUserId?
   ) {
     throw new Error("Payment does not match this playlist purchase.")
   }
+
   if (session.payment_status !== "paid") return order
   const paymentIntentId =
     typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id
   if (!paymentIntentId) throw new Error("Payment confirmation is not ready.")
   const payment = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] })
   const charge = payment.latest_charge as Stripe.Charge | null
+
   if (
     !charge ||
     typeof charge === "string" ||
@@ -41,6 +44,7 @@ export async function fulfillPlaylistCheckout(sessionId: string, expectedUserId?
     payment.amount_received !== order.price_cents
   )
     throw new Error("Payment confirmation is not ready.")
+
   const dispute = charge.dispute
     ? typeof charge.dispute === "string"
       ? await stripe.disputes.retrieve(charge.dispute)

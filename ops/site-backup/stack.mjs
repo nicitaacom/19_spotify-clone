@@ -16,12 +16,14 @@ const inspectFormat = '{{json .Image}}\n{{json .Mounts}}'
 
 export async function writeJson(path, data) {
   const file = await open(`${path}.tmp`, "w", 0o600)
+
   try {
     await file.writeFile(JSON.stringify(data))
     await file.sync()
   } finally {
     await file.close()
   }
+
   await rename(`${path}.tmp`, path)
   const dir = await open(dirname(path), "r")
   try { await dir.sync() } finally { await dir.close() }
@@ -29,6 +31,7 @@ export async function writeJson(path, data) {
 
 export async function readJson(path, fallback) {
   if (privatePath.test(path)) throw new Error("Use a dedicated backup configuration file.")
+
   try {
     const resolved = await realpath(path)
     if (privatePath.test(resolved)) throw new Error("Use a dedicated backup configuration file.")
@@ -70,12 +73,15 @@ export async function availableBytes(path) {
 
 export function loadStack(config, spool, healthKey) {
   const { project, composeFile, database, volumes, healthUrl } = config
+
   if (!keyPattern.test(project) || !isAbsolute(composeFile ?? "") || privatePath.test(composeFile) || !Array.isArray(volumes) || volumes.length < 2 || !healthKey) {
     throw new Error("Configure the dedicated Supabase Compose project, database and storage mounts, and health key.")
   }
+
   if (volumes.some(volume => !keyPattern.test(volume.key) || !keyPattern.test(volume.service) || !isAbsolute(volume.target ?? "") || privatePath.test(volume.target)) || new Set(volumes.map(volume => volume.key)).size !== volumes.length) {
     throw new Error("Configure unique keys and absolute container mount targets for all backup volumes.")
   }
+
   const databaseVolume = volumes.find(volume => volume.key === database?.key)
   if (!databaseVolume || (database.subdirectory && !/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/.test(database.subdirectory))) throw new Error("Configure the PostgreSQL data mount.")
   const healthBase = new URL(healthUrl)
@@ -91,28 +97,37 @@ export function loadStack(config, spool, healthKey) {
 
   async function mounts() {
     const list = []
+
     for (const { key, service, target } of volumes) {
       const container = await compose("ps", "-q", service)
       if (!/^[a-f0-9]{12,64}$/.test(container)) throw new Error(`Start the configured ${service} service first.`)
       const [image, mounts] = (await docker("inspect", "--format", inspectFormat, container)).split("\n").map(line => JSON.parse(line))
       const mount = mounts.find(mount => mount.Destination === target)
+
       if (!mount?.Source || !isAbsolute(mount.Source) || !["bind", "volume"].includes(mount.Type)) {
         throw new Error(`Cannot locate the configured ${service} storage mount.`)
       }
+
       const source = await realpath(mount.Source)
+
       if (source === "/" || privatePath.test(source) || source === spool || source.startsWith(`${spool}/`) || spool.startsWith(`${source}/`)) {
         throw new Error("The backup data mounts must be separate from the backup work directory.")
       }
+
       if (list.some(entry => entry.source === source || source.startsWith(`${entry.source}/`) || entry.source.startsWith(`${source}/`))) {
         throw new Error("Backup data mounts must be distinct and cannot contain one another.")
       }
+
       list.push({ key, source, image, target, service, container })
     }
+
     const pg = list.find(entry => entry.key === database.key)
     const data = join(pg.source, database.subdirectory ?? "")
+
     if ((await lstat(join(data, "pg_wal"))).isSymbolicLink() || (await readdir(join(data, "pg_tblspc"))).length) {
       throw new Error("External PostgreSQL WAL and tablespaces require a different volume layout.")
     }
+
     return list
   }
 
@@ -133,15 +148,18 @@ export function loadStack(config, spool, healthKey) {
     const result = await docker("exec", container, "sh", "-c", 'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -At -U postgres -d postgres -c "$1"', "sh", sql)
     const objects = JSON.parse(result.split("\n").at(-1))
     const headers = { apikey: healthKey, Authorization: `Bearer ${healthKey}` }
+
     const check = async (path, range) => {
       const requestHeaders = range ? { ...headers, Range: "bytes=0-0" } : headers
       const response = await fetch(new URL(path, healthBase), { headers: requestHeaders, signal: AbortSignal.timeout(10_000), redirect: "error" })
       if (!response.ok) throw new Error("The Supabase gateway did not pass its auth or storage health check.")
       return response
     }
+
     await (await check("/auth/v1/health")).body?.cancel()
     await (await check("/rest/v1/19_songs?select=id&limit=1")).body?.cancel()
     await (await check("/storage/v1/bucket")).body?.cancel()
+
     for (const { bucket_id, name } of objects) {
       const path = name.split("/").map(encodeURIComponent).join("/")
       const response = await check(`/storage/v1/object/authenticated/${bucket_id}/${path}`, true)
@@ -155,12 +173,14 @@ export function loadStack(config, spool, healthKey) {
 
   async function newVolumes(jobId) {
     const result = []
+
     try {
       for (const { key } of volumes) {
         const name = `${project}-backup-${jobId}-${key}`
         await docker("volume", "create", "--label", `jokik.backup.job=${jobId}`, name)
         result.push({ key, name, source: await docker("volume", "inspect", "--format", "{{.Mountpoint}}", name) })
       }
+
       return result
     } catch (error) {
       await removeVolumes(result)
@@ -175,12 +195,14 @@ export function loadStack(config, spool, healthKey) {
   function override(entries) {
     const services = {}
     const named = {}
+
     for (const { key, service, target } of volumes) {
       const entry = entries.find(entry => entry.key === key)
       named[`backup_${key}`] = { external: true, name: entry.name }
       services[service] ??= { volumes: [] }
       services[service].volumes.push({ type: "volume", source: `backup_${key}`, target, volume: { nocopy: true } })
     }
+
     return { services, volumes: named }
   }
 

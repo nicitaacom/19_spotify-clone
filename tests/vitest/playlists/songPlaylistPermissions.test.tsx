@@ -7,12 +7,26 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/actions/playlists', () => ({
   getUserSongPlaylists: async () => ({ '1': [
-    { id: 'a', slug: 'a', title: 'Mine' },
-    { id: 'b', slug: 'b', title: 'Another owner' },
-    { id: 'c', slug: 'c', title: 'Someone else' },
+    {
+      id: 'a',
+      slug: 'a',
+      title: 'Mine'
+    },
+    {
+      id: 'b',
+      slug: 'b',
+      title: 'Another owner'
+    },
+    {
+      id: 'c',
+      slug: 'c',
+      title: 'Someone else'
+    },
   ] }),
 }))
+
 vi.mock('@/libs/getOwnerIds', () => ({ isOwnerId: (id: string) => ['owner', 'owner2'].includes(id) }))
+
 vi.mock('@/libs/supabaseServer', () => ({
   createServerComponentClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: mocks.userId } } }) },

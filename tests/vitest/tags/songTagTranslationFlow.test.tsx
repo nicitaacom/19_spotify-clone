@@ -8,7 +8,10 @@ vi.mock('@/libs/getOwnerIds', () => ({ isOwnerId: () => true }))
 import { POST } from '@/app/api/songs/tag-translations/route'
 import { fetchBilingualSongTags } from '@/libs/fetchBilingualSongTags'
 
-afterEach(() => { vi.unstubAllGlobals(); translate.mockReset() })
+afterEach(() => {
+  vi.unstubAllGlobals();
+  translate.mockReset()
+})
 
 test('50 tags allow only 14 translations even if the model returns more', async () => {
   const entered = Array.from({ length: 50 }, (_, index) => `tag${index}`)

@@ -13,18 +13,26 @@ async function play(user, canPlay) {
   class NextResponse extends Response {
     static json(body, options) { return new NextResponse(JSON.stringify(body), options) }
   }
+
   const dependencies = {
     "next/server": { NextResponse },
     "@/libs/supabaseServer": { createRouteHandlerClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) } }) },
     "@/libs/commerceAdmin": { commerceAdmin: {
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { song_path: "song.mp3" }, error: null }) }) }) }),
-      storage: { from: () => ({ createSignedUrl: async () => { signed++; return { data: { signedUrl: "https://example.invalid/signed" } } } }) },
+      storage: { from: () => ({ createSignedUrl: async () => {
+        signed++;
+        return { data: { signedUrl: "https://example.invalid/signed" } }
+      } }) },
     } },
     "@/libs/getOwnerIds": { isOwnerId: () => false },
-    "@/libs/playlistAccess": { getSongAccess: async (_ids, v) => { viewer = v; return new Map([["1", { can_play: canPlay && Boolean(v.id), login_required: !v.id }]]) } },
+    "@/libs/playlistAccess": { getSongAccess: async (_ids, v) => {
+      viewer = v;
+      return new Map([["1", { can_play: canPlay && Boolean(v.id), login_required: !v.id }]])
+    } },
     "@/libs/commerceHttp": { commerceError: error => { throw error } },
     "@/libs/storageObjectPath": { isStorageObjectPath },
   }
+
   const loadedModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)
   executeModule(name => dependencies[name], loadedModule, loadedModule.exports)
@@ -40,6 +48,7 @@ test("audio URLs are issued only after checking the signed-in viewer", async () 
     assert.equal(guest.signed, 0)
     assert.match((await guest.response.json()).error, /sign in/i)
   }
+
   const listener = await play({ id: "listener" }, true)
   assert.equal(listener.response.status, 200)
   assert.equal(listener.viewer.id, "listener")

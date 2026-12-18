@@ -1,16 +1,22 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 const fixture = vi.hoisted(() => ({ calls: [] as string[], failBucket: '', deleteError: false, isOwner: true }))
+
 vi.mock('next/server', () => ({ NextResponse: class NextResponse extends Response {
   static json(body: unknown, init?: ResponseInit) { return new NextResponse(JSON.stringify(body), init) }
 } }))
+
 vi.mock('@/libs/getOwnerIds', () => ({ isOwnerId: () => fixture.isOwner }))
 vi.mock('@/libs/errorText', () => ({ errorText: (error: { message: string }) => error.message }))
 vi.mock('@/app/api/backup/requireUser', () => ({ requireUser: async () => ({ userId: 'admin' }) }))
+
 vi.mock('@/libs/supabaseAdmin', () => ({ supabaseAdmin: {
   from: () => ({
     select: () => ({ eq: () => ({ single: async () => ({ data: { song_path: 'audio.mp3', image_path: 'cover.png' }, error: null }) }) }),
-    delete: () => ({ eq: async () => { fixture.calls.push('delete row'); return { error: fixture.deleteError ? { message: 'database error' } : null } } }),
+    delete: () => ({ eq: async () => {
+      fixture.calls.push('delete row');
+      return { error: fixture.deleteError ? { message: 'database error' } : null }
+    } }),
   }),
   storage: { from: (bucket: string) => ({ remove: async (paths: string[]) => {
     fixture.calls.push(`${bucket}:${paths[0]}`)
@@ -20,7 +26,13 @@ vi.mock('@/libs/supabaseAdmin', () => ({ supabaseAdmin: {
 
 import { DELETE } from '@/app/api/songs/[id]/delete/route'
 
-beforeEach(() => { fixture.calls.length = 0; fixture.failBucket = ''; fixture.deleteError = false; fixture.isOwner = true })
+beforeEach(() => {
+  fixture.calls.length = 0;
+  fixture.failBucket = '';
+  fixture.deleteError = false;
+  fixture.isOwner = true
+})
+
 const callDelete = () => DELETE(new Request('http://localhost/api/songs/17/delete'), { params: Promise.resolve({ id: '17' }) })
 
 test('deletes audio and cover from storage before removing the song record', async () => {

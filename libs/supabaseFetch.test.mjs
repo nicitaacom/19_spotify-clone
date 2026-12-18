@@ -20,11 +20,14 @@ test("retries once when the database rejects a token issued ahead of its clock",
   const original = globalThis.fetch
   globalThis.fetch = async (input, init) => {
     calls.push(new Headers(init?.headers).get("authorization"))
+
     if (calls.length === 1) {
       return new Response(JSON.stringify({ message: "JWT issued at future" }), { status: 401 })
     }
+
     return new Response("[]", { status: 200 })
   }
+
   try {
     const response = await supabaseFetch("https://example.test/rest/v1/19_songs", {
       headers: { authorization: `Bearer ${token(Math.floor(Date.now() / 1000) - 5)}` },

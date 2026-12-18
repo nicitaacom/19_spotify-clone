@@ -19,11 +19,13 @@ vi.mock("@/components/Header", () => ({ default: ({ children }: { children: Reac
 vi.mock("@/components/Library", () => ({ default: () => null }))
 vi.mock("@/app/(site)/my-songs/components/MySongsContent", () => ({ default: () => null }))
 vi.mock("@/components/Modal", () => ({ default: ({ children, isOpen }: { children: React.ReactNode; isOpen: boolean }) => isOpen ? <div>{children}</div> : null }))
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/playlists",
   useRouter: () => ({}),
   redirect: (href: string) => { throw new Error(`Redirect ${href}`) },
 }))
+
 vi.mock("@/libs/supabaseClient", () => ({ default: { from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [{ id: "p1", slug: "existing", title: "Existing playlist", visibility: "private" }], error: null }) }) }) }) } }))
 
 afterEach(() => {
@@ -35,10 +37,12 @@ afterEach(() => {
 })
 
 const testRoles = test.each(["guest", "anonymous", "listener", "admin"])
+
 testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async role => {
   fixture.user = role === "guest" ? null : { id: role, is_anonymous: role === "anonymous" }
   fixture.admin = role === "admin"
   const page = await PlaylistsPage()
+
   render(
     <LayoutPreferenceProvider initialPreset="16:9">
       <Sidebar songs={[]} isOwner={fixture.admin}>
@@ -57,6 +61,7 @@ testRoles("settings, sidebar, playlists and /my-songs enforce %s access", async 
   const suggestionLinks = screen.queryAllByRole("link", { name: "Song Suggestions" })
   expect(suggestionLinks).toHaveLength(fixture.admin ? 2 : Number(role !== "listener"))
   for (const link of suggestionLinks) expect(link.getAttribute("href")).toBe("/song-suggestions")
+
   if (fixture.admin) {
     await expect(SuggestASongPage()).rejects.toThrow("Redirect /my-songs")
     render(await MySongs())

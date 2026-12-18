@@ -30,6 +30,7 @@ export function playbackStep(sample: PlaybackSample): PlaybackStep {
   if (!Number.isFinite(sample.positionSec)) return "ignore"
 
   const previous = sample.previousSec
+
   if (previous >= RESTART_FROM_SEC && sample.positionSec <= RESTART_TO_SEC && sample.positionSec + 1 < previous) {
     return "advance"
   }

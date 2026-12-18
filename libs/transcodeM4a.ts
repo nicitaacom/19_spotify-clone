@@ -10,6 +10,7 @@ export async function transcodeM4a(file: File, kbps: number, onProgress?: (value
   if (typeof AudioDecoder === "undefined" || typeof EncodedAudioChunk === "undefined") {
     throw new Error(`Could not convert "${file.name}". This browser does not support streaming M4A decoding. Try a current Chromium-based browser or export the song as MP3.`)
   }
+
   const mp4 = createFile(false)
   let track: Track | undefined
   let parseError = ""
@@ -18,6 +19,7 @@ export async function transcodeM4a(file: File, kbps: number, onProgress?: (value
 
   try {
     let offset = 0
+
     while (!track && offset < file.size) {
       const end = Math.min(offset + READ_BYTES, file.size)
       const buffer = await file.slice(offset, end).arrayBuffer() as MP4BoxBuffer
@@ -26,6 +28,7 @@ export async function transcodeM4a(file: File, kbps: number, onProgress?: (value
       if (parseError) throw new Error(parseError)
       offset = next > offset ? next : end
     }
+
     if (!track?.audio || !track.codec.startsWith("mp4a.40.")) throw new Error("No supported AAC audio track was found.")
     if (track.audio.channel_count < 1 || track.audio.channel_count > 2) throw new Error("Only mono and stereo M4A audio can be converted.")
     const audioTrack = track
@@ -50,11 +53,13 @@ export async function transcodeM4a(file: File, kbps: number, onProgress?: (value
       },
       error: error => { decoderError = error },
     })
+
     try {
       let configured = false
       mp4.onSamples = (id, _user, samples) => {
         for (const sample of samples) {
           if (!sample.data) throw new Error("The M4A contains missing audio data.")
+
           if (!configured) {
             // MPEG-4 DecoderSpecificInfo (tag 5) contains AudioSpecificConfig.
             const entry = sample.description as typeof sample.description & { esds?: { esd?: { findDescriptor: (tag: number) => { findDescriptor: (tag: number) => { data: Uint8Array } | undefined } | undefined } } }
@@ -63,14 +68,17 @@ export async function transcodeM4a(file: File, kbps: number, onProgress?: (value
             decoder.configure({ codec: audioTrack.codec, sampleRate: audioTrack.audio!.sample_rate, numberOfChannels: audioTrack.audio!.channel_count, description: config })
             configured = true
           }
+
           decoder.decode(new EncodedAudioChunk({ type: "key", timestamp: Math.round(sample.cts * 1_000_000 / sample.timescale), duration: Math.round(sample.duration * 1_000_000 / sample.timescale), data: sample.data }))
           extracted++
         }
+
         mp4.releaseUsedSamples(id, samples[samples.length - 1].number + 1)
       }
       mp4.setExtractionOptions(audioTrack.id, undefined, { nbSamples: 32 })
       offset = mp4.seek(0, false).offset
       mp4.start()
+
       while (offset < file.size && extracted < audioTrack.nb_samples) {
         const end = Math.min(offset + READ_BYTES, file.size)
         const buffer = await file.slice(offset, end).arrayBuffer() as MP4BoxBuffer
@@ -79,14 +87,17 @@ export async function transcodeM4a(file: File, kbps: number, onProgress?: (value
         if (parseError) throw new Error(parseError)
         if (configured) await decoder.flush()
         if (decoderError) throw decoderError
+
         if (packets.length) {
           chunks.push(new Blob(packets, { type: "audio/mpeg" }))
           packets = []
         }
+
         offset = end
         onProgress?.(Math.min(99, Math.max(1, Math.round(extracted / audioTrack.nb_samples * 100))))
         await new Promise(resolve => setTimeout(resolve, 0))
       }
+
       if (extracted !== audioTrack.nb_samples || !configured || !encoder) throw new Error("The M4A audio is incomplete or unreadable.")
       packets.push(...(encoder as StreamingMp3Encoder).flush())
       if (packets.length) chunks.push(new Blob(packets, { type: "audio/mpeg" }))

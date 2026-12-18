@@ -7,11 +7,13 @@ import { getMp3AudioBytes, getSongDownloadFilename } from "@/libs/mp3Tags"
 
 async function getCoverMetadata(image: Blob): Promise<Pick<Id3Metadata, "artData" | "artMime">> {
   if (!image.size) throw new Error("The cover image download returned an empty file.")
+
   if (["image/jpeg", "image/png"].includes(image.type)) {
     return { artData: new Uint8Array(await image.arrayBuffer()), artMime: image.type }
   }
   // MP3 players commonly support JPEG and PNG covers. Convert other uploaded image formats.
   const imageUrl = URL.createObjectURL(image)
+
   try {
     const picture = new Image()
     picture.src = imageUrl
@@ -38,9 +40,11 @@ export async function downloadSong(song: Song, playlistTitle: string, onProgress
   const body = await readJsonBody<{ url?: string }>(response, `Audio download for song ${song.id}`)
   if (!body.url) throw new Error(`Audio download for song ${song.id} returned no audio address.`)
   const audioResponse = await fetch(body.url)
+
   if (!audioResponse.ok) {
     throw new Error(await readHttpError(audioResponse, `Audio file for song ${song.id}`))
   }
+
   const audioFile = await audioResponse.blob()
   if (!audioFile.size) throw new Error("The audio download returned an empty file.")
   onProgress(20)
@@ -48,6 +52,7 @@ export async function downloadSong(song: Song, playlistTitle: string, onProgress
   const { parseBlob, selectCover } = await import("music-metadata")
   const source = await parseBlob(audioFile).catch(() => null)
   const sourceCover = selectCover(source?.common.picture)
+
   const metadata: Id3Metadata = {
     title: song.title,
     artist: song.author,
@@ -60,7 +65,9 @@ export async function downloadSong(song: Song, playlistTitle: string, onProgress
     artData: null,
     artMime: "image/jpeg",
   }
+
   const coverUrl = getSupabasePublicUrl("images", song.image_path)
+
   try {
     if (coverUrl) {
       const coverResponse = await fetch(coverUrl)
@@ -73,9 +80,11 @@ export async function downloadSong(song: Song, playlistTitle: string, onProgress
     if (!sourceCover) throw error
     Object.assign(metadata, await getCoverMetadata(new Blob([sourceCover.data], { type: sourceCover.format })))
   }
+
   onProgress(30)
 
   let mp3File: Blob
+
   if (song.song_path.toLowerCase().endsWith(".m4a")) {
     const { encodeMp3 } = await import("@/app/(site)/slow-and-reverb/lib/encodeMp3")
     // Offline decoding leaves the main player's AudioContext and playback untouched.

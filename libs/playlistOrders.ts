@@ -4,6 +4,7 @@ import { commerceAdmin as admin } from "@/libs/commerceAdmin"
 export async function reservePlaylistOrder(userId: string, playlist: { id: string; title: string; slug: string }, price: number) {
   const active = () => admin.from("19_playlist_orders").select("*")
     .eq("user_id", userId).eq("playlist_id", playlist.id).in("status", ["pending", "paid", "suspended"]).maybeSingle()
+
   const existing = await active()
   if (existing.error) throw existing.error
   if (existing.data) return existing.data

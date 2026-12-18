@@ -8,12 +8,14 @@ const engine = vi.hoisted(() => ({
   sounds: new Map<string, unknown>(),
   listeners: new Map<string, { onplay: (id: number) => void; onpause: () => void; onloaderror: (id: number, error: unknown) => void }>(),
 }))
+
 vi.mock("use-sound", () => ({
   default: (url: string, listeners: { onplay: (id: number) => void; onpause: () => void; onloaderror: (id: number, error: unknown) => void }) => {
     engine.listeners.set(url, listeners)
     return [() => {}, { sound: engine.sounds.get(url) }]
   },
 }))
+
 vi.mock("@/hooks/usePlayOnPhone", () => ({ default: () => ({ postNowPlaying() {}, volumeForHowl: (volume: number) => volume }) }))
 vi.mock("@/hooks/usePreloadNextTrack", () => ({ default: () => {} }))
 vi.mock("@/components/MediaItem", () => ({ default: () => null }))
@@ -25,6 +27,7 @@ const song = { id: "1", title: "Test song", author: "Artist", user_id: "owner", 
 
 function createSound(url: string) {
   let playing = false
+
   const sound = {
     play: vi.fn(),
     playing: () => playing,
@@ -42,6 +45,7 @@ function createSound(url: string) {
       engine.listeners.get(url)?.onpause()
     },
   }
+
   engine.sounds.set(url, sound)
   return sound
 }
@@ -58,6 +62,7 @@ afterEach(() => {
 })
 
 const pauseSources = test.each(["player button", "native audio pause"])
+
 pauseSources("%s keeps the track paused after a remount until Play is pressed", async source => {
   const first = createSound("original.mp3")
   const next = createSound("refreshed.mp3")
@@ -72,6 +77,7 @@ pauseSources("%s keeps the track paused after a remount until Play is pressed", 
   } else {
     act(first.onpause)
   }
+
   expect(usePlayer.getState().playbackCommand).toBe("pause")
 
   await act(async () => { view.rerender(renderPlayer("refreshed.mp3")) })

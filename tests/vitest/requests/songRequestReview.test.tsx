@@ -13,9 +13,21 @@ const listenerQuota: SongRequestQuota = { user_id: "listener", remaining: 3, res
 const otherQuota: SongRequestQuota = { ...listenerQuota, user_id: "other", remaining: 2 }
 const quotas = { listener: listenerQuota, other: otherQuota }
 const requests: SongRequestReviewItem[] = [
-  { id: "one", title: "First track", user_id: "listener" },
-  { id: "two", title: "Second track", user_id: "listener" },
-  { id: "three", title: "Other track", user_id: "other" },
+  {
+    id: "one",
+    title: "First track",
+    user_id: "listener"
+  },
+  {
+    id: "two",
+    title: "Second track",
+    user_id: "listener"
+  },
+  {
+    id: "three",
+    title: "Other track",
+    user_id: "other"
+  },
 ].map(item => ({
   ...item, author: "Artist", audio_url: null, submitted_at: "2026-11-25T12:00:00Z",
   published_at: null, published_song_id: null, submitter: item.user_id === "listener" ? "Listener" : "Other listener", media: null,
@@ -210,8 +222,16 @@ test("a lost reset response recovers the saved allowance without resetting again
 })
 
 const testNewAllowance = test.each([
-  { event: "a reset", resetAt: "2026-11-27T12:00:00Z", nextMonth: listenerQuota.resets_at },
-  { event: "the next UTC month", resetAt: null, nextMonth: "2027-01-01T00:00:00Z" },
+  {
+    event: "a reset",
+    resetAt: "2026-11-27T12:00:00Z",
+    nextMonth: listenerQuota.resets_at
+  },
+  {
+    event: "the next UTC month",
+    resetAt: null,
+    nextMonth: "2027-01-01T00:00:00Z"
+  },
 ])
 
 testNewAllowance("$event updates the current allowance even if a stale queue includes the reviewed card", async ({ resetAt, nextMonth }) => {

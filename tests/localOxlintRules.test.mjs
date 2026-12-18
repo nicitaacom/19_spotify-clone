@@ -10,6 +10,7 @@ import plugin from "../oxlint-rules/index.js"
 function lint(rule, code, errors, { cwd, ...options } = {}) {
   const tester = new RuleTester({ cwd })
   const sample = { code, filename: "components/EditSongModal.jsx", ...options }
+
   tester.run(rule, plugin.rules[rule], {
     valid: errors.length ? [] : [sample],
     invalid: errors.length ? [{ ...sample, errors }] : [],
@@ -51,11 +52,16 @@ test("declaration and function counts are independent of line breaks", () => {
     "return <div>{third()}</div>",
     "}",
   ]
+
   for (const separator of ["\n", " "]) {
     lint("no-endless-consts-fns-blob", lines.join(separator), [
-      { messageId: "tooManyDeclarations", data: { component: "EditSongModal", count: 3, limit: 2 } },
+      {
+        messageId: "tooManyDeclarations",
+        data: { component: "EditSongModal", count: 3, limit: 2 }
+      },
     ], { options: [{ maxDeclarations: 2 }] })
   }
+
   lint("no-endless-consts-fns-blob", lines.join("\n"), [])
 })
 
@@ -74,6 +80,7 @@ test("effects that fetch and set state or log validation prompt a useSet hook", 
       return <div />
     }
   `
+
   lint("use-smth-hook", code, [
     { messageId: "preferSetHookFetch" }, { messageId: "preferSetHookValidation" },
   ])
@@ -90,8 +97,12 @@ test("a hook that sets state in an effect and returns isSkeleton uses the useSet
       return { isSkeleton: false }
     }
   `
+
   lint("use-smth-hook", code, [
-    { messageId: "setHookWrongName", data: { hook: "useSongs", suggestion: "useSetSongs" } },
+    {
+      messageId: "setHookWrongName",
+      data: { hook: "useSongs", suggestion: "useSetSongs" }
+    },
   ], { filename: "hooks/useSongs.mjs" })
 })
 
@@ -109,6 +120,7 @@ test("async handlers suggest the component's handlers hook across declaration st
       return { save }
     }
   `
+
   lint("use-smth-hook", code, ["addToCurrentPlaylist", "removeFromPlaylist", "save"].map(
     handler => `Create useEditSongModalHandlers and move ${handler} into it.`,
   ))
@@ -137,9 +149,11 @@ test("the project config loads the local plugin and warns on derived hook argume
   const cwd = mkdtempSync(join(tmpdir(), "oxlint-config-"))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   writeFileSync(join(cwd, "package.json"), "{}")
+
   writeFileSync(join(cwd, "Example.tsx"),
     'import { usePlaylist } from "@/hooks/usePlaylist"; export function Example({ path }) { const slug = path.trim(); usePlaylist(slug); return <div /> }',
   )
+
   const root = join(import.meta.dirname, "..")
   const output = execFileSync(process.execPath, [
     join(root, "node_modules/oxlint/bin/oxlint"), "-c", join(root, ".oxlintrc.json"), "-f", "json", "Example.tsx",

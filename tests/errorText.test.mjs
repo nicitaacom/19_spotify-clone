@@ -9,9 +9,11 @@ async function compile(path) {
   }).outputText
   const compiledModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)
+
   executeModule(() => {
     throw new Error("unexpected import")
   }, compiledModule, compiledModule.exports)
+
   return compiledModule.exports
 }
 
@@ -58,6 +60,7 @@ test("error text keeps the name, message, cause, and database code", () => {
   error.cause = cause
   error.code = "23505"
   error.details = "Key already exists."
+
   assert.equal(
     errorText(error),
     "PostgrestError: insert rejected. code 23505. Key already exists. Cause: SocketError: connection reset.",

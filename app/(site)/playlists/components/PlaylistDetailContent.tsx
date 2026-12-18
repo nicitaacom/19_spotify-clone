@@ -45,15 +45,18 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
   const locked = song.can_play === false
   const adminUnlock = isAdminUnlocked(song, canManage)
   let label = "Free"
+
   if (song.access_unavailable) label = "Unavailable"
   else if (locked && song.login_required) label = "Sign in"
   else if (locked && song.is_paid) label = "Paid"
   else if (locked) label = "Unavailable"
   else if (adminUnlock) label = "UNLOCKED - ADMIN"
   else if (song.is_paid) label = "Unlocked"
+
   const open = label === "Free" || label === "Unlocked" || adminUnlock
   const Icon = label === "Sign in" ? MdLogin : open ? FiUnlock : FiLock
   let tone = "border-white/10 bg-white/5 text-neutral-400"
+
   if (adminUnlock) tone = "border-sky-400/40 bg-sky-500/15 text-sky-100"
   else if (open) tone = "border-neon/30 bg-neon/10 text-neon"
   else if (label === "Paid") tone = "border-amber-400/30 bg-amber-500/10 text-amber-200"
@@ -177,6 +180,7 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
 function usePlaylistOrderSync(orderedSongs: PlaylistSongWithSong[], playlistId: string) {
   const playlistOrderKey = orderedSongs.map(item => item.song_id).join("\0")
   const seenPlaylistOrderKey = useRef(playlistOrderKey)
+
   useEffect(() => {
     if (seenPlaylistOrderKey.current === playlistOrderKey) return
     seenPlaylistOrderKey.current = playlistOrderKey
@@ -184,10 +188,12 @@ function usePlaylistOrderSync(orderedSongs: PlaylistSongWithSong[], playlistId: 
     if (player.sourcePlaylistId !== playlistId) return
     const songsById = new Map(player.songs.map(song => [String(song.id), song]))
     const nextSongs: Song[] = []
+
     for (const item of orderedSongs) {
       const song = songsById.get(String(item.song_id))
       if (song) nextSongs.push(song)
     }
+
     const nextIds = nextSongs.map(song => String(song.id))
     const sameOrder = nextIds.length === player.ids.length && nextIds.every((id, index) => id === player.ids[index])
     if (!sameOrder) usePlayer.setState({ songs: nextSongs, ids: nextIds })
@@ -223,12 +229,14 @@ function usePlaylistSongQuery(
   onPlay: (id: string, autoplay?: boolean) => Promise<void>,
 ) {
   const playedQueryId = useRef("")
+
   useEffect(() => {
     if (sourcePlaylistId !== playlistId) return
     const id = String(activeId ?? "")
     if (!id || !queue.some(song => String(song.id) === id)) return
     rememberPlaylistSong(playlistId, id)
   }, [activeId, playlistId, queue, sourcePlaylistId])
+
   useEffect(() => {
     const id = songId.trim()
     if (!id || deletedIds.has(id)) return
@@ -239,10 +247,12 @@ function usePlaylistSongQuery(
     if (isReloadedSongLink(id)) return
     playedQueryId.current = id
     const inPlaylist = queue.some(song => String(song.id) === id)
+
     if (!inPlaylist) {
       toast.error(`Song ${id} is not in this playlist.`)
       return
     }
+
     rememberPlaylistSong(playlistId, id)
     void onPlay(id, false)
   }, [activeId, deletedIds, onPlay, playlistId, queue, songId])
@@ -281,10 +291,12 @@ export default function PlaylistDetailContent({
   const activeDrag = useRef<ActiveDrag | null>(null)
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null)
   usePlaylistOrderSync(orderedSongs, playlist.id)
+
   if (playlist.songs !== sourceSongs) {
     setSourceSongs(playlist.songs)
     setOrderedSongs(playlist.songs)
   }
+
   useEffect(() => { orderRef.current = orderedSongs }, [orderedSongs])
   const queue = useMemo(() => {
     const songs = orderedSongs.filter(item => !deletedIds.has(String(item.song_id))).map(item => item.song)
@@ -292,12 +304,14 @@ export default function PlaylistDetailContent({
     return [...songs].sort((a, b) => shuffleSeed.indexOf(a.id) - shuffleSeed.indexOf(b.id))
   }, [orderedSongs, shuffle, shuffleSeed, deletedIds])
   const commerce = playlist.commerce
+
   const handleLockedSong = (id: string) => {
     const song = queue.find(item => item.id === id)
     if (!song?.is_paid) return false
     setPurchaseModalOpen(true)
     return true
   }
+
   const onPlay = useOnPlay(queue, handleLockedSong, playlist.id)
   const player = usePlayer()
   usePlaylistSongQuery(player.activeId, player.sourcePlaylistId, playlist.id, queue, songId, deletedIds, onPlay)
@@ -327,12 +341,14 @@ export default function PlaylistDetailContent({
     const anchor = remaining[movingUp ? dragPreview.destination : dragPreview.destination - 1]
     return anchor ? { songId: anchor.song_id, edge: movingUp ? "top" as const : "bottom" as const } : null
   }, [dragPreview, orderedSongs])
+
   const persistOrder = async (previous: PlaylistSongWithSong[]) => {
     if (savingOrderRef.current) return
     const current = orderRef.current
     if (current.every((item, index) => item.song_id === previous[index]?.song_id)) return
     savingOrderRef.current = true
     setSavingOrder(true)
+
     try {
       const response = await fetch(`/api/playlists/${playlist.id}/order`, {
         method: "PATCH",
@@ -340,6 +356,7 @@ export default function PlaylistDetailContent({
         body: JSON.stringify({ songIds: current.map(item => item.song_id) }),
       })
       const bodyText = await response.text()
+
       if (!response.ok) {
         throw new Error(httpErrorMessage({
           action: "Save playlist order",
@@ -350,6 +367,7 @@ export default function PlaylistDetailContent({
           contentType: response.headers.get("content-type") ?? "",
         }))
       }
+
       router.refresh()
     } catch (error) {
       orderRef.current = previous
@@ -361,34 +379,40 @@ export default function PlaylistDetailContent({
       setSavingOrder(false)
     }
   }
+
   const moveSong = (songId: string, direction: number) => {
     if (savingOrderRef.current || query.trim()) return
     const previous = orderRef.current
     const index = previous.findIndex(item => item.song_id === songId)
     const destination = index + direction
     if (index < 0 || destination < 0 || destination >= previous.length) return
-    const next = [...previous]
-    ;[next[index], next[destination]] = [next[destination], next[index]]
+    const next = [...previous];
+    [next[index], next[destination]] = [next[destination], next[index]]
     orderRef.current = next
     setOrderedSongs(next)
     persistOrder(previous)
   }
+
   const getDropIndex = (source: number, clientY: number) => {
     const rows = listRef.current?.children
     if (!rows || rows.length !== orderRef.current.length) return source
     // The dragged row stays in place. Search the other rows' midpoints for its insertion slot.
     let first = 0
     let last = rows.length - 1
+
     while (first < last) {
       const middle = Math.floor((first + last) / 2)
       const row = rows.item(middle >= source ? middle + 1 : middle)
       if (!(row instanceof HTMLElement)) return source
       const bounds = row.getBoundingClientRect()
+
       if (clientY > bounds.top + bounds.height / 2) first = middle + 1
       else last = middle
     }
+
     return first
   }
+
   const startDrag = (event: PointerEvent<HTMLButtonElement>, songId: string) => {
     if (!canManage || savingOrderRef.current || query.trim() || event.button !== 0 || !event.isPrimary) return
     const source = orderRef.current.findIndex(item => item.song_id === songId)
@@ -396,6 +420,7 @@ export default function PlaylistDetailContent({
     event.currentTarget.setPointerCapture(event.pointerId)
     activeDrag.current = { songId, source, pointerId: event.pointerId, startY: event.clientY, moved: false, initialOrder: orderRef.current }
   }
+
   const updateDrag = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = activeDrag.current
     if (!drag || drag.pointerId !== event.pointerId) return
@@ -403,10 +428,12 @@ export default function PlaylistDetailContent({
     drag.moved = true
     event.preventDefault()
     const destination = getDropIndex(drag.source, event.clientY)
+
     setDragPreview(previous => previous?.songId === drag.songId && previous.destination === destination
       ? previous
       : { songId: drag.songId, destination })
   }
+
   const stopDrag = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = activeDrag.current
     if (!drag || drag.pointerId !== event.pointerId) return
@@ -423,11 +450,13 @@ export default function PlaylistDetailContent({
     setOrderedSongs(next)
     persistOrder(previous)
   }
+
   const cancelDrag = (event: PointerEvent<HTMLButtonElement>) => {
     if (activeDrag.current?.pointerId !== event.pointerId) return
     activeDrag.current = null
     setDragPreview(null)
   }
+
   const editSong = (song: Song) => {
     editSongModal.onOpen(song, updated => {
       const next = orderRef.current.map(item => item.song_id === updated.id ? { ...item, song: updated } : item)
@@ -435,18 +464,22 @@ export default function PlaylistDetailContent({
       setOrderedSongs(next)
     }, playlist.id, { id: playlist.id, slug: playlist.slug, title: playlist.title, canRemove: canManage })
   }
+
   const handleDeletedSong = (deletedId: string) => {
     const next = orderRef.current.filter(item => String(item.song_id) !== deletedId)
     orderRef.current = next
     setOrderedSongs(next)
   }
+
   const removeSong = async (song: Song) => {
     if (savingOrderRef.current || removingSongId) return
     if (!window.confirm(`Remove "${song.title}" from this playlist? The song will remain in the library and other playlists.`)) return
     setRemovingSongId(song.id)
+
     try {
       const response = await fetch(`/api/playlists/${playlist.id}/songs/${song.id}`, { method: "DELETE" })
       const bodyText = await response.text()
+
       if (!response.ok) {
         throw new Error(httpErrorMessage({
           action: "Remove song from playlist",
@@ -457,6 +490,7 @@ export default function PlaylistDetailContent({
           contentType: response.headers.get("content-type") ?? "",
         }))
       }
+
       const next = orderRef.current.filter(item => item.song_id !== song.id)
       orderRef.current = next
       setOrderedSongs(next)
@@ -468,17 +502,21 @@ export default function PlaylistDetailContent({
       setRemovingSongId(null)
     }
   }
+
   const toggleShuffle = () => {
     if (shuffle) {
       setShuffle(false)
       return
     }
+
     if (!window.confirm("Mix these songs into a random order?")) return
     const ids = orderedSongs.map(item => item.song.id)
+
     for (let i = ids.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[ids[i], ids[j]] = [ids[j], ids[i]]
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j], ids[i]]
     }
+
     setShuffleSeed(ids)
     setShuffle(true)
   }

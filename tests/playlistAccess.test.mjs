@@ -19,6 +19,7 @@ function setup(rpc) {
     "@/libs/commerceRules": {}, "@/libs/lockedSongTitle": {},
     "@/libs/librarySchema": librarySchema,
   }
+
   const loaded = { exports: {} }
   const evaluateModule = new Function("require", "module", "exports", compiled)
   evaluateModule(name => dependencies[name], loaded, loaded.exports)

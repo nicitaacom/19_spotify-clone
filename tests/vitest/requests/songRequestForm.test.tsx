@@ -16,6 +16,7 @@ afterEach(() => {
 
 test("retrying a lost submit response reuses the completed draft without uploading again", async () => {
   const BrowserFormData = FormData
+
   vi.stubGlobal("FormData", class extends BrowserFormData {
     constructor(form?: HTMLFormElement) {
       super(form)
@@ -26,6 +27,7 @@ test("retrying a lost submit response reuses the completed draft without uploadi
       }
     }
   })
+
   const quota = { user_id: "listener", remaining: 5, resets_at: "2027-01-01T00:00:00Z", last_reset_at: null }
   const updatedQuota = { ...quota, remaining: 4 }
   const json = (data: unknown) => new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } })
@@ -40,6 +42,7 @@ test("retrying a lost submit response reuses the completed draft without uploadi
         audio_path: "listener/audio.m4a", cover_path: "listener/cover.png", audio_uploaded: false, cover_uploaded: false,
       } })
     }
+
     if (url === "/api/song-requests") return json({ quota: submissions ? updatedQuota : quota, draft: null })
     expect(url).toBe(`/api/song-requests/${draftId}`)
     expect(init?.method).toBe("POST")

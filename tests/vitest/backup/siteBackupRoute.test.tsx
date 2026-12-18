@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import { GET, POST } from "@/app/api/backup/site/[[...parts]]/route"
 
 const requireOwner = vi.hoisted(() => vi.fn())
+
 vi.mock("@/libs/commerceHttp", () => ({
   requireCommerceUser: requireOwner,
   privateNoStore: { "Cache-Control": "private, no-store" },

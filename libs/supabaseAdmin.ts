@@ -53,12 +53,14 @@ const upsertPriceRecord = async (price: Stripe.Price) => {
 const createOrRetrieveCustomer = async ({ email, uuid }: { email: string; uuid: string }) => {
   const { data, error } = await supabaseAdmin.from("19_customers").select("stripe_customer_id").eq("id", uuid).maybeSingle()
   if (error) throw error
+
   if (!data?.stripe_customer_id) {
     const customerData: { metadata: { supabaseUUID: string }; email?: string } = {
       metadata: {
         supabaseUUID: uuid,
       },
     }
+
     if (email) customerData.email = email
     const customer = await stripe.customers.create(customerData, { idempotencyKey: `customer-${uuid}` })
     const { error: supabaseError } = await supabaseAdmin
@@ -68,6 +70,7 @@ const createOrRetrieveCustomer = async ({ email, uuid }: { email: string; uuid: 
     console.log(`New customer created and inserted for ${uuid}.`)
     return customer.id
   }
+
   return data.stripe_customer_id
 }
 

@@ -18,7 +18,13 @@ test("one archive contains audio from multiple entitlement pages and skips unava
     switch (path) {
       case "/api/backup/songs?after=0&inventory=1":
         return new Response(JSON.stringify({ nextAfter: 2, files: [
-          { id: 1, names: ["Songs/free/02-free.mp3", "Songs/mix/01-free.mp3"] }, { id: 2, names: ["Songs/free/01-unavailable.mp3"] },
+          {
+            id: 1,
+            names: ["Songs/free/02-free.mp3", "Songs/mix/01-free.mp3"]
+          }, {
+            id: 2,
+            names: ["Songs/free/01-unavailable.mp3"]
+          },
         ] }))
       case "/api/backup/songs?after=2&inventory=1":
         return new Response(JSON.stringify({ nextAfter: 3, files: [] }))
@@ -39,9 +45,11 @@ test("one archive contains audio from multiple entitlement pages and skips unava
   const [blob, fileName] = downloadBlob.mock.calls[0]
   expect(fileName).toMatch(/^playable-songs-.*\.tar\.gz$/)
   const entries = parseTar(gunzipSync(Buffer.from(await blob.arrayBuffer())))
+
   expect(Array.from(entries, ([name, bytes]) => [name, bytes.toString()])).toEqual([
     ["Songs/free/02-free.mp3", "First audio"], ["Songs/mix/01-free.mp3", "First audio"], ["Songs/Other Songs/4-purchased.m4a", "Second audio"],
   ])
+
   expect(onProgress).toHaveBeenLastCalledWith({ downloaded: 2, skipped: 2, total: 4 })
   expect(requests.mock.calls.filter(([url]) => url.endsWith("/first"))).toHaveLength(1)
 })
@@ -96,11 +104,13 @@ test("canceling a pending request aborts the selected file", async () => {
   const abort = vi.fn()
   const close = vi.fn()
   mockFilePicker({ abort, close })
+
   vi.stubGlobal("fetch", vi.fn((_path: string, options: RequestInit) => new Promise((_resolve, reject) => {
     const signal = options.signal!
     signal.addEventListener("abort", () => reject(signal.reason), { once: true })
     requested.resolve()
   })))
+
   const controller = new AbortController()
   const transfer = exportPlayableSongs(vi.fn(), controller.signal)
   const completion = expect(transfer).rejects.toMatchObject({ name: "AbortError" })

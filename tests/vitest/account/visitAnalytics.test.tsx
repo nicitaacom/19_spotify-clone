@@ -7,11 +7,14 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => ({ get: () => ({ value: "fixture" }) }),
 }))
+
 vi.mock("@/app/utils/deviceIdCookie", () => ({ decryptDeviceId: () => "fixture", DEVICE_ID_COOKIE_NAME: "fixture" }))
 vi.mock("@/app/utils/deviceId", () => ({ isValidDeviceId: () => true, encodeDeviceId: () => "encoded-fixture" }))
+
 vi.mock("@/libs/supabaseServer", () => ({
   createServerComponentClient: async () => ({ auth: { getSession: async () => ({ data: { session: null } }) } }),
 }))
+
 vi.mock("@/libs/supabaseAdmin", () => ({ supabaseAdmin: {
   from: () => {
     const query = {
@@ -19,6 +22,7 @@ vi.mock("@/libs/supabaseAdmin", () => ({ supabaseAdmin: {
       maybeSingle: async () => ({ data: null, error: { code: "PGRST205", message: "Could not find public.utm_stats" } }),
       insert: fixture.insert,
     }
+
     return query
   },
 } }))
@@ -26,6 +30,7 @@ vi.mock("@/libs/supabaseAdmin", () => ({ supabaseAdmin: {
 test("a catalog without optional visit analytics skips inserts and warns once", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
   const error = vi.spyOn(console, "error").mockImplementation(() => {})
+
   try {
     const result = await trackVisitAction(null)
     expect(result).toEqual({ storedDeviceId: "encoded-fixture" })

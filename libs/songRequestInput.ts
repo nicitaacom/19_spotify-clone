@@ -64,27 +64,32 @@ export function songRequestFileType(kind: SongRequestAssetKind, file: File | nul
   if (!file || !type || file.size < 1 || file.size > songRequestAssetRules[kind].maxBytes) throw invalidFile(kind)
   const browserType = file.type.toLowerCase()
   const knownAudioAlias = (extension === "m4a" && browserType === "audio/x-m4a") || (extension === "mp3" && browserType === "audio/mp3")
+
   if (browserType && browserType !== type && browserType !== "application/octet-stream" && !knownAudioAlias) {
     throw invalidFile(kind)
   }
+
   return { extension, type }
 }
 
 function parseAudioUrl(value: unknown) {
   if (value == null || (typeof value === "string" && !value.trim())) return null
   if (typeof value !== "string") throw new Error("Enter a valid HTTPS audio URL.")
+
   try {
     const url = new URL(value.trim())
     if (url.protocol === "https:" && !url.username && !url.password && url.href.length <= SONG_REQUEST_URL_LIMIT) return url.href
   } catch {
     // Invalid URLs use the same form message as unsupported URLs.
   }
+
   throw new Error("Enter a valid HTTPS audio URL.")
 }
 
 export function parseSongRequestInput(body: Record<string, unknown>) {
   const title = typeof body.title === "string" ? body.title.trim() : ""
   const author = typeof body.author === "string" ? body.author.trim() : ""
+
   if (!title || !author || title.length > SONG_REQUEST_TITLE_LIMIT || author.length > SONG_REQUEST_TITLE_LIMIT) {
     throw new Error(`Enter a title and artist of up to ${SONG_REQUEST_TITLE_LIMIT} characters each.`)
   }

@@ -7,6 +7,7 @@ registerHooks({
     if (specifier === "@/libs/errorText") {
       return nextResolve(new URL("../libs/errorText.ts", import.meta.url).href, context)
     }
+
     return nextResolve(specifier, context)
   },
 })

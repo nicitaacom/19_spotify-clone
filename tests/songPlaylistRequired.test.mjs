@@ -12,10 +12,12 @@ async function readModule(modulePath, dependencies = {}) {
   }).outputText
   const compiledModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", compiled)
+
   executeModule(name => {
     assert.ok(name in dependencies, name)
     return dependencies[name]
   }, compiledModule, compiledModule.exports)
+
   return compiledModule.exports
 }
 
@@ -27,19 +29,25 @@ const tags = await readModule("../libs/songTags.ts", { "../config/music-tags.mjs
 
 test("a song in no playlist is rejected before the song row changes", async () => {
   const updates = []
+
   const songQuery = {
     select: () => songQuery,
     eq: () => songQuery,
     limit: () => songQuery,
     maybeSingle: async () => ({ data: { user_id: "administrator", image_path: null }, error: null }),
-    update: values => ({ eq: async () => { updates.push(values); return { error: null } } }),
+    update: values => ({ eq: async () => {
+      updates.push(values);
+      return { error: null }
+    } }),
   }
+
   const emptyPlaylistQuery = {
     select: () => emptyPlaylistQuery,
     eq: () => emptyPlaylistQuery,
     limit: () => emptyPlaylistQuery,
     maybeSingle: async () => ({ data: null, error: null }),
   }
+
   const edit = await readModule(songsRoute, {
     "next/server": { NextResponse },
     "@/libs/songTags": tags,
@@ -55,6 +63,7 @@ test("a song in no playlist is rejected before the song row changes", async () =
     "@/libs/playlistAccess": { getSongAccess: () => {} },
     "@/libs/storageObjectPath": {}, "@/libs/imageFiles": {},
   })
+
   for (const body of [{ title: "Song", author: "Artist" }, { tags: ["ambient"] }]) {
     const response = await edit.PATCH(new Request("https://music.jokik.fi/api/songs/7", {
       method: "PATCH",
@@ -64,5 +73,6 @@ test("a song in no playlist is rejected before the song row changes", async () =
     assert.equal(response.status, 400)
     assert.equal((await response.json()).error, "Add this song to a playlist first.")
   }
+
   assert.equal(updates.length, 0)
 })

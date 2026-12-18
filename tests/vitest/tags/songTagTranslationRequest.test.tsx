@@ -1,7 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { requestTagTranslations } from '@/libs/requestTagTranslations.mjs'
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs()
+})
 
 test('the model is told how many translation slots remain', async () => {
   vi.stubEnv('OPENAI_API_KEY', 'test-placeholder')

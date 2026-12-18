@@ -15,7 +15,11 @@ import useDeletedSongs from '@/hooks/useDeletedSongs'
 
 const song = { id: '17', title: 'Target song', author: 'Artist', user_id: 'owner', song_path: '', image_path: '' } as Song
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); useDeletedSongs.setState({ ids: new Set() }) })
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  useDeletedSongs.setState({ ids: new Set() })
+})
 
 test('permanent song deletion requires the exact confirmation phrase and resets after cancellation', async () => {
   const request = vi.fn(async () => new Response('{}', { status: 200 }))

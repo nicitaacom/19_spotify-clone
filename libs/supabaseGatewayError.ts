@@ -16,6 +16,7 @@ export function logSupabaseServiceRoleRejected(): void {
   if (loggedServiceRoleRejection) return
   loggedServiceRoleRejection = true
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "(NEXT_PUBLIC_SUPABASE_URL is empty)"
+
   console.error(
     `Supabase at ${url} rejected SUPABASE_SERVICE_ROLE_KEY (401 Unauthorized). ` +
       "The key in .env.local is for a different project than NEXT_PUBLIC_SUPABASE_URL. " +

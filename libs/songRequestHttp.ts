@@ -23,9 +23,11 @@ export function songRequestUnavailableMessage(error: unknown) {
 
 export function songRequestError(error: unknown) {
   const failure = error as { code?: string; message?: string } | null
+
   if (failure?.code === "PT404" || failure?.code === "PT409") {
     return songRequestJson({ error: failure.message }, Number(failure.code.slice(2)))
   }
+
   console.error("Song request operation failed", errorText(error))
   return songRequestJson({ error: songRequestUnavailableMessage(error) }, isSongRequestSchemaMissing(error) ? 503 : 500)
 }

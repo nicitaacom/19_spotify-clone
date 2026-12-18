@@ -5,10 +5,20 @@ const fixture = vi.hoisted(() => ({ access: vi.fn(), getImages: vi.fn() }))
 
 vi.mock("@/libs/supabaseServer", () => ({
   createServerComponentClient: async () => ({ from: () => ({ select: () => ({ in: () => ({ order: async () => ({ data: [
-    { playlist_id: "playlist", song_id: 1, position: 0 }, { playlist_id: "playlist", song_id: 2, position: 1 },
+    {
+      playlist_id: "playlist",
+      song_id: 1,
+      position: 0
+    }, {
+      playlist_id: "playlist",
+      song_id: 2,
+      position: 1
+    },
   ] }) }) }) }) }),
 }))
+
 vi.mock("@/libs/commerceAdmin", () => ({ commerceAdmin: { from: () => ({ select: () => ({ in: fixture.getImages }) }) } }))
+
 vi.mock("@/libs/playlistAccess", async () => {
   const { isLibrarySchemaMissing } = await import("@/libs/librarySchema")
   return { isCommerceSchemaMissing: isLibrarySchemaMissing, getSongAccess: fixture.access, getViewer: async () => ({ id: null, isOwner: false }) }

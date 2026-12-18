@@ -8,6 +8,7 @@ test("resolves restored bucket-relative paths against the target project", () =>
     buildSupabasePublicUrl("https://target-project.supabase.co/", "songs", "playlist/My Song.mp3"),
     "https://target-project.supabase.co/storage/v1/object/public/songs/playlist/My%20Song.mp3",
   )
+
   assert.equal(
     buildSupabasePublicUrl("https://target-project.supabase.co", "images", "nested/cover.png"),
     "https://target-project.supabase.co/storage/v1/object/public/images/nested/cover.png",

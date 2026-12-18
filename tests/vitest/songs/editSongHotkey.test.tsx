@@ -25,7 +25,19 @@ function openSong(song: Song, onUpdate: (updated: Song) => void, playlistId?: st
     mocks.currentPlaylist ? { ...mocks.currentPlaylist, canRemove: true } : null)
 }
 
-afterEach(() => { cleanup(); useEditSongModal.getState().onClose(); useAddToPlaylistModal.getState().onClose(); vi.unstubAllGlobals(); vi.restoreAllMocks(); mocks.pathname = '/'; mocks.currentPlaylist = null; mocks.similar = []; mocks.memberships = [{ id: 'p1', title: 'Playlist', slug: 'playlist', canRemove: true }]; mocks.add.mockReset(); mocks.translate.mockClear() })
+afterEach(() => {
+  cleanup();
+  useEditSongModal.getState().onClose();
+  useAddToPlaylistModal.getState().onClose();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  mocks.pathname = '/';
+  mocks.currentPlaylist = null;
+  mocks.similar = [];
+  mocks.memberships = [{ id: 'p1', title: 'Playlist', slug: 'playlist', canRemove: true }];
+  mocks.add.mockReset();
+  mocks.translate.mockClear()
+})
 
 test('saving an unchanged full list does not translate the tags again', async () => {
   const tags = Array.from({ length: 64 }, (_, index) => `tag${index}`)
@@ -104,10 +116,12 @@ test('updates the playlist list after adding from the picker without reloading i
   openSong({ id: '1', title: 'Song', author: 'Artist', tags: [], image_path: '', user_id: 'user1', song_path: '' } as Song, vi.fn())
   render(<EditSongModal />)
   await userEvent.click(screen.getByText('+ Add to playlist'))
+
   act(() => {
     useAddToPlaylistModal.getState().onAdded?.({ id: 'p2', slug: 'second', title: 'Second', visibility: 'private', updated_at: '' })
     useAddToPlaylistModal.getState().onClose()
   })
+
   expect(screen.getByRole('link', { name: 'Second' })).toBeTruthy()
   expect(request).not.toHaveBeenCalled()
 })
@@ -156,7 +170,11 @@ test('removes only the chosen playlist and keeps the song editable', async () =>
   mocks.memberships = [{ id: 'p1', title: 'First playlist', slug: 'first', canRemove: true }, { id: 'p2', title: 'Second playlist', slug: 'second', canRemove: true }]
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   const fetchMock = vi.fn(async (_url: string, options?: RequestInit) => {
-    if (options?.method === 'DELETE') { mocks.memberships = mocks.memberships.filter(item => item.id !== 'p1'); return new Response('{}', { status: 200 }) }
+    if (options?.method === 'DELETE') {
+      mocks.memberships = mocks.memberships.filter(item => item.id !== 'p1');
+      return new Response('{}', { status: 200 })
+    }
+
     return new Response(JSON.stringify({ song: { tags: [] } }), { status: 200 })
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -189,13 +207,16 @@ test('keeps membership on a failed removal and allows canceling', async () => {
 
 test('removing the last playlist leaves the song in the library and requires a playlist before saving', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
+
   vi.stubGlobal('fetch', vi.fn(async (_url: string, options?: RequestInit) => {
     if (options?.method === 'DELETE') {
       mocks.memberships = []
       return new Response('{}', { status: 200 })
     }
+
     return new Response(JSON.stringify({ song: { tags: [] } }), { status: 200 })
   }))
+
   openSong({ id: '1', title: 'Song', author: 'Artist', tags: [], image_path: '', user_id: 'user1', song_path: '' } as Song, vi.fn())
   render(<EditSongModal />)
   await userEvent.click(await screen.findByRole('button', { name: 'Remove from Playlist' }))
@@ -217,6 +238,7 @@ test('uses the saved global login requirement when updating the playlist row', a
   vi.stubGlobal('fetch', vi.fn(async (_url: string, options?: RequestInit) => options?.method === 'PATCH'
     ? new Response(JSON.stringify({ login_restricted: true }), { status: 200 })
     : new Response(JSON.stringify({ song: { tags: [] } }), { status: 200 })))
+
   const update = vi.fn()
   openSong({ id: '1', title: 'Song', author: 'Artist', tags: [], image_path: '', user_id: 'user1', song_path: '', requires_login: true, login_restricted: true } as Song, update, 'p1')
   render(<EditSongModal />)

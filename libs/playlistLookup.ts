@@ -12,11 +12,13 @@ export function choosePlaylistRow<T>(
   if (userRead.data) return { row: userRead.data, failure: null }
   if (retryRead?.data) return { row: retryRead.data, failure: null }
   if (adminRead.data) return { row: adminRead.data, failure: null }
+
   if (userRead.error && adminRead.error) {
     return {
       row: null,
       failure: `User client: ${userRead.error.message}. Admin client: ${adminRead.error.message}.`,
     }
   }
+
   return { row: null, failure: null }
 }

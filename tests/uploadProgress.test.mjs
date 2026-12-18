@@ -45,6 +45,7 @@ test("the button names the phase and keeps 100 off the label", () => {
     speed: "",
     timeLeft: "",
   }), "Reading audio… 99%")
+
   assert.equal(uploadButtonLabel({
     preparing: true,
     compressSizes: { fromBytes: 52 * 1024 * 1024, toBytes: 45.5 * 1024 * 1024 },
@@ -53,6 +54,7 @@ test("the button names the phase and keeps 100 off the label", () => {
     speed: "",
     timeLeft: "",
   }), "Converting 52.0 MB -> 45.5 MB… 37%")
+
   assert.equal(uploadButtonLabel({
     preparing: false,
     compressSizes: null,
@@ -61,6 +63,7 @@ test("the button names the phase and keeps 100 off the label", () => {
     speed: "4.9 MB/s",
     timeLeft: "about 12s",
   }), "Uploading… 45% · 4.9 MB/s · about 12s left")
+
   assert.equal(uploadButtonLabel({
     preparing: false,
     compressSizes: null,
@@ -69,6 +72,7 @@ test("the button names the phase and keeps 100 off the label", () => {
     speed: "4.9 MB/s",
     timeLeft: "about 8s",
   }), "Inserting song in DB… 94% · about 8s left")
+
   assert.equal(uploadButtonLabel({
     preparing: false,
     compressSizes: null,

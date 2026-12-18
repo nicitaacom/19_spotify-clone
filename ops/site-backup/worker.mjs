@@ -20,9 +20,11 @@ if (!secret || secret.length < 32) throw new Error("Set a strong SITE_BACKUP_WOR
 const keys = archiveKeys(process.env.SITE_BACKUP_KEY)
 const config = await readJson(process.env.SITE_BACKUP_CONFIG ?? "/etc/jokik-site-backup.json")
 const privatePath = /(?:^|\/)\.env\.local(?:[./]|$)/
+
 if (!isAbsolute(config.spool ?? "") || privatePath.test(config.spool) || !isAbsolute(config.composeFile ?? "") || privatePath.test(config.composeFile)) {
   throw new Error("Use dedicated absolute paths for the backup spool and Compose source.")
 }
+
 const composeSource = await realpath(config.composeFile)
 if (privatePath.test(composeSource)) throw new Error("Use the dedicated Supabase Compose source.")
 config.composeFile = composeSource
@@ -81,6 +83,7 @@ async function rollback(record) {
     await stack.stop(record.running)
     await writeJson(stack.overridePath, record.previous)
   }
+
   await stack.start(record.running)
   await endMaintenance()
 }
@@ -105,8 +108,10 @@ await (async () => {
     if (jobs.get(maintenance.jobId)?.stage === "restored") await endMaintenance()
     else await rollback(maintenance)
   }
+
   for (const job of jobs.values()) {
     if (job.stage === "uploading") await truncate(artifactPath(job), job.completed)
+
     if (!terminal.has(job.stage) && !resumable.has(job.stage)) {
       await stack.removeVolumes(job.staged ?? [])
       await update(job, { stage: "failed", error: "The backup service restarted. Start this operation again." })
@@ -127,8 +132,10 @@ async function fail(job, error) {
     EACCES: "The backup worker cannot access the configured data volumes or its work directory.",
     EPERM: "The backup worker cannot access the configured data volumes or its work directory.",
   }
+
   const message = error?.code ? messages[error.code] ?? "A backup input or output file could not be accessed." : error?.message
   await update(job, { stage: "failed", error: message || "The backup operation failed." })
+
   if (maintenance?.jobId !== job.id) {
     await stack.removeVolumes(job.staged ?? [])
     await clearJobFiles(job)
@@ -146,12 +153,14 @@ async function capture(job) {
   const parts = []
   const paths = []
   await journal(record)
+
   try {
     await stack.stop(running)
     await stack.checkShutdown(mounts)
     const sizes = await Promise.all(mounts.map(mount => volumeSize(mount.source)))
     await update(job, { stage: "capturing" })
     const onBytes = progress(job, sizes.reduce((sum, size) => sum + size, 0))
+
     for (const [index, mount] of mounts.entries()) {
       const path = join(jobDir(job), `${mount.key}.tar.gz`)
       const part = await packVolume(mount.source, path, onBytes)
@@ -161,6 +170,7 @@ async function capture(job) {
   } finally {
     await rollback(record)
   }
+
   await update(job, { stage: "packaging" })
   const total = parts.reduce((sum, part) => sum + part.size, 0)
   if (total + 65536 > sizeLimit) throw new Error("The snapshot exceeds the configured archive size limit.")
@@ -179,15 +189,19 @@ async function stage(job) {
   const reader = await readArchive(artifactPath(job), clearPath, keys, sizeLimit, progress(job, job.size))
   const { manifest } = reader
   const mounts = await stack.mounts()
+
   if (manifest.version !== 1 || typeof manifest.createdAt !== "string" || !Number.isFinite(Date.parse(manifest.createdAt)) || !Array.isArray(manifest.parts) || manifest.parts.length !== mounts.length) {
     throw new Error("This backup format or volume layout is incompatible with the destination.")
   }
+
   for (const [index, part] of manifest.parts.entries()) {
     const mount = mounts[index]
+
     if (part.key !== mount.key || part.image !== mount.image || !Number.isSafeInteger(part.size) || part.size <= 0 || !Number.isSafeInteger(part.rawSize) || part.rawSize < 0 || !/^[a-f0-9]{64}$/.test(part.sha256)) {
       throw new Error("The backup needs a destination with matching Supabase and storage images and volume layout.")
     }
   }
+
   const total = manifest.parts.reduce((sum, part) => sum + part.size, 0)
   if (reader.start + total !== reader.size) throw new Error("The archive volume sizes do not match its manifest.")
   const staged = await stack.newVolumes(job.id)
@@ -195,11 +209,13 @@ async function stage(job) {
   const onBytes = progress(job, total)
   const rawSize = manifest.parts.reduce((sum, part) => sum + part.rawSize, 0)
   let start = reader.start
+
   for (const [index, part] of manifest.parts.entries()) {
     await reserve(staged[index].source, rawSize - manifest.parts.slice(0, index).reduce((sum, entry) => sum + entry.rawSize, 0))
     await unpackVolume(clearPath, staged[index].source, start, part, onBytes)
     start += part.size
   }
+
   await stack.checkShutdown(mounts.map(mount => ({ ...mount, source: staged.find(entry => entry.key === mount.key).source })))
   await unlink(clearPath)
   await unlink(artifactPath(job))
@@ -214,6 +230,7 @@ async function activate(job) {
   const record = { kind: "restore", jobId: job.id, previous, running }
   await jobPhase(job, "activating")
   await journal(record)
+
   try {
     await stack.stop(running)
     await stack.checkShutdown(configured)
@@ -227,6 +244,7 @@ async function activate(job) {
     await rollback(record)
     throw new Error(`The restore was rolled back. ${error.message}`)
   }
+
   await update(job, { stage: "restored", staged: [], completed: 1, total: 1 })
   await endMaintenance()
 }
@@ -247,17 +265,20 @@ function snapshot(job) {
 async function bodyJson(req) {
   const chunks = []
   let size = 0
+
   for await (const chunk of req) {
     size += chunk.length
     if (size > 4096) throw new Error("The backup request is too large.")
     chunks.push(chunk)
   }
+
   return JSON.parse(Buffer.concat(chunks).toString("utf8"))
 }
 
 async function createJob(req, res, owner) {
   if (maintenance || creatingJob) return json(res, 409, { error: "A site backup or restore is already in progress." })
   creatingJob = true
+
   try {
     await prune()
     if (Array.from(jobs.values()).some(job => !terminal.has(job.stage))) return json(res, 409, { error: "A site backup or restore is already in progress." })
@@ -285,6 +306,7 @@ async function upload(req, res, job) {
   if (job.stage !== "uploading" || offset !== job.completed || uploading.has(job.id)) return json(res, 409, { job: snapshot(job), error: "The upload offset changed." })
   if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > maxChunk || offset + bytes > job.size) return json(res, 400, { error: "Invalid backup chunk size." })
   uploading.add(job.id)
+
   try {
     let received = 0
     const limit = new Transform({ transform(chunk, _encoding, callback) {
@@ -312,10 +334,12 @@ async function download(req, res, job) {
   const range = typeof req.headers.range === "string" ? /^bytes=(\d+)-(\d*)$/.exec(req.headers.range) : null
   const start = range ? Number(range[1]) : 0
   const end = range?.[2] ? Math.min(Number(range[2]), job.size - 1) : job.size - 1
+
   if ((req.headers.range && !range) || !Number.isSafeInteger(start) || start > end) {
     res.writeHead(416, { ...privateHeaders, "Content-Range": `bytes */${job.size}` })
     return res.end()
   }
+
   const name = `music-site-${job.createdAt.replace(/[:.]/g, "-")}.musicbackup`
   const headers = { ...privateHeaders, "Content-Type": "application/octet-stream", "Content-Length": end - start + 1, "Content-Disposition": `attachment; filename="${name}"`, "Accept-Ranges": "bytes" }
   if (range) headers["Content-Range"] = `bytes ${start}-${end}/${job.size}`
@@ -329,9 +353,11 @@ async function handle(req, res) {
   if (req.url === "/maintenance" && req.method === "GET") return json(res, 200, { active: Boolean(maintenance) })
   const owner = req.headers["x-backup-owner"]
   if (req.url === "/jobs" && req.method === "POST" && owner) return createJob(req, res, owner)
+
   if (req.url === "/rollback" && req.method === "POST" && owner === recoveryOwner) {
     if (maintenance || creatingJob || Array.from(jobs.values()).some(job => !terminal.has(job.stage))) return json(res, 409, { error: "A backup or restore is already in progress." })
     creatingJob = true
+
     try {
       const prior = await readJson(rollbackPath, null)
       if (!prior) return json(res, 404, { error: "There is no previous volume set available." })
@@ -339,6 +365,7 @@ async function handle(req, res) {
       const previous = await readJson(stack.overridePath)
       const record = { kind: "rollback", previous, running }
       await journal(record)
+
       try {
         await stack.stop(running)
         await writeJson(stack.overridePath, prior.override)
@@ -355,6 +382,7 @@ async function handle(req, res) {
       creatingJob = false
     }
   }
+
   const match = /^\/jobs\/([\da-f-]{36})(?:\/(upload|activate|download))?$/.exec(req.url ?? "")
   const job = match && jobs.get(match[1])
   if (!job) return json(res, 404, { error: "Backup job expired or was not found." })
@@ -363,18 +391,21 @@ async function handle(req, res) {
   if (owner !== job.owner) return json(res, 403, { error: "This backup belongs to a different admin." })
   if (action === "upload" && req.method === "PUT") return upload(req, res, job)
   if (action === "download" && req.method === "GET") return download(req, res, job)
+
   if (!action && req.method === "DELETE" && resumable.has(job.stage) && !uploading.has(job.id)) {
     await update(job, { stage: "failed", error: "Restore canceled." })
     await stack.removeVolumes(job.staged ?? [])
     await clearJobFiles(job)
     return json(res, 200, { job: snapshot(job) })
   }
+
   if (action === "activate" && req.method === "POST" && job.stage === "review" && !maintenance && req.headers["x-backup-confirm"] === "replace") {
     await jobPhase(job, "activating")
     json(res, 202, { job: snapshot(job) })
     void activate(job).catch(error => fail(job, error)).catch(reportError)
     return
   }
+
   return json(res, 409, { error: "This action is unavailable for the current backup stage." })
 }
 
@@ -386,6 +417,7 @@ setInterval(() => prune().catch(reportError), 30 * 60 * 1000).unref()
 const server = createServer((req, res) => {
   handle(req, res).catch(error => {
     reportError(error)
+
     if (!res.headersSent && !res.destroyed) json(res, 503, { error: error.code ? "The backup service could not access its files." : error.message })
     else res.destroy()
   })

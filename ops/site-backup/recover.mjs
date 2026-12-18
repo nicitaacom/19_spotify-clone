@@ -26,6 +26,7 @@ async function wait(path) {
 
 const [action, file, confirmation] = process.argv.slice(2)
 const privatePath = /(?:^|\/)\.env\.local(?:[./]|$)/
+
 if (action === "rollback" && file === "--replace") {
   await call("/rollback", { method: "POST" })
   process.stdout.write("Previous database and media restored.\n")
@@ -35,6 +36,7 @@ if (action === "rollback" && file === "--replace") {
   const size = (await stat(archive)).size
   const { job } = await call("/jobs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "import", size }) })
   const path = `/jobs/${job.id}`
+
   try {
     for (let offset = 0; offset < size; offset += 8 * 1024 * 1024) {
       const length = Math.min(8 * 1024 * 1024, size - offset)
@@ -44,6 +46,7 @@ if (action === "rollback" && file === "--replace") {
       })
       process.stdout.write(`Uploaded ${offset + length} of ${size} bytes\n`)
     }
+
     await wait(path)
     await call(`${path}/activate`, { method: "POST", headers: { "X-Backup-Confirm": "replace" } })
     await wait(path)

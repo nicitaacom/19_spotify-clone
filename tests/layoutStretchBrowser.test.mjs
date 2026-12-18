@@ -50,6 +50,7 @@ const fixture = css => `<!doctype html>
 async function measureViewport(css, size) {
   const profile = await mkdtemp(join(tmpdir(), "layout-stretch-"))
   const url = `data:text/html;base64,${Buffer.from(fixture(css)).toString("base64")}`
+
   try {
     const { stdout } = await execFile(process.env.CHROME_BIN || "/usr/bin/google-chrome", [
       "--headless", "--no-sandbox", "--disable-dev-shm-usage", "--disable-background-networking",
@@ -75,10 +76,12 @@ test("4:3 stretches the whole interface to the viewport edges on wide screens", 
   closeTo(stretched.player.width, width)
   closeTo(stretched.player.bottom, height)
   closeTo((stretched.dialog.left + stretched.dialog.right) / 2, width / 2)
+
   for (const element of ["sidebar", "icon", "cover", "dialog"]) {
     closeTo(stretched[element].width, standard[element].width * (4 / 3))
     closeTo(stretched[element].height, standard[element].height)
   }
+
   assert.deepEqual(iframe.icon, standard.icon)
   assert.deepEqual(iframe.player, standard.player)
 

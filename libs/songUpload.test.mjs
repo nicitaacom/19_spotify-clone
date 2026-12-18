@@ -11,29 +11,37 @@ import { MAX_SONG_UPLOAD_BYTES, prepareSongUpload, uploadBitrateKbps } from "./s
 // Resolve the Next.js alias and extensionless import when running directly in Node.
 const encoderUrl = new URL("../app/(site)/slow-and-reverb/lib/encodeMp3.ts", import.meta.url)
 const transcodeUrl = new URL("../app/(site)/compress-file/lib/transcodeMp3.ts", import.meta.url)
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "@/libs/mp3Encoder" || specifier === "@/libs/errorText") {
       return nextResolve(new URL(`./${specifier.split("/").at(-1)}.ts`, import.meta.url).href, context)
     }
+
     if (specifier === "@/app/(site)/slow-and-reverb/lib/encodeMp3") {
       return nextResolve(encoderUrl.href, context)
     }
+
     if (specifier === "@/app/(site)/compress-file/lib/transcodeMp3") {
       return nextResolve(transcodeUrl.href, context)
     }
+
     if (specifier.endsWith("id3Writer") && (context.parentURL === encoderUrl.href || context.parentURL === transcodeUrl.href)) {
       return nextResolve(new URL("./id3Writer.ts", encoderUrl).href, context)
     }
+
     if (context.parentURL === transcodeUrl.href && specifier.startsWith("./")) {
       return nextResolve(new URL(`${specifier}.ts`, transcodeUrl).href, context)
     }
+
     return nextResolve(specifier, context)
   },
 })
+
 const { encodeMp3 } = await import(encoderUrl.href)
 const m4aBytes = await readFile(new URL("../tests/fixtures/song-upload.m4a", import.meta.url))
 const samples = Float32Array.from({ length: 44100 }, (_, i) => Math.sin(i * 2 * Math.PI * 440 / 44100) * 0.5)
+
 const audioBuffer = {
   sampleRate: 44100,
   numberOfChannels: 2,
@@ -46,10 +54,12 @@ function mockDecoder(t, decode = async () => audioBuffer) {
   globalThis.OfflineAudioContext = class {
     decodeAudioData = decodeAudioData
   }
+
   t.after(() => {
     if (previous) globalThis.OfflineAudioContext = previous
     else delete globalThis.OfflineAudioContext
   })
+
   return decodeAudioData
 }
 
@@ -78,13 +88,16 @@ test("a long 48 kHz upload with large metadata compresses to 112 kbps and retain
   assert.equal(metadata.format.sampleRate, 44100)
   const decoder = new MPEGDecoder()
   await decoder.ready
+
   try {
     const audio = decoder.decode(new Uint8Array(await result.arrayBuffer()))
+
     for (const channel of audio.channelData) {
       const audible = channel.subarray(44100, 44100 * 2)
       const rms = Math.sqrt(audible.reduce((sum, sample) => sum + sample * sample, 0) / audible.length)
       assert.ok(rms > 0.2, `compressed audio RMS ${rms} must preserve the source tone`)
     }
+
     assert.ok(Math.abs(metadata.format.duration - 2) < 0.1)
   } finally {
     decoder.free()
@@ -127,12 +140,14 @@ test("converts an oversized M4A upload to real MP3 frames", async t => {
 test("preserves MP3 and M4A files up to the size limit without converting", async t => {
   const decode = mockDecoder(t)
   const conversions = []
+
   for (const kbps of [96, 128, 320]) {
     const source = mp3File(kbps)
     const result = await prepareSongUpload(source, 1, undefined, (...args) => conversions.push(args))
     assert.equal(result, source)
     assert.deepEqual(await result.arrayBuffer(), await source.arrayBuffer())
   }
+
   const atLimit = new File([new Uint8Array(MAX_SONG_UPLOAD_BYTES)], "limit.mp3", { type: "audio/mpeg" })
   assert.equal(await prepareSongUpload(atLimit, 1, undefined, (...args) => conversions.push(args)), atLimit)
   const m4a = new File([m4aBytes], "song.M4A", { type: "audio/mp4" })
@@ -192,9 +207,11 @@ test("reports unreadable audio and invalid duration instead of uploading the ori
   mockDecoder(t, async () => { throw new Error("EncodingError") })
   const source = new File([m4aBytes], "broken.wav")
   await assert.rejects(prepareSongUpload(source, 1), /Could not convert "broken\.wav"\. Error: EncodingError/)
+
   for (const duration of [0, -1, NaN, Infinity]) {
     await assert.rejects(prepareSongUpload(source, duration), /Could not determine the duration of "broken\.wav"/)
   }
+
   await assert.rejects(prepareSongUpload(new File([m4aBytes], "cover.jpg", { type: "image/jpeg" }), 1), /cover\.jpg" is not an audio file/)
 })
 

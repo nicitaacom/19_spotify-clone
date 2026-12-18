@@ -11,10 +11,13 @@ registerHooks({
       "@/libs/stripe": "export const stripe = globalThis.__paymentTestStripe",
       "@/libs/commerceAdmin": "export const commerceAdmin = globalThis.__paymentTestAdmin",
     }
+
     if (specifier in sources)
       return { url: `data:text/javascript,${encodeURIComponent(sources[specifier])}`, shortCircuit: true }
+
     if (specifier === "@/libs/commerceRules")
       return { url: new URL("../libs/commerceRules.ts", import.meta.url).href, shortCircuit: true }
+
     return next(specifier, context)
   },
 })
@@ -28,6 +31,7 @@ globalThis.__paymentTestStripe = {
 globalThis.__paymentTestAdmin = {
   from: () => {
     let update
+
     const query = {
       select: () => query,
       eq: () => query,
@@ -42,10 +46,12 @@ globalThis.__paymentTestAdmin = {
         return { data: order, error: null }
       },
     }
+
     return query
   },
 }
 const { fulfillPlaylistCheckout, syncPlaylistCharge } = await import("../libs/playlistPayments.ts")
+
 function reset() {
   order = {
     id: "order-A",
@@ -88,6 +94,7 @@ test("only a confirmed matching payment grants access; retries retain the purcha
 test("wrong buyer, playlist, price, currency or session cannot fulfill an order", async () => {
   reset()
   await assert.rejects(() => fulfillPlaylistCheckout(session.id, "someone-else"))
+
   for (const [key, value] of [
     ["amount_total", 100],
     ["currency", "eur"],
@@ -99,6 +106,7 @@ test("wrong buyer, playlist, price, currency or session cannot fulfill an order"
     await assert.rejects(() => fulfillPlaylistCheckout(session.id))
     assert.equal(writes, 0)
   }
+
   reset()
   session.metadata.playlist_id = "B"
   await assert.rejects(() => fulfillPlaylistCheckout(session.id))

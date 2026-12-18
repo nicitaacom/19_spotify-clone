@@ -17,39 +17,51 @@ function mount(t, onFiles) {
   document.documentElement = {}
   const timers = new Map()
   let timerId = 0
-  window.setTimeout = callback => { timers.set(++timerId, callback); return timerId }
+  window.setTimeout = callback => {
+    timers.set(++timerId, callback);
+    return timerId
+  }
   window.clearTimeout = id => timers.delete(id)
   globalThis.window = window
   globalThis.document = document
   let dragging = false
   const effects = []
   const compiledModule = { exports: {} }
+
   const react = {
     useState: () => [false, next => { dragging = next }],
     useRef: value => ({ current: value }),
     useEffect: setup => effects.push(setup),
   }
+
   const executeModule = new Function("require", "module", "exports", compiled)
+
   executeModule(name => {
     assert.equal(name, "react")
     return react
   }, compiledModule, compiledModule.exports)
+
   compiledModule.exports.useDocumentDrag(onFiles)
   const cleanups = effects.map(setup => setup()).filter(Boolean)
   const cleanup = () => cleanups.splice(0).forEach(dispose => dispose())
+
   t.after(() => {
     cleanup()
+
     if (previousWindow === undefined) delete globalThis.window
     else globalThis.window = previousWindow
+
     if (previousDocument === undefined) delete globalThis.document
     else globalThis.document = previousDocument
   })
+
   function dispatch(type, properties = {}, target = window) {
     const event = new Event(type, { cancelable: true })
     for (const [key, value] of Object.entries(properties)) Object.defineProperty(event, key, { value })
     target.dispatchEvent(event)
     return event
   }
+
   const fileTransfer = files => ({ types: ["Files"], items: [{ kind: "file" }], files: files ?? [], dropEffect: "none" })
   const drag = (type, properties = {}) => dispatch(type, { dataTransfer: fileTransfer(), ...properties })
   return {
@@ -62,6 +74,7 @@ function mount(t, onFiles) {
 
 test("text and link drags keep their browser behavior and never show the file overlay", t => {
   const state = mount(t)
+
   for (const type of ["dragenter", "dragover", "drop"]) {
     const event = state.dispatch(type, { dataTransfer: { types: ["text/plain", "text/uri-list"], items: [{ kind: "string" }], files: [] } })
     assert.equal(event.defaultPrevented, false)

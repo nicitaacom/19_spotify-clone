@@ -13,10 +13,25 @@ tester.run("no-fn-call-in-condition", rule, {
     "if (check() === true) proceed()",
   ],
   invalid: [
-    { code: "if (enabled && check() === true) proceed()", errors: [{ messageId: "callInCondition" }] },
-    { code: "const label = check() === 1 ? 'one' : 'other'", errors: [{ messageId: "callInCondition" }] },
-    { code: "async function run() { return enabled && (await check()) === true }", errors: [{ messageId: "callInCondition" }] },
-    { code: "if (value !== false) proceed()", errors: [{ messageId: "negatedBoolean" }] },
-    { code: "if (enabled && check() !== true) proceed()", errors: [{ messageId: "negatedBoolean" }, { messageId: "callInCondition" }] },
+    {
+      code: "if (enabled && check() === true) proceed()",
+      errors: [{ messageId: "callInCondition" }]
+    },
+    {
+      code: "const label = check() === 1 ? 'one' : 'other'",
+      errors: [{ messageId: "callInCondition" }]
+    },
+    {
+      code: "async function run() { return enabled && (await check()) === true }",
+      errors: [{ messageId: "callInCondition" }]
+    },
+    {
+      code: "if (value !== false) proceed()",
+      errors: [{ messageId: "negatedBoolean" }]
+    },
+    {
+      code: "if (enabled && check() !== true) proceed()",
+      errors: [{ messageId: "negatedBoolean" }, { messageId: "callInCondition" }]
+    },
   ],
 })

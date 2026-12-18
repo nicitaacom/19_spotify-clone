@@ -56,12 +56,14 @@ export async function listSongRequests(status: SongRequestReviewStatus, page: nu
     .eq("status", status)
     .order("submitted_at", { ascending }).order("id", { ascending })
     .range(offset, offset + SONG_REQUEST_PAGE_SIZE - 1)
+
   if (responseStatus === 416 && page > 1) {
     const { count, error } = await commerceAdmin.from("19_song_requests")
       .select("id", { count: "exact", head: true }).eq("status", status)
     if (error) throw error
     return { items: [], quotasByUser: {}, total: count ?? 0 }
   }
+
   if (error) throw error
 
   const userIds = Array.from(new Set(data.flatMap(row => row.user_id ? [row.user_id] : [])))
@@ -76,6 +78,7 @@ export async function listSongRequests(status: SongRequestReviewStatus, page: nu
     userIds.length ? commerceAdmin.from("19_users").select("id,full_name").in("id", userIds) : null,
   ])
   if (users?.error) throw users.error
+
   for (const user of users?.data ?? []) {
     if (user.full_name?.trim()) names.set(user.id, user.full_name.trim())
   }

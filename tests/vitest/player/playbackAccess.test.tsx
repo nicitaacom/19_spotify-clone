@@ -11,7 +11,12 @@ import usePlayer from '@/hooks/usePlayer'
 
 const makeSong = (id: number) => ({ id: String(id), title: `Song ${id}`, author: 'Artist', user_id: 'owner', song_path: '', image_path: '' } as Song)
 
-afterEach(() => { cleanup(); usePlayer.getState().reset(); vi.unstubAllGlobals(); vi.clearAllMocks() })
+afterEach(() => {
+  cleanup();
+  usePlayer.getState().reset();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks()
+})
 
 test('checks a large queue in parallel while preserving its original order', async () => {
   const songs = Array.from({ length: 1001 }, (_, index) => makeSong(index + 1))
@@ -38,14 +43,19 @@ test('choosing the current song cancels an older pending playback request', asyn
   const playerState = usePlayer.getState()
   if (playerState.isLoading === true) playerState.setIsLoading(false)
   let signal!: AbortSignal
+
   vi.stubGlobal('fetch', vi.fn((_url: string, options: RequestInit) => new Promise<Response>((_resolve, reject) => {
     signal = options.signal as AbortSignal
     signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
   })))
+
   const { result } = renderHook(() => useOnPlay(songs))
   let previous!: Promise<void>
   act(() => { previous = result.current('2') })
-  await act(async () => { await result.current('1'); await previous })
+  await act(async () => {
+    await result.current('1');
+    await previous
+  })
   expect(signal.aborted).toBe(true)
   expect(usePlayer.getState().activeId).toBe('1')
   expect(mocks.error).not.toHaveBeenCalled()

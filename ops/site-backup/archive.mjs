@@ -48,6 +48,7 @@ export async function writeArchive(path, manifest, parts, keys, onBytes) {
   await writeFile(path, prefix, { flag: "wx", mode: 0o600 })
   await pipeline(contents(), cipher, digestStream(hash, onBytes), createWriteStream(path, { flags: "r+", start: prefix.length }))
   const output = await open(path, "a")
+
   try {
     await output.write(sign(null, hash.digest(), keys.privateKey))
     await output.sync()
@@ -62,16 +63,19 @@ export async function readArchive(path, clearPath, keys, sizeLimit, onBytes) {
   const input = await open(path, "r")
   const prefix = Buffer.alloc(prefixBytes)
   const signature = Buffer.alloc(signatureBytes)
+
   try {
     await input.read(prefix, 0, prefix.length, 0)
     await input.read(signature, 0, signature.length, size - signature.length)
   } finally {
     await input.close()
   }
+
   if (!prefix.subarray(0, magic.length).equals(magic)) throw new Error("Choose a full-site .musicbackup archive.")
   const cipherBytes = () => createReadStream(path, { start: prefixBytes, end: size - signatureBytes - 1 })
   const hash = createHash("sha256").update(prefix)
   await pipeline(cipherBytes(), digestStream(hash, onBytes), new Writable({ write(_chunk, _encoding, callback) { callback() } }))
+
   if (!verify(null, hash.digest(), keys.publicKey, signature)) {
     throw new Error("The backup is damaged or was created with a different recovery key.")
   }
@@ -79,6 +83,7 @@ export async function readArchive(path, clearPath, keys, sizeLimit, onBytes) {
   const decipher = createDecipheriv("aes-256-ctr", keys.encryption, prefix.subarray(magic.length))
   await pipeline(cipherBytes(), decipher, createWriteStream(clearPath, { flags: "wx", mode: 0o600 }))
   const clear = await open(clearPath, "r")
+
   try {
     const length = Buffer.alloc(4)
     await clear.read(length, 0, 4, 0)

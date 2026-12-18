@@ -50,20 +50,25 @@ export async function getSongAccess(songIds: string[], viewer: { id: string | nu
       p_admin_ids: adminIds,
       p_playlist_id: playlistId ?? null,
     })
+
     if (error) {
       if (isLibrarySchemaMissing(error)) warnLibrarySchemaMissing()
       throw error
     }
+
     for (const { song_id, ...flags } of data ?? []) access.set(String(song_id), flags)
   }
+
   return access
 }
 
 function redactSong(song: Song): Song {
   if (song.can_play === true) return song
   let title = "Track unavailable"
+
   if (!song.access_unavailable && song.login_required) title = "Sign in to listen"
   else if (!song.access_unavailable && song.is_paid) title = lockedSongTitle(song.id)
+
   return {
     ...song,
     title,
@@ -149,16 +154,20 @@ async function loadPlaylistCommerce(playlists: Playlist[]): Promise<Map<string, 
   if (access.error) throw access.error
   const settingsByPlaylist = new Map((settings.data ?? []).map(setting => [setting.playlist_id, setting]))
   const paidByPlaylist = new Map<string, Set<number>>()
+
   for (const item of access.data ?? []) {
     const songs = paidByPlaylist.get(item.playlist_id) ?? new Set<number>()
     songs.add(item.song_id)
     paidByPlaylist.set(item.playlist_id, songs)
   }
+
   const paidCounts = new Map<string, number>()
+
   for (const membership of memberships.data ?? []) {
     if (!paidByPlaylist.get(membership.playlist_id)?.has(membership.song_id)) continue
     paidCounts.set(membership.playlist_id, (paidCounts.get(membership.playlist_id) ?? 0) + 1)
   }
+
   return new Map(
     playlists.map(p => {
       const config = settingsByPlaylist.get(p.id)

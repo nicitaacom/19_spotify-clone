@@ -31,6 +31,7 @@ test("full backup replaces an isolated database and media and rolls back an unhe
   let workerOutput = ""
   let failHealth = false
   let gateway
+
   t.after(async () => {
     if (worker && worker.exitCode === null && worker.signalCode === null) {
       await new Promise(resolve => {
@@ -38,13 +39,16 @@ test("full backup replaces an isolated database and media and rolls back an unhe
         worker.kill()
       })
     }
+
     if (gateway) await close(gateway)
     await compose("down", "--volumes", "--remove-orphans").catch(() => undefined)
     await original("down", "--volumes", "--remove-orphans").catch(() => undefined)
     const volumes = (await docker("volume", "ls", "--format", "{{.Name}}")).split("\n")
+
     for (const volume of volumes) {
       if (volume.startsWith(`${project}-backup-`)) await docker("volume", "rm", volume)
     }
+
     await rm(directory, { recursive: true, force: true })
   })
 
@@ -78,17 +82,28 @@ test("full backup replaces an isolated database and media and rolls back an unhe
   await writeFile(config, JSON.stringify({
     project, composeFile: base, spool, destination: "Isolated test site", healthUrl: `http://127.0.0.1:${gatewayPort}`, port: workerPort,
     maxArchiveBytes: 128 * 1024 * 1024, database: { key: "postgres" }, volumes: [
-      { key: "postgres", service: "db", target: "/var/lib/postgresql/data" }, { key: "media", service: "media", target: "/data" },
+      {
+        key: "postgres",
+        service: "db",
+        target: "/var/lib/postgresql/data"
+      }, {
+        key: "media",
+        service: "media",
+        target: "/data"
+      },
     ],
   }))
+
   const env = {
     ...process.env, SITE_BACKUP_CONFIG: config, SITE_BACKUP_WORKER_TOKEN: secret,
     SITE_BACKUP_KEY: randomBytes(32).toString("base64"), SUPABASE_SERVICE_ROLE_KEY: "isolated-fixture-key",
   }
+
   const startWorker = () => {
     worker = spawn(process.execPath, [executable.pathname], { env, stdio: ["ignore", "pipe", "pipe"] })
     worker.stderr.on("data", chunk => { workerOutput += chunk.toString() })
   }
+
   startWorker()
 
   async function request(path, options = {}) {
@@ -96,8 +111,10 @@ test("full backup replaces an isolated database and media and rolls back an unhe
       ...options, headers: { Authorization: `Bearer ${secret}`, "X-Backup-Owner": "admin", ...options.headers }, signal: AbortSignal.timeout(35_000),
     })
   }
+
   async function waitFor(path, stages) {
     let last
+
     for (let i = 0; i < 240; i++) {
       const { job } = await (await request(path)).json()
       assert.ok(job, workerOutput)
@@ -105,16 +122,20 @@ test("full backup replaces an isolated database and media and rolls back an unhe
       last = job
       await sleep(250)
     }
+
     throw new Error(`Timed out waiting for ${stages.join(", ")} in ${last?.stage}. ${workerOutput}`)
   }
+
   async function waitForWorker() {
     for (let i = 0; i < 50; i++) {
       const response = await request("/maintenance").catch(() => null)
       if (response?.ok) return
       await sleep(100)
     }
+
     throw new Error(`The backup worker did not start. ${workerOutput}`)
   }
+
   await waitForWorker()
 
   await query(`CREATE SCHEMA auth; CREATE TABLE auth.users (id int PRIMARY KEY, email text);
@@ -158,12 +179,15 @@ test("full backup replaces an isolated database and media and rolls back an unhe
     assert.equal(response.status, 201)
     const { job } = await response.json()
     const path = `/jobs/${job.id}`
+
     const chunk = (start, end, offset = start) => request(`${path}/upload`, {
       method: "PUT", headers: { "X-Backup-Offset": String(offset), "X-Backup-Length": String(end - start) }, body: bytes.subarray(start, end),
     })
+
     assert.equal((await chunk(0, 10, 1)).status, 409)
     const first = await chunk(0, 10)
     assert.equal((await first.json()).job.completed, 10)
+
     if (restartDuringUpload) {
       await new Promise(resolve => {
         worker.once("exit", resolve)
@@ -173,6 +197,7 @@ test("full backup replaces an isolated database and media and rolls back an unhe
       await waitForWorker()
       assert.equal((await (await request(path)).json()).job.completed, 10)
     }
+
     const rest = await chunk(10, bytes.length)
     assert.equal(rest.status, 200)
     return { path, result: await waitFor(path, ["review"]) }

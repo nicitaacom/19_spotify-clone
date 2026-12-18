@@ -27,15 +27,23 @@ export async function requestTagTranslations(tags, maxTranslations) {
       reasoning_effort: "none",
       response_format: { type: "json_object" },
       messages: [
-        { role: "system", content: TAG_TRANSLATION_PROMPT },
-        { role: "user", content: JSON.stringify({ tags, max_translations: maxTranslations }) },
+        {
+          role: "system",
+          content: TAG_TRANSLATION_PROMPT
+        },
+        {
+          role: "user",
+          content: JSON.stringify({ tags, max_translations: maxTranslations })
+        },
       ],
     }),
   })
   const bodyText = await response.text()
+
   if (!response.ok) {
     throw new Error(`Tag translation failed. HTTP ${response.status}. ${bodyText.slice(0, 300)}`)
   }
+
   const parsed = JSON.parse(bodyText)
   const content = modelMessageText(parsed.choices?.[0]?.message?.content)
   try { return translationsFromModel(JSON.parse(content), tags) } catch { return [] }

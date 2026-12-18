@@ -7,6 +7,7 @@ export async function fetchSongRequestJson<T>(path: string, action: string, { me
     method, signal, cache: "no-store",
     ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   })
+
   try {
     return await readJsonBody<T>(response, action)
   } catch (error) {

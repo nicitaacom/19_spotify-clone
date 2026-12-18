@@ -10,21 +10,27 @@ async function compile(path, dependencies = {}, environment = {}) {
   }).outputText
   const compiledModule = { exports: {} }
   const executeModule = new Function("require", "module", "exports", "process", compiled)
+
   executeModule(name => {
     assert.ok(name in dependencies, name)
     return dependencies[name]
   }, compiledModule, compiledModule.exports, { env: environment })
+
   return compiledModule.exports
 }
+
 const tags = await compile("../libs/songTags.ts", { "../config/music-tags.mjs": vocabulary })
 const query = await compile("../libs/musicRecommendations.ts", { "./songTags": tags })
 const errors = await compile("../libs/errorText.ts")
 const gateway = await compile("../libs/supabaseFetch.ts")
+
 test("recommendation queries normalize tags and reject invalid bounds", () => {
   assert.deepEqual(query.recommendationQuery(new URLSearchParams("tags=HAPPY,slow,happy&limit=3")), { tags: ["happy","slow"], limit: 3 })
+
   for (const raw of ["limit=0", "limit=13", "limit=1.5", "tags=%3Cscript%3E", `tags=${"a".repeat(401)}`])
     assert.throws(() => query.recommendationQuery(new URLSearchParams(raw)))
 })
+
 test("the public API uses an anonymous client and returns only recommendation metadata", async () => {
   const calls = []
   const route = await compile("../app/api/recommendations/route.ts", {
@@ -36,8 +42,17 @@ test("the public API uses an anonymous client and returns only recommendation me
       calls.push(arguments_)
       return { rpc: async (name, parameters) => {
         calls.push({ name, parameters })
-        return { data: [{ id: 7, title: "Rain", author: "Artist", image_path: "cover.webp", tags: ["rainy"],
-          playlist_slug: "Quiet evening", matched_tags: ["rainy"], song_path: "private-audio.mp3", user_id: "private-user" }], error: null }
+        return { data: [{
+          id: 7,
+          title: "Rain",
+          author: "Artist",
+          image_path: "cover.webp",
+          tags: ["rainy"],
+          playlist_slug: "Quiet evening",
+          matched_tags: ["rainy"],
+          song_path: "private-audio.mp3",
+          user_id: "private-user"
+        }], error: null }
       }, storage: { from: () => ({ getPublicUrl: path => ({ data: { publicUrl: `https://fixture.supabase.co/storage/v1/object/public/images/${path}` } }) }) } }
     } },
   }, { NEXT_PUBLIC_SUPABASE_URL: "https://fixture.supabase.co", NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-anon", SUPABASE_SERVICE_ROLE_KEY: "never-use-service" })
@@ -59,13 +74,17 @@ test("the public API uses an anonymous client and returns only recommendation me
   assert.equal(JSON.stringify(data).includes("private-user"), false)
   assert.match(response.headers.get("Cache-Control"), /^public/)
 })
+
 test("empty/invalid queries do not contact the catalog; missing setup is a safe error", async () => {
   let calls = 0
   const route = await compile("../app/api/recommendations/route.ts", {
     "next/server": { NextResponse: { json: (data, options) => Response.json(data, options) } },
     "@/libs/musicRecommendations": query,
     "@/libs/errorText": errors,
-    "@/libs/supabaseFetch": gateway, "@supabase/supabase-js": { createClient: () => { calls++; throw Error("private details") } },
+    "@/libs/supabaseFetch": gateway, "@supabase/supabase-js": { createClient: () => {
+      calls++;
+      throw Error("private details")
+    } },
   })
   assert.equal((await route.GET(new Request("https://music.jokik.fi/api/recommendations"))).status, 200)
   assert.equal((await route.GET(new Request("https://music.jokik.fi/api/recommendations?limit=100"))).status, 400)

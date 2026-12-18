@@ -14,18 +14,37 @@ tester.run('no-call-result-call', rule, {
     'handlers[lookup()]()',
   ],
   invalid: [
-    { code: 'handleDelete(something)(id)', errors: [{ messageId: 'noCallResultCall' }] },
-    { code: '<form onSubmit={event => handleSubmit(onSubmit)(event)} />', errors: [{ messageId: 'noCallResultCall' }] },
-    { code: '(getHandler())?.(id)', errors: [{ messageId: 'noCallResultCall' }] },
-    { code: 'new Function("return 1")()', errors: [{ messageId: 'noCallResultCall' }] },
+    {
+      code: 'handleDelete(something)(id)',
+      errors: [{ messageId: 'noCallResultCall' }]
+    },
+    {
+      code: '<form onSubmit={event => handleSubmit(onSubmit)(event)} />',
+      errors: [{ messageId: 'noCallResultCall' }]
+    },
+    {
+      code: '(getHandler())?.(id)',
+      errors: [{ messageId: 'noCallResultCall' }]
+    },
+    {
+      code: 'new Function("return 1")()',
+      errors: [{ messageId: 'noCallResultCall' }]
+    },
   ],
 })
 
 const typescriptTester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } })
+
 typescriptTester.run('no-call-result-call with TypeScript', rule, {
   valid: ['const handler = getHandler(); handler(id)'],
   invalid: [
-    { code: '(getHandler() as (id: string) => void)(id)', errors: [{ messageId: 'noCallResultCall' }] },
-    { code: 'getHandler()!(id)', errors: [{ messageId: 'noCallResultCall' }] },
+    {
+      code: '(getHandler() as (id: string) => void)(id)',
+      errors: [{ messageId: 'noCallResultCall' }]
+    },
+    {
+      code: 'getHandler()!(id)',
+      errors: [{ messageId: 'noCallResultCall' }]
+    },
   ],
 })

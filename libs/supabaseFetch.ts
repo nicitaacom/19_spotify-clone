@@ -4,6 +4,7 @@ export function issuedAtWaitMs(authorization: string | null, nowMs: number): num
   const token = (authorization ?? "").replace(/^Bearer\s+/i, "")
   const part = token.split(".")[1]
   if (!part) return 1000
+
   try {
     const padded = part.replace(/-/g, "+").replace(/_/g, "/")
     const json = globalThis.atob(padded.padEnd(padded.length + ((4 - (padded.length % 4)) % 4), "="))

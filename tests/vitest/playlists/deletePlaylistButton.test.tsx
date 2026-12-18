@@ -13,7 +13,12 @@ import DeletePlaylistButton from '@/app/(site)/playlists/components/DeletePlayli
 import { AreYouSureModalsProvider } from '@/components/modals/AreYouSureModalsProvider'
 import { useAreYouSureModals } from '@/store/modals/useAreYouSureModals'
 
-afterEach(() => { cleanup(); useAreYouSureModals.getState().handleCancel(); vi.unstubAllGlobals(); vi.resetAllMocks() })
+afterEach(() => {
+  cleanup();
+  useAreYouSureModals.getState().handleCancel();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks()
+})
 
 test('requires the exact playlist confirmation phrase before deleting', async () => {
   fixture.remove.mockResolvedValue(new Response(null, { status: 204 }))

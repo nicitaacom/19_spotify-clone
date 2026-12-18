@@ -12,32 +12,39 @@ vi.mock('next/navigation', () => ({ usePathname: () => fixture.pathname, useRout
 vi.mock('next/image', () => ({ default: () => null }))
 vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'test-user' }, subscription: null }) }))
 vi.mock('@/hooks/useVerifyHuman', () => ({ useVerifyHuman: () => ({ isVerified: true, resetTurnstileFn() {}, shouldRenderChallenge: false }) }))
+
 vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[], signal?: AbortSignal) => {
   fixture.translations++
   fixture.translationSignal = signal
   if (fixture.translationGate) await fixture.translationGate
   return fixture.translate ? [...tags, ...tags.slice(0, 64 - tags.length).map((_, index) => `метка${index}`)] : tags
 } }))
+
 vi.mock('@/libs/songUpload', async importOriginal => {
   const source = await importOriginal<typeof import('@/libs/songUpload')>()
   return { ...source, prepareSongUpload: async (...args: Parameters<typeof source.prepareSongUpload>) => {
     fixture.audioPreparations++
+
     if (fixture.audioGate) {
       args[3]?.(166 * 1024 * 1024, 41 * 1024 * 1024)
       args[2]?.(5)
       await fixture.audioGate
     }
+
     return source.prepareSongUpload(...args)
   } }
 })
+
 vi.mock('@/libs/droppedFileKind', async importOriginal => ({ ...(await importOriginal<typeof import('@/libs/droppedFileKind')>()), coverTypeToStamp: () => null }))
 vi.mock('music-metadata', () => ({ parseBlob: async () => ({ common: {}, format: { duration: 193 } }) }))
+
 vi.mock('@/libs/supabaseClient', () => ({ default: { auth: { getSession: async () => ({ data: { session: { access_token: 'test-token' } }, error: null }) }, from(table: string) {
   fixture.queries.push(table)
   const rows = table === '19_playlists' ? [{ id: 'p1', slug: 'test', title: 'Test', updated_at: '', visibility: 'private' }]
     : table === '19_playlist_songs' ? Array.from({ length: 11 }, (_, i) => ({ song_id: i + 1, created_at: `2026-01-${String(20-i).padStart(2, '0')}` }))
     : Array.from({ length: 11 }, (_, i) => {
       let tags: string[]
+
       if (fixture.localized) {
         if (i < 3) tags = ['focus', 'концентрация', 'work']
         else if (i === 3) tags = ['focus', 'концентрация']
@@ -48,11 +55,13 @@ vi.mock('@/libs/supabaseClient', () => ({ default: { auth: { getSession: async (
         const firstTag = fixture.uploads.length >= uploadThreshold ? 'rare' : 'older'
         tags = [firstTag, 'common']
       }
+
       return { id: i + 1, tags }
     })
   const builder = { select: () => builder, eq: () => builder, order: () => builder, range: () => Promise.resolve({ data: rows, error: null }), in: () => Promise.resolve({ data: rows, error: null }), then: (resolve: (value: unknown) => void) => Promise.resolve({ data: rows, error: null }).then(resolve) }
   return builder
 } } }))
+
 vi.mock('@/components/Modal', () => ({ default: function TestModal({ isOpen, onChange, onExitComplete, children, title, titleAside }: { isOpen: boolean; onChange: (open: boolean) => void; onExitComplete?: () => void; children: React.ReactNode; title: string; titleAside?: React.ReactNode }) {
   const exitRef = useRef(onExitComplete)
   exitRef.current = onExitComplete
@@ -65,9 +74,16 @@ import useUploadModal from '@/hooks/useUploadModal'
 import { playlistTagDismissalKey, readDismissedPlaylistTags, writeDismissedPlaylistTags } from '@/libs/playlistTagDismissals'
 
 afterEach(() => {
-  cleanup(); localStorage.clear(); vi.unstubAllGlobals()
-  fixture.translate = false; fixture.translationGate = null; fixture.audioGate = null; fixture.pathname = '/playlists/test'
-  fixture.translations = 0; fixture.audioPreparations = 0; fixture.translationSignal = undefined
+  cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals()
+  fixture.translate = false;
+  fixture.translationGate = null;
+  fixture.audioGate = null;
+  fixture.pathname = '/playlists/test'
+  fixture.translations = 0;
+  fixture.audioPreparations = 0;
+  fixture.translationSignal = undefined
 })
 
 test('places Create after the content on screens shorter than 900px', async () => {
@@ -171,10 +187,12 @@ test('dropping a song checks its inferred title, author, and duration before Cre
   expect(await duplicate.findByText('hip-hop, focus')).toBeTruthy()
   expect(uploadForm.hasAttribute('inert')).toBe(false)
   expect(document.activeElement).toBe(editTags)
+
   for (const [url, options] of save.mock.calls) {
     expect(url).toBe('/api/songs/7')
     expect(JSON.parse(String(options?.body))).toEqual({ tags: ['hip-hop', 'focus'] })
   }
+
   await user.click(duplicate.getByRole('button', { name: 'Don’t upload' }))
   await user.click(screen.getByRole('button', { name: /^Create.*Ctrl\+Enter/ }))
   const reopened = within(await screen.findByRole('dialog', { name: '“ЧЕТВЁРТЫЙ ВСАДНИК” already exists' }))
@@ -183,6 +201,7 @@ test('dropping a song checks its inferred title, author, and duration before Cre
 })
 
 const testPreparationOrder = test.each(['translations finish first', 'audio finishes first', 'audio fails'])
+
 testPreparationOrder('conversion and translation run together (%s)', async outcome => {
   fixture.localized = false
   fixture.replace = false
@@ -209,7 +228,16 @@ testPreparationOrder('conversion and translation run together (%s)', async outco
     open() {}
     setRequestHeader(name: string, value: string) { expect([name, value]).toEqual(['Authorization', 'Bearer test-token']) }
     getResponseHeader() { return 'application/json' }
-    send(data: FormData) { fixture.uploads.push(data); if (succeed) { this.status = 200; this.responseText = JSON.stringify({ id: 7 }) }; finishUpload = () => this.onload?.() }
+    send(data: FormData) {
+      fixture.uploads.push(data)
+
+      if (succeed) {
+        this.status = 200
+        this.responseText = JSON.stringify({ id: 7 })
+      }
+
+      finishUpload = () => this.onload?.()
+    }
   }
   vi.stubGlobal('Audio', FakeAudio)
   vi.stubGlobal('DataTransfer', FakeTransfer)
@@ -231,6 +259,7 @@ testPreparationOrder('conversion and translation run together (%s)', async outco
   expect(await screen.findByText('Translating tags…')).toBeTruthy()
   expect(await screen.findByText('Converting 166.0 MB -> 41.0 MB… 5%')).toBeTruthy()
   expect(fixture.uploads).toHaveLength(0)
+
   if (outcome === 'audio fails') {
     act(() => failConversion())
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Audio conversion failed.'))
@@ -241,6 +270,7 @@ testPreparationOrder('conversion and translation run together (%s)', async outco
     expect(fixture.uploads).toHaveLength(0)
     return
   }
+
   if (outcome === 'translations finish first') {
     act(() => finishTranslation())
     expect(await screen.findByText('14 translated tags added.')).toBeTruthy()
@@ -253,6 +283,7 @@ testPreparationOrder('conversion and translation run together (%s)', async outco
     expect(fixture.uploads).toHaveLength(0)
     act(() => finishTranslation())
   }
+
   await waitFor(() => expect(fixture.uploads).toHaveLength(1))
   expect(screen.getByRole('button', { name: /Uploading/ }).getAttribute('aria-busy')).toBe('true')
   expect(screen.getByText('14 translated tags added.')).toBeTruthy()
@@ -315,6 +346,7 @@ test('undo restores the upload tags and their saved playlist preferences', async
 })
 
 const testUploadModes = test.each([false, true])
+
 testUploadModes('removed playlist tags stay suppressed through upload (replace=%s) and reopening', async replace => {
   fixture.uploads.length = 0
   fixture.queries.length = 0
@@ -331,12 +363,17 @@ testUploadModes('removed playlist tags stay suppressed through upload (replace=%
     setRequestHeader(name: string, value: string) { expect([name, value]).toEqual(['Authorization', 'Bearer test-token']) }
     send(data: FormData) {
       fixture.uploads.push(data)
+
       if (replace && fixture.uploads.length === 1) {
         this.status = 409
         this.responseText = JSON.stringify({
           code: 'song_exists', song: { id: 7, title: 'Test song', author: 'ARTIST', playlistTitles: ['Earlier mix'], tags: ['ambient'] },
         })
-      } else { this.status = 200; this.responseText = JSON.stringify({ id: 7 }) }
+      } else {
+        this.status = 200;
+        this.responseText = JSON.stringify({ id: 7 })
+      }
+
       queueMicrotask(() => this.onload?.())
     }
   }
@@ -362,6 +399,7 @@ testUploadModes('removed playlist tags stay suppressed through upload (replace=%
   await waitFor(() => expect(document.querySelector('button[type=submit]')!.hasAttribute('disabled')).toBe(false))
   await user.click(document.querySelector('button[type=submit]')!)
   await waitFor(() => { if (!fixture.uploads.length) throw new Error('No upload: ' + (screen.queryByRole('alert')?.textContent ?? 'no alert')) })
+
   if (replace) {
     const duplicate = within(await screen.findByRole('dialog', { name: '“Test song” already exists' }))
     expect(duplicate.getByText('ARTIST')).toBeTruthy()
@@ -371,6 +409,7 @@ testUploadModes('removed playlist tags stay suppressed through upload (replace=%
     await screen.findByText('Song replaced.')
     expect(fixture.uploads[1].get('replaceSongId')).toBe('7')
   } else await screen.findByText('Song created.')
+
   expect(JSON.parse(String(fixture.uploads.at(-1)!.get('tags')))).not.toContain('older')
   await waitFor(() => expect(screen.getByRole('button', { name: 'Remove tag common' })).toBeTruthy())
   expect(screen.queryByRole('button', { name: 'Remove tag older' })).toBeNull()
