@@ -33,7 +33,6 @@ import PlaylistPurchasePanel from "./PlaylistPurchasePanel"
 type DragPreview = { songId: string; destination: number }
 type ActiveDrag = { songId: string; source: number; pointerId: number; startY: number; moved: boolean; initialOrder: PlaylistSongWithSong[] }
 
-const iconButtonClass = "grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8"
 const trackActionIconSize = 20
 
 function isAdminUnlocked(song: Song, canManage: boolean) {
@@ -55,15 +54,15 @@ function AccessBadge({ song, canManage }: { song: Song; canManage: boolean }) {
 
   const open = label === "Free" || label === "Unlocked" || adminUnlock
   const Icon = label === "Sign in" ? MdLogin : open ? FiUnlock : FiLock
-  let tone = "border-white/10 bg-white/5 text-neutral-400"
-
-  if (adminUnlock) tone = "border-sky-400/40 bg-sky-500/15 text-sky-100"
-  else if (open) tone = "border-neon/30 bg-neon/10 text-neon"
-  else if (label === "Paid") tone = "border-amber-400/30 bg-amber-500/10 text-amber-200"
 
   return (
     // the word shows from sm up - on a phone the lock icon and the colour show it, and the song title gets the room
-    <span title={label} aria-label={label} className={`inline-flex h-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium sm:px-2.5 ${tone}`}>
+    <span title={label} aria-label={label} className={`inline-flex h-7 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium sm:px-2.5 ${
+        adminUnlock ? "border-sky-400/40 bg-sky-500/15 text-sky-100"
+          : open ? "border-neon/30 bg-neon/10 text-neon"
+          : label === "Paid" ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+          : "border-white/10 bg-white/5 text-neutral-400"
+      }`}>
       <Icon size={12} />
       <span className="hidden sm:inline">{label}</span>
     </span>
@@ -96,13 +95,15 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
   const adminUnlock = isAdminUnlocked(item.song, canManage)
   const player = usePlayer()
   const isPlaying = player.activeId === item.song.id && player.isPlaying
-  const rowTone = isDragging
-    ? "border-white/20 bg-elevated"
-    : adminUnlock
-      ? "border-sky-400/30 bg-sky-500/10 hover:border-sky-300/50 hover:bg-sky-500/15"
-      : "border-transparent hover:border-white/5 hover:bg-elevated"
+
   return (
-    <div className={`playlist-track group relative rounded-md border py-0.5 ${rowTone}`}>
+    <div className={`playlist-track group relative rounded-md border py-0.5 ${
+        isDragging
+          ? "border-white/20 bg-elevated"
+          : adminUnlock
+            ? "border-sky-400/30 bg-sky-500/10 hover:border-sky-300/50 hover:bg-sky-500/15"
+            : "border-transparent hover:border-white/5 hover:bg-elevated"
+      }`}>
       {dropEdge && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-neon ${dropEdge === "top" ? "top-0" : "bottom-0"}`} />}
       <div className="flex min-w-0 items-center gap-1 sm:gap-3">
         {canManage && (
@@ -120,7 +121,7 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
               event.preventDefault()
               onMove(item.song_id, event.key === "ArrowUp" ? -1 : 1)
             }}
-            className={`${iconButtonClass} shrink-0 touch-none cursor-grab text-neutral-500 hover:text-white active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30`}>
+            className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 shrink-0 touch-none cursor-grab text-neutral-500 hover:text-white active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30">
             <FiMenu size={16} />
           </button>
         )}
@@ -142,36 +143,36 @@ function PlaylistTrackRow({ item, index, playlistTitle, playlistSlug, canManage,
         {item.song.is_paid && !item.song.access_unavailable && (
           <button type="button" onClick={() => onPlay(item.song.id)}
             aria-label={`${isPlaying ? "Pause" : "Play"} ${item.song.title}`} title={isPlaying ? "Pause song" : "Play paid song"}
-            className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon`}>
+            className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 hover:bg-neon/10 hover:text-neon">
             {isPlaying ? <FiPause size={trackActionIconSize} /> : <RiGooglePlayLine size={trackActionIconSize} />}
           </button>
         )}
         {canEditSong && (
           <button type="button" onClick={() => onEdit(item.song)} aria-label={`Edit ${item.song.title}`}
-            className={`${iconButtonClass} edit-icon-button`}>
+            className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 edit-icon-button">
             <FiEdit2 size={trackActionIconSize} />
           </button>
         )}
         {!canEditSong && onSuggest && (
           <button type="button" onClick={() => onSuggest(item.song)} aria-label={`Suggest edit for ${item.song.title}`}
-            className={`${iconButtonClass} edit-icon-button`}>
+            className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 edit-icon-button">
             <FiEdit2 size={trackActionIconSize} />
           </button>
         )}
         {canManage && (
           <button type="button" disabled={removing} onClick={() => onRemove(item.song)}
             aria-label={`Remove ${item.song.title} from playlist`} title="Remove from playlist"
-            className={`${iconButtonClass} hover:bg-red-400/10 disabled:opacity-40`}>
+            className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 hover:bg-red-400/10 disabled:opacity-40">
             <TbPlaylistX size={trackActionIconSize} className="text-danger/60" />
           </button>
         )}
         {canManage && canDeleteSong && (
           <DeleteSongButton song={item.song} disabled={removing} onDeleted={onDeleted} ariaLabel={`Permanently delete ${item.song.title}`}
-            size={trackActionIconSize} className={`${iconButtonClass} text-red-400 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40`} />
+            size={trackActionIconSize} className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 text-red-400 hover:bg-red-400/10 hover:text-red-300 disabled:opacity-40" />
         )}
-        <LikeButton songId={item.song.id} size={trackActionIconSize} className={`${iconButtonClass} hover:bg-red-400/10`} />
-        <AddToPlaylistButton song={item.song} size={trackActionIconSize} className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon`} />
-        <DownloadSongButton song={item.song} playlistTitle={playlistTitle} iconSize={trackActionIconSize} className={`${iconButtonClass} hover:bg-neon/10 hover:text-neon disabled:cursor-not-allowed disabled:opacity-40`} />
+        <LikeButton songId={item.song.id} size={trackActionIconSize} className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 hover:bg-red-400/10" />
+        <AddToPlaylistButton song={item.song} size={trackActionIconSize} className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 hover:bg-neon/10 hover:text-neon" />
+        <DownloadSongButton song={item.song} playlistTitle={playlistTitle} iconSize={trackActionIconSize} className="grid h-10 w-10 place-items-center rounded text-neutral-400 transition-colors focus-visible:outline-neon sm:h-8 sm:w-8 hover:bg-neon/10 hover:text-neon disabled:cursor-not-allowed disabled:opacity-40" />
       </div>
     </div>
   )

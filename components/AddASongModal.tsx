@@ -54,7 +54,6 @@ import { useScreenHeight } from "@/hooks/useScreenHeight"
 const TURNSTILE_PROBABILITY = 0.1
 const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/avif,.jpg,.jpeg,.png,.webp,.avif"
 const CREATE_SONG_HOTKEY_MODIFIERS: Array<"ctrl"> = ["ctrl"]
-const UPLOAD_BANNER_CLASS = "w-full min-w-0 break-words rounded-md border px-2 py-1 text-xs leading-4"
 let songCreateBusy = false
 
 const isSupportedCoverImage = (file: File) => isCoverImageFile(file.name, file.type)
@@ -1263,20 +1262,20 @@ const AddASongModal = () => {
       titleAside={(
         <div className="flex w-full min-w-0 flex-col gap-1">
           {uploadError && (
-            <p role="alert" title={uploadError} className={`${UPLOAD_BANNER_CLASS} max-h-32 overflow-y-auto border-red-500/40 bg-red-500/10 text-red-200`}>
+            <p role="alert" title={uploadError} className="w-full min-w-0 break-words rounded-md border px-2 py-1 text-xs leading-4 max-h-32 overflow-y-auto border-red-500/40 bg-red-500/10 text-red-200">
               {uploadError}
             </p>
           )}
           {!uploadError && uploadNotice && (
-            <p role="status" className={`${UPLOAD_BANNER_CLASS} line-clamp-2 overflow-hidden border-green-500/40 bg-green-500/10 text-green-200`}>
+            <p role="status" className="w-full min-w-0 break-words rounded-md border px-2 py-1 text-xs leading-4 line-clamp-2 overflow-hidden border-green-500/40 bg-green-500/10 text-green-200">
               {uploadNotice}
             </p>
           )}
           {duplicatePreview.isChecking && (
-            <p role="status" className={`${UPLOAD_BANNER_CLASS} border-white/10 bg-white/5 text-neutral-300`}>Checking for matching songs…</p>
+            <p role="status" className="w-full min-w-0 break-words rounded-md border px-2 py-1 text-xs leading-4 border-white/10 bg-white/5 text-neutral-300">Checking for matching songs…</p>
           )}
           {matchingDuplicate && (
-            <p role="status" className={`${UPLOAD_BANNER_CLASS} border-amber-500/40 bg-amber-500/10 text-amber-200`}>
+            <p role="status" className="w-full min-w-0 break-words rounded-md border px-2 py-1 text-xs leading-4 border-amber-500/40 bg-amber-500/10 text-amber-200">
               Possible duplicate. “{matchingDuplicate.title}” is already in the library. Rename it or select Create to review your options.
             </p>
           )}

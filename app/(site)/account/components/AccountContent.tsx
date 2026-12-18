@@ -16,7 +16,6 @@ import { errorText } from "@/libs/errorText"
 import { postData } from "@/libs/helpers"
 import { songSuggestionsLink } from "@/libs/songRequestLinks"
 
-const actionClassName = "inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon"
 
 function SettingsSection({ title, description, icon: Icon, children }: {
   title: string
@@ -112,7 +111,7 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       <SettingsSection title="Downloads" description={user && !user.is_anonymous
         ? "Save available free songs and tracks from playlists you bought, organized by playlist."
         : "Save available free songs in playlist folders. Sign in to access more tracks."} icon={FiDownload}>
-        <Button className={actionClassName} disabled={transferActive} onClick={() => {
+        <Button className="inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon" disabled={transferActive} onClick={() => {
           const modal = useDbBackupModal.getState()
           if (!modal.songExportOpen) modal.setSongExportOpen(true)
         }}>
@@ -122,19 +121,19 @@ export default function AccountContent({ isOwner }: { isOwner: boolean }) {
       {canAdminister && (
         <SettingsSection title="Library" description="Add songs to the library." icon={FiUpload}>
           <div className="flex flex-wrap gap-2">
-            <Button className={actionClassName} onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
-            <Link href={songSuggestionsLink.href} className={`${actionClassName} border md:hidden`}><FiInbox aria-hidden="true" /> {songSuggestionsLink.label}</Link>
+            <Button className="inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon" onClick={uploadModal.onOpen}><FiUpload aria-hidden="true" /> Upload song</Button>
+            <Link href={songSuggestionsLink.href} className="inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon border md:hidden"><FiInbox aria-hidden="true" /> {songSuggestionsLink.label}</Link>
           </div>
         </SettingsSection>
       )}
       {canAdminister && (
         <SettingsSection title="Site backup" description="Download or restore the complete database and media as one archive." icon={FiDownload}>
-          <Button className={actionClassName} disabled={transferActive} onClick={dbBackupModal.onOpen}><FiDownload aria-hidden="true" /> Backup &amp; Restore</Button>
+          <Button className="inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon" disabled={transferActive} onClick={dbBackupModal.onOpen}><FiDownload aria-hidden="true" /> Backup &amp; Restore</Button>
         </SettingsSection>
       )}
       {subscription && (
         <SettingsSection title="Subscription" description={subscription.prices?.products?.name ?? "Manage your active plan."} icon={FiCreditCard}>
-          <Button className={actionClassName} disabled={openingPortal || isLoading} onClick={openCustomerPortal}>
+          <Button className="inline-flex w-fit items-center gap-2 rounded-lg border-white/20 bg-elevated px-4 py-2.5 text-sm text-white hover:border-neon/40 hover:bg-neon/10 hover:text-neon focus-visible:outline-neon" disabled={openingPortal || isLoading} onClick={openCustomerPortal}>
             {openingPortal ? "Opening customer portal…" : "Open customer portal"}
           </Button>
         </SettingsSection>

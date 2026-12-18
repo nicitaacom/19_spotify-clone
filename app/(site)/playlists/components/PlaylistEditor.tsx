@@ -16,7 +16,6 @@ import supabaseClient from "@/libs/supabaseClient"
 import { useAreYouSureModals } from "@/store/modals/useAreYouSureModals"
 import DeletePlaylistButton from "./DeletePlaylistButton"
 
-const trackButtonClassName = "flex h-9 w-8 shrink-0 items-center justify-center rounded-md hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent sm:w-10"
 
 export default function PlaylistEditor({ playlist, onClose }: { playlist: PlaylistDetail; onClose: () => void }) {
   const router = useRouter()
@@ -209,7 +208,7 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
                   aria-label={`Move ${item.song.title} up`}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
-                  className={trackButtonClassName}>
+                  className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent sm:w-10">
                   <FiArrowUp />
                 </button>
                 <button
@@ -217,14 +216,14 @@ export default function PlaylistEditor({ playlist, onClose }: { playlist: Playli
                   aria-label={`Move ${item.song.title} down`}
                   disabled={index === songs.length - 1}
                   onClick={() => move(index, 1)}
-                  className={trackButtonClassName}>
+                  className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent sm:w-10">
                   <FiArrowDown />
                 </button>
                 <button
                   type="button"
                   aria-label={`Remove ${item.song.title}`}
                   onClick={() => setSongs(songs.filter(s => s.song_id !== item.song_id))}
-                  className={`${trackButtonClassName} text-neutral-400 hover:text-red-300`}>
+                  className="flex h-9 w-8 shrink-0 items-center justify-center rounded-md hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent sm:w-10 text-neutral-400 hover:text-red-300">
                   <FiX />
                 </button>
               </li>

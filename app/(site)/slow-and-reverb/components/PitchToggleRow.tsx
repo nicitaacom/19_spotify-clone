@@ -23,10 +23,6 @@ const PitchToggleRow = ({
     setPitchEnabled(!pitchEnabled)
   }, [pitchEnabled, setPitchEnabled])
 
-  const dotClass = pitchEnabled
-    ? "absolute top-[2px] left-[2px] w-5 h-5 rounded-full bg-neon transition-transform translate-x-[16px]"
-    : "absolute top-[2px] left-[2px] w-5 h-5 rounded-full bg-neutral-500 transition-transform translate-x-0"
-
   const valueClass = pitchEnabled ? "text-neutral-300" : "text-neutral-300 opacity-50"
   const badgeClass = pitchEnabled ? "" : "opacity-50"
 
@@ -38,7 +34,11 @@ const PitchToggleRow = ({
           className="w-10 h-6 rounded-full bg-elevated border border-white/10 relative flex items-center cursor-pointer"
           aria-label="Toggle independent pitch"
         >
-          <div className={dotClass} />
+          <div className={
+            pitchEnabled
+              ? "absolute top-[2px] left-[2px] w-5 h-5 rounded-full bg-neon transition-transform translate-x-[16px]"
+              : "absolute top-[2px] left-[2px] w-5 h-5 rounded-full bg-neutral-500 transition-transform translate-x-0"
+          } />
         </button>
 
         <span className={valueClass}>

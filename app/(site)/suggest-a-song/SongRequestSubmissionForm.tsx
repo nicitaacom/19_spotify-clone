@@ -6,7 +6,6 @@ import { formatSongRequestAllowance, formatSongRequestDate } from "@/libs/songRe
 import SongRequestFields from "./SongRequestFields"
 import { useSongRequestForm } from "./useSongRequestForm"
 
-const secondaryButton = "w-fit rounded-md border-white/15 bg-elevated px-4 py-2 text-sm text-white hover:bg-white/10 hover:shadow-none"
 
 export default function SongRequestSubmissionForm() {
   const { state, activity, feedback, submitSongSuggestion, discardSongSuggestionDraft, refreshSongSuggestionAllowance } = useSongRequestForm()
@@ -38,7 +37,7 @@ export default function SongRequestSubmissionForm() {
       {error && <p role="alert" className="mt-3 break-words text-sm text-red-300">{error}</p>}
       {feedback?.kind === "sent" && <p role="status" className="mt-3 text-sm text-neon">Suggestion sent for review.</p>}
       {(isExhausted || (!quota && error)) && (
-        <Button className={`${secondaryButton} mt-3`} onClick={refreshSongSuggestionAllowance} disabled={isWorking}>Check allowance</Button>
+        <Button className="w-fit rounded-md border-white/15 bg-elevated px-4 py-2 text-sm text-white hover:bg-white/10 hover:shadow-none mt-3" onClick={refreshSongSuggestionAllowance} disabled={isWorking}>Check allowance</Button>
       )}
 
       <form ref={formRef} onSubmit={handleSongSuggestionSubmit} className="mt-5 rounded-lg border border-white/10 bg-elevated/40 p-4 sm:p-5">
@@ -50,7 +49,7 @@ export default function SongRequestSubmissionForm() {
           <Button type="submit" className="w-auto rounded-md px-4 py-2" disabled={isWorking || !quota || isExhausted}>
             {activity?.label ?? "Send suggestion"}
           </Button>
-          {draft && <Button className={secondaryButton} disabled={isWorking} onClick={handleDiscardSongDraft}>Discard draft</Button>}
+          {draft && <Button className="w-fit rounded-md border-white/15 bg-elevated px-4 py-2 text-sm text-white hover:bg-white/10 hover:shadow-none" disabled={isWorking} onClick={handleDiscardSongDraft}>Discard draft</Button>}
         </div>
       </form>
     </>

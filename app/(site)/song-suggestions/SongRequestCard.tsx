@@ -4,8 +4,6 @@ import { formatSongRequestAllowance, formatSongRequestDate } from "@/libs/songRe
 
 import SongRequestPreview from "./SongRequestPreview"
 
-const actionClass = "w-auto rounded-md px-3 py-2 text-sm"
-const secondaryActionClass = `${actionClass} border-white/15 bg-elevated text-white hover:bg-white/10 hover:shadow-none`
 
 type Props = {
   item: SongRequestReviewItem
@@ -41,18 +39,18 @@ export default function SongRequestCard({ item, status, quota, disabled, onRevie
       <div className="flex flex-wrap gap-2">
         {status === "pending" && (
           <>
-            <Button className={actionClass} disabled={disabled} onClick={() => onReview(item, "approve")}>Approve</Button>
-            <Button className={secondaryActionClass} disabled={disabled} onClick={() => onReview(item, "reject")}>Reject</Button>
+            <Button className="w-auto rounded-md px-3 py-2 text-sm" disabled={disabled} onClick={() => onReview(item, "approve")}>Approve</Button>
+            <Button className="w-auto rounded-md px-3 py-2 text-sm border-white/15 bg-elevated text-white hover:bg-white/10 hover:shadow-none" disabled={disabled} onClick={() => onReview(item, "reject")}>Reject</Button>
           </>
         )}
         {status === "approved" && !item.published_at && (
-          <Button className={actionClass} disabled={disabled} onClick={() => onOpen(item)}>Open Add a song</Button>
+          <Button className="w-auto rounded-md px-3 py-2 text-sm" disabled={disabled} onClick={() => onOpen(item)}>Open Add a song</Button>
         )}
         {status === "rejected" && (
-          <Button className={secondaryActionClass} disabled={disabled} onClick={() => onReview(item, "reject")}>Delete permanently</Button>
+          <Button className="w-auto rounded-md px-3 py-2 text-sm border-white/15 bg-elevated text-white hover:bg-white/10 hover:shadow-none" disabled={disabled} onClick={() => onReview(item, "reject")}>Delete permanently</Button>
         )}
         {quota && (
-          <Button className={secondaryActionClass} disabled={disabled} onClick={() => onReset(item)} aria-label={`Reset limit for ${item.submitter}`}>Reset limit</Button>
+          <Button className="w-auto rounded-md px-3 py-2 text-sm border-white/15 bg-elevated text-white hover:bg-white/10 hover:shadow-none" disabled={disabled} onClick={() => onReset(item)} aria-label={`Reset limit for ${item.submitter}`}>Reset limit</Button>
         )}
       </div>
     </article>
