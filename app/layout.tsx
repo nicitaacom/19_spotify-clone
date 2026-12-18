@@ -15,7 +15,7 @@ import OfflineProvider from "./providers/OfflineProvider"
 import { UTMTracker } from "./features/UTM/UTMTracker"
 import { LayoutPreferenceProvider } from "./providers/LayoutPreferenceProvider"
 import { LAYOUT_COOKIE, readLayoutPreset } from "@/libs/layoutPreference"
-import { OwnerProvider } from "@/store/useOwnerStore"
+import { OwnerProvider } from "@/app/providers/OwnerProvider"
 
 export const metadata = {
   title: "Spotify clone",

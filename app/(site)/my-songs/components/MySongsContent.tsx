@@ -11,8 +11,8 @@ import { FiTrash2, FiPlus, FiEdit2, FiUpload, FiChevronDown } from "react-icons/
 
 import { PlaylistOption, Song } from "@/types"
 import { errorText, readHttpError } from "@/libs/errorText"
-import { useUser } from "@/hooks/useUser"
-import useLoadImage from "@/hooks/useLoadImage"
+import { useUser } from "@/app/providers/UserProvider"
+import { getSupabasePublicUrl } from "@/libs/helpers"
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useUploadModal from "@/hooks/useUploadModal"
@@ -35,7 +35,7 @@ function SongRow({ song, playlists, onDelete, onUpdate }: {
   onDelete: (id: string) => void
   onUpdate: (updated: Song) => void
 }) {
-  const imagePath = useLoadImage(song)
+  const imagePath = getSupabasePublicUrl("images", song?.image_path)
   const [deleting, setDeleting] = useState(false)
 
 

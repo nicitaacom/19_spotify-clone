@@ -3,7 +3,7 @@ import { TbPlaylist } from "react-icons/tb"
 import { AiOutlinePlus } from "react-icons/ai"
 import { FiEdit2 } from "react-icons/fi"
 
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import useUploadModal from "@/hooks/useUploadModal"
 import useEditSongModal from "@/hooks/useEditSongModal"
 import useOwnerStore from "@/hooks/useOwnerStore"

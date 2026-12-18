@@ -1,7 +1,7 @@
 "use client"
 
 import { HiOutlineArrowRight } from "react-icons/hi2"
-import { useAuthStore } from "@/hooks/useAuthStore"
+import { useAuthStore } from "@/components/auth/AuthStoreProvider"
 import Button from "@/components/Button"
 
 export function SubmitFormButton() {

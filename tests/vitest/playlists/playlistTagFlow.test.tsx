@@ -10,7 +10,7 @@ const fixture = vi.hoisted(() => ({
 }))
 vi.mock('next/navigation', () => ({ usePathname: () => fixture.pathname, useRouter: () => ({ refresh() {}, replace() {} }) }))
 vi.mock('next/image', () => ({ default: () => null }))
-vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'test-user' }, subscription: null }) }))
+vi.mock('@/app/providers/UserProvider', () => ({ useUser: () => ({ user: { id: 'test-user' }, subscription: null }) }))
 vi.mock('@/hooks/useVerifyHuman', () => ({ useVerifyHuman: () => ({ isVerified: true, resetTurnstileFn() {}, shouldRenderChallenge: false }) }))
 
 vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: async (tags: string[], signal?: AbortSignal) => {

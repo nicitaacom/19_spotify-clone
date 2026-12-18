@@ -1,6 +1,6 @@
 "use client"
 
-import { useAuthStore } from "@/hooks/useAuthStore"
+import { useAuthStore } from "@/components/auth/AuthStoreProvider"
 
 export function AuthModeButton() {
   const { authMode, setAuthMode } = useAuthStore()

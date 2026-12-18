@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { getSongRequestLink } from "@/libs/songRequestLinks"
 
 export default function SongRequestLink({ isOwner, onClick }: { isOwner: boolean; onClick?: () => void }) {

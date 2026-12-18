@@ -4,7 +4,7 @@ import React, { useState } from "react"
 import { toast } from "react-hot-toast"
 
 import useSubscribeModal from "@/hooks/useSubscribeModal"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { errorText } from "@/libs/errorText"
 import { postData } from "@/libs/helpers"
 import { getStripe } from "@/libs/stripeClient"

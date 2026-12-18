@@ -10,7 +10,7 @@ import {
   useRef,
 } from "react"
 
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import useExclusivePlaybackPreferenceStore, {
   EXCLUSIVE_PLAYBACK_STORAGE_KEY,
 } from "@/hooks/useExclusivePlaybackPreference"

@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import SongRequestForm from "@/app/(site)/suggest-a-song/SongRequestForm"
 
 const { uploadAsset } = vi.hoisted(() => ({ uploadAsset: vi.fn(async () => {}) }))
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ user: { id: "listener" }, isLoading: false }) }))
+vi.mock("@/app/providers/UserProvider", () => ({ useUser: () => ({ user: { id: "listener" }, isLoading: false }) }))
 vi.mock("@/libs/uploadSongRequestAsset", () => ({ uploadSongRequestAsset: uploadAsset }))
 
 afterEach(() => {

@@ -1,7 +1,7 @@
 "use client"
 
 import Button from "@/components/Button"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import useCreatePlaylistModal from "@/hooks/useCreatePlaylistModal"
 
 const PlaylistsPageActions = () => {

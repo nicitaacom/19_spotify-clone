@@ -4,7 +4,7 @@ import { MouseEvent } from "react"
 import { TbPlaylistAdd } from "react-icons/tb"
 
 import { Song } from "@/types"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
 import { handleAuthAction } from "@/app/utils/handleAuthAction"

@@ -15,7 +15,7 @@ import Library from "./Library"
 import { Song } from "@/types"
 import usePlayer from "@/hooks/usePlayer"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { getSongRequestLink, suggestSongLink } from "@/libs/songRequestLinks"
 
 interface SidebarProps {

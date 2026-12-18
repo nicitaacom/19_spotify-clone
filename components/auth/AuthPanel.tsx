@@ -1,12 +1,11 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect } from "react"
 import { IoMdClose } from "react-icons/io"
 import { MdOutlineErrorOutline } from "react-icons/md"
 
 import { clearAuthCallbackError } from "@/app/auth/authCallbackUrl"
-import { AuthStoreContext, useAuthStore } from "@/hooks/useAuthStore"
-import { createAuthStore } from "@/store/useAuth"
+import AuthStoreProvider, { useAuthStore } from "./AuthStoreProvider"
 
 import styles from "./AuthPanel.module.css"
 import { AuthVisualPanel } from "./AuthVisualPanel"
@@ -25,11 +24,6 @@ const statusStyles = {
   error: "border-rose-400/20 bg-rose-400/10 text-rose-100",
   info: "border-sky-400/20 bg-sky-400/10 text-sky-100",
   success: "border-neon/20 bg-neon/10 text-neon/90",
-}
-
-function AuthStoreProvider({ children, initialError = "" }: { children: ReactNode; initialError?: string }) {
-  const [store] = useState(() => createAuthStore(initialError))
-  return <AuthStoreContext.Provider value={store}>{children}</AuthStoreContext.Provider>
 }
 
 function AuthForm({ onAuthenticated, returnTo }: { onAuthenticated?: () => void; returnTo?: string }) {

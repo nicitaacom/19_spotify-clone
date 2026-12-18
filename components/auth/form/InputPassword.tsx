@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react"
 import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai"
-import { useAuthStore } from "@/hooks/useAuthStore"
+import { useAuthStore } from "@/components/auth/AuthStoreProvider"
 import useDebounce from "@/hooks/useDebounce"
 import { validatePasswordDetailed } from "@/app/utils/authValidation"
 

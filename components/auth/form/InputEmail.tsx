@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect } from "react"
-import { useAuthStore } from "@/hooks/useAuthStore"
+import { useAuthStore } from "@/components/auth/AuthStoreProvider"
 import useDebounce from "@/hooks/useDebounce"
 import { validateAuthEmail } from "@/app/utils/authValidation"
 import Input from "@/components/Input"

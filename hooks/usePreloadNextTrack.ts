@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react"
 
 import { Song } from "@/types"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import supabaseClient from "@/libs/supabaseClient"
 
 import useSongPlayUrl from "./useSongPlayUrl"

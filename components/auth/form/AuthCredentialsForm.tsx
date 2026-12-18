@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation"
 import { useSyncExternalStore } from "react"
 
 import { submitFormWithCredentialsFn } from "@/app/utils/submitFormWithCredentialsFn"
-import { useAuthStore } from "@/hooks/useAuthStore"
+import { useAuthStore } from "@/components/auth/AuthStoreProvider"
 import { readHttpError } from "@/libs/errorText"
 import supabaseClient from "@/libs/supabaseClient"
 

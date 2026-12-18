@@ -6,7 +6,7 @@ import { FcGoogle } from "react-icons/fc"
 
 import { getAuthCallbackUrl } from "@/app/auth/authCallbackUrl"
 import Button from "@/components/Button"
-import { useAuthStore } from "@/hooks/useAuthStore"
+import { useAuthStore } from "@/components/auth/AuthStoreProvider"
 import { errorText } from "@/libs/errorText"
 import supabaseClient from "@/libs/supabaseClient"
 

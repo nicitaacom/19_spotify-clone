@@ -3,7 +3,7 @@
 import { AiOutlineLoading3Quarters } from "react-icons/ai"
 import { twMerge } from "tailwind-merge"
 
-import useLoadImage from "@/hooks/useLoadImage"
+import { getSupabasePublicUrl } from "@/libs/helpers"
 import useOwnerStore from "@/hooks/useOwnerStore"
 import usePlayer from "@/hooks/usePlayer"
 import { Song } from "@/types"
@@ -25,7 +25,7 @@ interface SongItemProps {
 }
 
 const SongItem: React.FC<SongItemProps> = ({ data, onPlay, onAddToPlaylist, onLike, className, priority = false }) => {
-  const imagePath = useLoadImage(data)
+  const imagePath = getSupabasePublicUrl("images", data?.image_path)
   const { isOwner } = useOwnerStore()
   const { activeId, isLoading: playerIsLoading, isPlaying: playerIsPlaying } = usePlayer()
   const isLoading = activeId === data.id && playerIsLoading

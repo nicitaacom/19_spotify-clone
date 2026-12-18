@@ -10,7 +10,7 @@ vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; chil
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/hooks/useOwnerStore', () => ({ default: () => ({ isOwner: true }) }))
 vi.mock('@/actions/songPlaylists', () => ({ getSongPlaylists: async () => mocks.memberships, getSimilarSongPlaylists: async () => mocks.similar }))
-vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: { id: 'user1' } }) }))
+vi.mock('@/app/providers/UserProvider', () => ({ useUser: () => ({ user: { id: 'user1' } }) }))
 vi.mock('@/libs/addSongToPlaylist', () => ({ addSongToPlaylist: mocks.add }))
 vi.mock('@/libs/supabaseClient', () => ({ default: { from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.currentPlaylist, error: null }) }) }) }) }) } }))
 vi.mock('@/libs/fetchBilingualSongTags', () => ({ fetchBilingualSongTags: mocks.translate }))

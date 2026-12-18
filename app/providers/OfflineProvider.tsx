@@ -1,9 +1,22 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useSyncExternalStore } from "react"
 import { HiOutlineWifi } from "react-icons/hi"
 
-import useOnlineStatus from "@/hooks/useOnlineStatus"
+const subscribe = (onStoreChange: () => void) => {
+  window.addEventListener("online", onStoreChange)
+  window.addEventListener("offline", onStoreChange)
+
+  return () => {
+    window.removeEventListener("online", onStoreChange)
+    window.removeEventListener("offline", onStoreChange)
+  }
+}
+
+const getSnapshot = () => navigator.onLine
+const getServerSnapshot = () => true
+
+export const useOnlineStatus = () => useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
 const OfflineProvider = () => {
   const isOnline = useOnlineStatus()

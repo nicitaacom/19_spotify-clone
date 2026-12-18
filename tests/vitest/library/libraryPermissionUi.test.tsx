@@ -8,10 +8,10 @@ import SuggestASongPage from "@/app/(site)/suggest-a-song/page"
 import Sidebar from "@/components/Sidebar"
 import AddToPlaylistModal from "@/components/AddToPlaylistModal"
 import useAddToPlaylistModal from "@/hooks/useAddToPlaylistModal"
-import { OwnerProvider } from "@/store/useOwnerStore"
+import { OwnerProvider } from "@/app/providers/OwnerProvider"
 
 const fixture = vi.hoisted(() => ({ user: null as { id: string; is_anonymous?: boolean } | null, admin: false, readSongs: vi.fn(async () => []) }))
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
+vi.mock("@/app/providers/UserProvider", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
 vi.mock("@/libs/getIsOwner", () => ({ getIsOwner: async () => fixture.admin }))
 vi.mock("@/actions/getSongsByUserId", () => ({ default: fixture.readSongs }))
 vi.mock("@/actions/playlists", () => ({ getPublicPlaylistsWithSongs: async () => ({ playlists: [], playlistSongsById: new Map() }), getUserPlaylists: async () => [], getUserSongPlaylists: async () => ({}) }))

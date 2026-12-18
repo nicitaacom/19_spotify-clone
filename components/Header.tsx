@@ -11,7 +11,7 @@ import { FaUserAlt } from "react-icons/fa"
 import toast from "react-hot-toast"
 
 import Button from "./Button"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import usePlayer from "@/hooks/usePlayer"
 import { getProductionAuthUrl, handleAuthAction, shouldUseExternalAuth } from "@/app/utils/handleAuthAction"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"

@@ -1,1 +1,1 @@
-export { default } from "@/store/useOwnerStore"
+export { default } from "@/app/providers/OwnerProvider"

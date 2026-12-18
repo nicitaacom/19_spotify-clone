@@ -3,7 +3,7 @@
 import type { ErrorInfo } from "next/error"
 import { useEffect } from "react"
 
-import useOnlineStatus from "@/hooks/useOnlineStatus"
+import { useOnlineStatus } from "./providers/OfflineProvider"
 
 export default function GlobalError({ error, unstable_retry }: ErrorInfo) {
   const isOnline = useOnlineStatus()

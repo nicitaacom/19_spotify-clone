@@ -6,7 +6,7 @@ import { AiFillHeart } from "react-icons/ai"
 import { FaPlay } from "react-icons/fa"
 
 import { Song } from "@/types"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import useOnPlay from "@/hooks/useOnPlay"
 import Button from "@/components/Button"
 import SongItem from "@/components/SongItem"

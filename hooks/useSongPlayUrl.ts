@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { Song } from "@/types"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { errorText, httpErrorMessage } from "@/libs/errorText"
 import { cacheSongPlayUrl, readCachedSongPlayUrl, SONG_AUDIO_REPLACED_EVENT } from "@/libs/songPlayUrlCache"
 

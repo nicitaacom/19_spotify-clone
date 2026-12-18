@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react"
 import Link from "next/link"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { AiOutlineLoading3Quarters } from "react-icons/ai"
 
 import usePlayer from "@/hooks/usePlayer"

@@ -3,7 +3,7 @@
 import { handleAuthAction } from "@/app/utils/handleAuthAction"
 import Button from "@/components/Button"
 import useIsIframeAuth from "@/hooks/useIsIframeAuth"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 
 import SongRequestSubmissionForm from "./SongRequestSubmissionForm"
 

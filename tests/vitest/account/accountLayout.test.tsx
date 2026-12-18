@@ -10,7 +10,7 @@ import { PlayableSongTransfer } from "@/app/features/backup/PlayableSongExport"
 import useDbBackupModal from "@/app/features/backup/useDbBackupModal"
 
 const fixture = vi.hoisted(() => ({ user: null as { id: string; email: string } | null }))
-vi.mock("@/hooks/useUser", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
+vi.mock("@/app/providers/UserProvider", () => ({ useUser: () => ({ user: fixture.user, subscription: null, isLoading: false }) }))
 vi.mock("@/libs/supabaseClient", () => ({ default: {} }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/account" }))
 

@@ -5,7 +5,7 @@ import { FiEdit2, FiList, FiUser } from "react-icons/fi"
 import { FaPause, FaPlay } from "react-icons/fa"
 import { twMerge } from "tailwind-merge"
 
-import useLoadImage from "@/hooks/useLoadImage"
+import { getSupabasePublicUrl } from "@/libs/helpers"
 import { PlaylistOption, Song } from "@/types"
 import usePlayer from "@/hooks/usePlayer"
 import CoverImage from "@/components/CoverImage"
@@ -31,7 +31,7 @@ interface MediaItemProps {
 const MediaItem: React.FC<MediaItemProps> = ({ data, onClick, size = 48, titleClassName, playlists = [], onPlaylistClick, matchedTags = [], songHref = "", onEdit, showMetadataIcons = false, editIconSize = 22, compactOnMobile = false, playFromRow = false }) => {
   const player = usePlayer()
   const songId = String(data.id)
-  const imageUrl = useLoadImage(data)
+  const imageUrl = getSupabasePublicUrl("images", data?.image_path)
   const lockedPaid = data.is_paid === true && data.can_play === false
   const showPlaybackIcon = playFromRow && !data.access_unavailable && (data.can_play ?? true)
   const playbackAction = playFromRow && player.activeId === songId && player.isPlaying ? "Pause" : "Play"

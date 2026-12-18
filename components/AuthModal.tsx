@@ -6,7 +6,7 @@ import toast from "react-hot-toast"
 
 import { clearAuthCallbackError } from "@/app/auth/authCallbackUrl"
 import useAuthModal from "@/hooks/useAuthModal"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { songSuggestionsLink } from "@/libs/songRequestLinks"
 
 import AuthPanel from "./auth/AuthPanel"

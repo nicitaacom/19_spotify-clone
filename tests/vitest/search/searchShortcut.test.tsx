@@ -11,7 +11,7 @@ const { search, play } = vi.hoisted(() => ({ search: vi.fn(), play: vi.fn() }))
 vi.mock('@/actions/searchSongsAndPlaylistsAction', () => ({ default: search }))
 vi.mock('@/libs/supabaseClient', () => ({ default: {} }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({}) }))
-vi.mock('@/hooks/useUser', () => ({ useUser: () => ({ user: null }) }))
+vi.mock('@/app/providers/UserProvider', () => ({ useUser: () => ({ user: null }) }))
 vi.mock('@/hooks/useOnPlay', () => ({ default: () => play }))
 vi.mock('@/hooks/useCurrentPlaylist', () => ({ useCurrentPlaylist: () => null }))
 

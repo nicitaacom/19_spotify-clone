@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "react-hot-toast"
 
 import useCreatePlaylistModal from "@/hooks/useCreatePlaylistModal"
-import { useUser } from "@/hooks/useUser"
+import { useUser } from "@/app/providers/UserProvider"
 import { PlaylistVisibility } from "@/types"
 import { errorText, readJsonBody } from "@/libs/errorText"
 
