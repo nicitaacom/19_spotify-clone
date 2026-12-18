@@ -1,7 +1,7 @@
 "use client"
 
 import useSound from "use-sound"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { BsPauseFill, BsPlayFill, BsSkipStartFill } from "react-icons/bs"
 import { HiSpeakerWave, HiSpeakerXMark } from "react-icons/hi2"
 import { AiFillStepBackward, AiFillStepForward, AiOutlineLoading3Quarters } from "react-icons/ai"
@@ -75,6 +75,8 @@ const SEEK_STEP_SECONDS = 5
 const SEEK_REPEAT_INTERVAL_MS = 150
 const SHIFT_MODIFIER: Array<"shift"> = ["shift"]
 
+type PlayerSound = ReturnType<typeof useSound>[1]["sound"]
+type KeyboardSeek = { key: SeekKey; position: number; lastStepAt: number }
 type SeekKey = "ArrowLeft" | "ArrowRight"
 
 const setMediaPlaybackState = (playbackState: "playing" | "paused") => {
@@ -90,7 +92,140 @@ const getHtml5AudioNode = (sound: unknown, soundId?: number | null) => {
   return activeSound._node instanceof HTMLAudioElement ? activeSound._node : null
 }
 
-const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt, onRefreshUrl }) => {
+function usePlayerVolume() {
+  const [volume, setVolumeState] = useState(readSavedVolume)
+  const setVolume = useCallback((nextVolume: number) => {
+    setVolumeState(nextVolume)
+    saveVolume(nextVolume)
+  }, [])
+
+  const toggleMute = () => {
+    if (volume === 0) setVolume(1)
+    else setVolume(0)
+  }
+
+  return { volume, setVolume, toggleMute }
+}
+
+function usePlayerKeyboardSeek({
+  keyboardSeekRef, soundRef, seekCurrentSound, clearKeyboardSeek, commitSeek, onPlayNext, onPlayPrevious,
+}: {
+  keyboardSeekRef: RefObject<KeyboardSeek | null>
+  soundRef: RefObject<PlayerSound | null>
+  seekCurrentSound: () => unknown
+  clearKeyboardSeek: () => void
+  commitSeek: (target: number, duration: number) => void
+  onPlayNext: () => void
+  onPlayPrevious: () => void
+}) {
+  const previewKeyboardSeek = (key: SeekKey) => {
+    const pending = keyboardSeekRef.current
+    const now = performance.now()
+    if (pending?.key === key && now - pending.lastStepAt < SEEK_REPEAT_INTERVAL_MS) return
+
+    const duration = soundRef.current?.duration()
+    if (!duration || !Number.isFinite(duration) || duration <= 0) return
+    const currentPosition = pending?.position ?? seekCurrentSound()
+    if (typeof currentPosition !== "number" || !Number.isFinite(currentPosition)) return
+
+    const step = key === "ArrowRight" ? SEEK_STEP_SECONDS : -SEEK_STEP_SECONDS
+    const position = Math.max(0, Math.min(duration, currentPosition + step))
+    keyboardSeekRef.current = { key, position, lastStepAt: now }
+    usePlayerProgress.getState().setSeekPreview(position / duration)
+  }
+
+  // Howler pauses and restarts the HTML5 stream on seek. Apply the accumulated target once on release.
+  useEffect(() => {
+    const finishKeyboardSeek = (event: KeyboardEvent) => {
+      const pending = keyboardSeekRef.current
+      if (!pending || event.key !== pending.key) return
+
+      const duration = soundRef.current?.duration()
+
+      if (!duration || !Number.isFinite(duration) || duration <= 0) {
+        clearKeyboardSeek()
+        return
+      }
+
+      commitSeek(pending.position, duration)
+    }
+
+    document.addEventListener("keyup", finishKeyboardSeek, true)
+    window.addEventListener("blur", clearKeyboardSeek)
+    return () => {
+      document.removeEventListener("keyup", finishKeyboardSeek, true)
+      window.removeEventListener("blur", clearKeyboardSeek)
+      clearKeyboardSeek()
+    }
+  }, [clearKeyboardSeek, commitSeek, keyboardSeekRef, soundRef])
+
+  useHotkey({ hotkey: "ArrowRight", ignoreInputs: true, onKeyPressFn: () => previewKeyboardSeek("ArrowRight") })
+  useHotkey({ hotkey: "ArrowLeft", ignoreInputs: true, onKeyPressFn: () => previewKeyboardSeek("ArrowLeft") })
+  useHotkey({ hotkey: "ArrowRight", modifiers: SHIFT_MODIFIER, ignoreInputs: true, onKeyPressFn: onPlayNext })
+  useHotkey({ hotkey: "ArrowLeft", modifiers: SHIFT_MODIFIER, ignoreInputs: true, onKeyPressFn: onPlayPrevious })
+}
+
+function usePlayerMediaSession({
+  song, soundRef, seekCurrentSound, postNowPlayingRef, isPlayingRef, onPlayNext, onPlayPrevious,
+}: {
+  song: Pick<Song, "title" | "author">
+  soundRef: RefObject<PlayerSound | null>
+  seekCurrentSound: (position: number) => unknown
+  postNowPlayingRef: RefObject<(playing: boolean) => void>
+  isPlayingRef: RefObject<boolean>
+  onPlayNext: () => void
+  onPlayPrevious: () => void
+}) {
+  // Stable refs for mediaSession next/previous handlers
+  const onPlayNextRef = useRef(onPlayNext)
+  const onPlayPreviousRef = useRef(onPlayPrevious)
+  useEffect(() => { onPlayNextRef.current = onPlayNext }, [onPlayNext])
+  useEffect(() => { onPlayPreviousRef.current = onPlayPrevious }, [onPlayPrevious])
+
+  // Register mediaSession handlers once. Next and previous read from refs so they use the current functions.
+  // Play and pause call requestPlaybackCommand, the same path as the Play button.
+  // Player.tsx only handles Space, Escape and F8, so those keys do not run these actions as well.
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return
+
+    navigator.mediaSession.setActionHandler("play", () => {
+      usePlayer.getState().requestPlaybackCommand("play")
+    })
+
+    navigator.mediaSession.setActionHandler("pause", () => {
+      usePlayer.getState().requestPlaybackCommand("pause")
+    })
+
+    navigator.mediaSession.setActionHandler("previoustrack", () => onPlayPreviousRef.current())
+    navigator.mediaSession.setActionHandler("nexttrack", () => onPlayNextRef.current())
+
+    navigator.mediaSession.setActionHandler("seekto", ({ seekTime }) => {
+      if (seekTime === undefined) return
+      if (!soundRef.current?.duration()) return
+      seekCurrentSound(seekTime)
+      postNowPlayingRef.current(isPlayingRef.current)
+    })
+
+    return () => {
+      navigator.mediaSession.setActionHandler("play", null)
+      navigator.mediaSession.setActionHandler("pause", null)
+      navigator.mediaSession.setActionHandler("previoustrack", null)
+      navigator.mediaSession.setActionHandler("nexttrack", null)
+      navigator.mediaSession.setActionHandler("seekto", null)
+    }
+  }, [isPlayingRef, postNowPlayingRef, seekCurrentSound, soundRef])
+
+  // Update metadata when song changes so Chrome mini-player shows the correct track
+  useEffect(() => {
+    if (!("mediaSession" in navigator)) return
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: song.title,
+      artist: song.author,
+    })
+  }, [song.title, song.author])
+}
+
+function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerContentProps) {
   const {
     activeId,
     isPlaying,
@@ -107,21 +242,13 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     setSavedPosition,
   } = usePlayer()
 
-  const [volume, setVolumeState] = useState(readSavedVolume)
-  const setVolume = useCallback((nextVolume: number) => {
-    setVolumeState(nextVolume)
-    saveVolume(nextVolume)
-  }, [])
+  const { volume, setVolume, toggleMute } = usePlayerVolume()
   const [isBuffering, setIsBuffering] = useState(false)
 
-  const PlayIcon = song.is_paid ? RiGooglePlayLine : BsPlayFill
-  const Icon = isLoading || isBuffering ? AiOutlineLoading3Quarters : isPlaying ? BsPauseFill : PlayIcon
-  const VolumeIcon = volume === 0 ? HiSpeakerXMark : HiSpeakerWave
   const repeatsThisSong = repeatMode === "one"
-  const repeatLabel = repeatsThisSong ? "This song repeats" : "Next song will play"
 
   // Ref so mediaSession seekto handler always has the latest Howl instance
-  const soundRef = useRef<ReturnType<typeof useSound>[1]["sound"]>(null)
+  const soundRef = useRef<PlayerSound>(null)
   const activeSoundIdRef = useRef<number | null>(null)
   const isPlayingRef = useRef(false)
   const isBufferingRef = useRef(false)
@@ -141,7 +268,7 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
   const lastNativePositionRef = useRef(-1)
   const suppressRestartRef = useRef(false)
   const sameSongReplayRef = useRef(false)
-  const keyboardSeekRef = useRef<{ key: SeekKey; position: number; lastStepAt: number } | null>(null)
+  const keyboardSeekRef = useRef<KeyboardSeek | null>(null)
 
   const clearKeyboardSeek = useCallback(() => {
     if (!keyboardSeekRef.current) return
@@ -460,51 +587,9 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     postNowPlayingRef.current(isPlayingRef.current)
   }, [seekCurrentSound, setSavedPosition])
 
-  const previewKeyboardSeek = (key: SeekKey) => {
-    const pending = keyboardSeekRef.current
-    const now = performance.now()
-    if (pending?.key === key && now - pending.lastStepAt < SEEK_REPEAT_INTERVAL_MS) return
-
-    const duration = soundRef.current?.duration()
-    if (!duration || !Number.isFinite(duration) || duration <= 0) return
-    const currentPosition = pending?.position ?? seekCurrentSound()
-    if (typeof currentPosition !== "number" || !Number.isFinite(currentPosition)) return
-
-    const step = key === "ArrowRight" ? SEEK_STEP_SECONDS : -SEEK_STEP_SECONDS
-    const position = Math.max(0, Math.min(duration, currentPosition + step))
-    keyboardSeekRef.current = { key, position, lastStepAt: now }
-    usePlayerProgress.getState().setSeekPreview(position / duration)
-  }
-
-  // Howler pauses and restarts the HTML5 stream on seek. Apply the accumulated target once on release.
-  useEffect(() => {
-    const finishKeyboardSeek = (event: KeyboardEvent) => {
-      const pending = keyboardSeekRef.current
-      if (!pending || event.key !== pending.key) return
-
-      const duration = soundRef.current?.duration()
-
-      if (!duration || !Number.isFinite(duration) || duration <= 0) {
-        clearKeyboardSeek()
-        return
-      }
-
-      commitSeek(pending.position, duration)
-    }
-
-    document.addEventListener("keyup", finishKeyboardSeek, true)
-    window.addEventListener("blur", clearKeyboardSeek)
-    return () => {
-      document.removeEventListener("keyup", finishKeyboardSeek, true)
-      window.removeEventListener("blur", clearKeyboardSeek)
-      clearKeyboardSeek()
-    }
-  }, [clearKeyboardSeek, commitSeek])
-
-  useHotkey({ hotkey: "ArrowRight", ignoreInputs: true, onKeyPressFn: () => previewKeyboardSeek("ArrowRight") })
-  useHotkey({ hotkey: "ArrowLeft", ignoreInputs: true, onKeyPressFn: () => previewKeyboardSeek("ArrowLeft") })
-  useHotkey({ hotkey: "ArrowRight", modifiers: SHIFT_MODIFIER, ignoreInputs: true, onKeyPressFn: onPlayNext })
-  useHotkey({ hotkey: "ArrowLeft", modifiers: SHIFT_MODIFIER, ignoreInputs: true, onKeyPressFn: onPlayPrevious })
+  usePlayerKeyboardSeek({
+    keyboardSeekRef, soundRef, seekCurrentSound, clearKeyboardSeek, commitSeek, onPlayNext, onPlayPrevious,
+  })
 
   const toggleAdvanceMode = () => setRepeatMode(repeatsThisSong ? "next" : "one")
 
@@ -780,59 +865,9 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
     }
   }, [seekCurrentSound, setSavedPosition, song.id, sound])
 
-  // Stable refs for mediaSession next/previous handlers
-  const onPlayNextRef = useRef(onPlayNext)
-  const onPlayPreviousRef = useRef(onPlayPrevious)
-  useEffect(() => { onPlayNextRef.current = onPlayNext }, [onPlayNext])
-  useEffect(() => { onPlayPreviousRef.current = onPlayPrevious }, [onPlayPrevious])
-
-  // Register mediaSession handlers once. Next and previous read from refs so they use the current functions.
-  // Play and pause call requestPlaybackCommand, the same path as the Play button.
-  // Player.tsx only handles Space, Escape and F8, so those keys do not run these actions as well.
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return
-
-    navigator.mediaSession.setActionHandler("play", () => {
-      usePlayer.getState().requestPlaybackCommand("play")
-    })
-
-    navigator.mediaSession.setActionHandler("pause", () => {
-      usePlayer.getState().requestPlaybackCommand("pause")
-    })
-
-    navigator.mediaSession.setActionHandler("previoustrack", () => onPlayPreviousRef.current())
-    navigator.mediaSession.setActionHandler("nexttrack", () => onPlayNextRef.current())
-
-    navigator.mediaSession.setActionHandler("seekto", details => {
-      const s = soundRef.current
-
-      if (details.seekTime !== undefined && s) {
-        const duration = s.duration()
-
-        if (duration) {
-          seekCurrentSound(details.seekTime)
-          postNowPlayingRef.current(isPlayingRef.current)
-        }
-      }
-    })
-
-    return () => {
-      navigator.mediaSession.setActionHandler("play", null)
-      navigator.mediaSession.setActionHandler("pause", null)
-      navigator.mediaSession.setActionHandler("previoustrack", null)
-      navigator.mediaSession.setActionHandler("nexttrack", null)
-      navigator.mediaSession.setActionHandler("seekto", null)
-    }
-  }, [seekCurrentSound])
-
-  // Update metadata when song changes so Chrome mini-player shows the correct track
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: song.title,
-      artist: song.author,
-    })
-  }, [song.title, song.author])
+  usePlayerMediaSession({
+    song, soundRef, seekCurrentSound, postNowPlayingRef, isPlayingRef, onPlayNext, onPlayPrevious,
+  })
 
   useEffect(() => {
     const savedPosition = usePlayer.getState().savedPosition
@@ -916,10 +951,22 @@ const PlayerContent: React.FC<PlayerContentProps> = ({ song, songUrl, expiresAt,
 
   const onReplay = () => playTrack(song.id)
 
-  const toggleMute = () => {
-    if (volume === 0) setVolume(1)
-    else setVolume(0)
+  return {
+    isPlaying, isLoading, volume, setVolume, isBuffering, repeatsThisSong,
+    onPlayNext, onPlayPrevious, toggleAdvanceMode, handlePlay, onReplay, toggleMute,
   }
+}
+
+const PlayerContent: React.FC<PlayerContentProps> = props => {
+  const { song } = props
+  const {
+    isPlaying, isLoading, volume, setVolume, isBuffering, repeatsThisSong,
+    onPlayNext, onPlayPrevious, toggleAdvanceMode, handlePlay, onReplay, toggleMute,
+  } = useTrackPlayback(props)
+  const PlayIcon = song.is_paid ? RiGooglePlayLine : BsPlayFill
+  const Icon = isLoading || isBuffering ? AiOutlineLoading3Quarters : isPlaying ? BsPauseFill : PlayIcon
+  const VolumeIcon = volume === 0 ? HiSpeakerXMark : HiSpeakerWave
+  const repeatLabel = repeatsThisSong ? "This song repeats" : "Next song will play"
 
   return (
     <div className="flex h-full w-full">

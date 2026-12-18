@@ -38,12 +38,7 @@ const createTabId = () =>
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }) => {
-  const { user } = useUser()
-  const { hasHydrated, enabledByUserId } = useExclusivePlaybackPreferenceStore()
-  const enabledForUser = user ? (enabledByUserId[user.id] ?? false) : false
-  const enabled = hasHydrated && enabledForUser
-
+function usePlaybackSyncChannel(user: ReturnType<typeof useUser>["user"], enabled: boolean) {
   const pusherRef = useRef<Pusher | null>(null)
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null)
   const tabIdRef = useRef<string | null>(null)
@@ -159,12 +154,21 @@ export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }
       })
   }, [enabled, user])
 
-  const value = useMemo(
+  return { claimPlayback, registerStopHandler }
+}
+
+export const PlaybackSyncProvider = ({ children }: { children: React.ReactNode }) => {
+  const { user } = useUser()
+  const { hasHydrated, enabledByUserId } = useExclusivePlaybackPreferenceStore()
+  const enabledForUser = user ? (enabledByUserId[user.id] ?? false) : false
+  const enabled = hasHydrated && enabledForUser
+  const { claimPlayback, registerStopHandler } = usePlaybackSyncChannel(user, enabled)
+  const playbackSync = useMemo(
     () => ({ enabled, claimPlayback, registerStopHandler }),
     [claimPlayback, enabled, registerStopHandler],
   )
 
-  return <PlaybackSyncContext.Provider value={value}>{children}</PlaybackSyncContext.Provider>
+  return <PlaybackSyncContext.Provider value={playbackSync}>{children}</PlaybackSyncContext.Provider>
 }
 
 export const useExclusivePlaybackSource = ({
