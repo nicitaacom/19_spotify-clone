@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react"
+import { usePathname } from "next/navigation"
 
 import supabaseClient from "@/libs/supabaseClient"
 
-export function useCurrentPlaylist(isEnabled: boolean, userId: string | undefined, routeSlug: string | undefined) {
+export function useCurrentPlaylist(isEnabled: boolean, userId: string | undefined) {
+  const pathname = usePathname()
+  const routeSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
   const [result, setResult] = useState<{ key: string; playlist: { id: string; slug: string; title: string } | null } | null>(null)
   const key = `${userId ?? ""}:${routeSlug ?? ""}`
 

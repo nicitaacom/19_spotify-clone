@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
 import { TbPlaylistAdd } from "react-icons/tb"
 import { FiLoader, FiSearch } from "react-icons/fi"
@@ -103,9 +103,7 @@ function useSearchResults(isOpen: boolean, query: string, debouncedQuery: string
   return { results, setResults, outcome, isSearching }
 }
 
-const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
-  const { isOpen, onClose } = useSearchModal()
-
+function useSearchModalResults(isOpen: boolean) {
   const [searchValue, setSearchValue] = useState("")
   const query = searchValue.trim()
   const debouncedQuery = useDebounce(query, 500)
@@ -115,11 +113,16 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
   const { ids: deletedIds } = useDeletedSongs()
   const visibleSongs = songs.filter(song => !deletedIds.has(String(song.id)))
   const onPlay = useOnPlay(visibleSongs)
-  const pathname = usePathname()
+
+  const showResultList = visibleSongs.length > 0 || playlists.length > 0
+  const showEmptyState = outcome?.status === "success" && !showResultList
+  return { searchValue, setSearchValue, debouncedQuery, editSongModal, setResults, outcome, isSearching, playlists, songPlaylists, visibleSongs, onPlay, showResultList, showEmptyState }
+}
+
+function useSearchPlaylistActions(isOpen: boolean, isOwner: boolean, setResults: ReturnType<typeof useSearchResults>["setResults"]) {
   const router = useRouter()
   const { user } = useUser()
-  const routeSlug = pathname?.match(/^\/playlists\/([^/]+)\/?$/)?.[1]
-  const currentPlaylist = useCurrentPlaylist(isOpen && isOwner, user?.id, routeSlug)
+  const currentPlaylist = useCurrentPlaylist(isOpen && isOwner, user?.id)
   const [addingSongId, setAddingSongId] = useState<string | null>(null)
 
   const addToCurrentPlaylist = async (song: Song) => {
@@ -148,12 +151,20 @@ const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
     }
   }
 
+  return { currentPlaylist, addingSongId, addToCurrentPlaylist }
+}
+
+const SearchCtrlKModal = ({ isOwner }: { isOwner: boolean }) => {
+  const { isOpen, onClose } = useSearchModal()
+  const {
+    searchValue, setSearchValue, debouncedQuery, editSongModal, setResults, outcome, isSearching,
+    playlists, songPlaylists, visibleSongs, onPlay, showResultList, showEmptyState,
+  } = useSearchModalResults(isOpen)
+  const { currentPlaylist, addingSongId, addToCurrentPlaylist } = useSearchPlaylistActions(isOpen, isOwner, setResults)
+
   const onChange = (open: boolean) => {
     if (!open) onClose()
   }
-
-  const showResultList = visibleSongs.length > 0 || playlists.length > 0
-  const showEmptyState = outcome?.status === "success" && !showResultList
 
   return (
     <Modal
