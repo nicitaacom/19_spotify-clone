@@ -55,13 +55,16 @@ files and lines as well as the totals. A missed warning and a new one can cancel
 ## VS Code
 
 1. Open the folder containing `.oxlintrc.json` and install the [Oxc extension](https://marketplace.visualstudio.com/items?itemName=oxc.oxc-vscode).
-2. Check [the workspace settings](./.vscode/settings.json). They select `node_modules/oxlint/bin/oxlint`,
-   load `.oxlintrc.json` and run Oxlint as you type. TypeScript React files have validation marks enabled.
+2. Oxc finds the local Oxlint executable in `node_modules/.bin`. The [workspace settings](./.vscode/settings.json)
+   load `.oxlintrc.json` and run Oxlint as you type. Warnings have a light amber background.
+   TypeScript React files also have validation marks enabled.
 3. Compare the saved file with the single-file command above. In `components/EditSongModal.tsx`,
    a `routeSlug` calculated just for `useCurrentPlaylist` is an example of
    [`no-pointless-prop`](#components-and-hooks). Look for the warning on the declaration.
-4. If the terminal reports a warning and the editor stays silent, run **Oxc: Restart oxlint Server**
-   from the Command Palette. Check **Output → Oxc (Lint)** for the first configuration or plugin error.
+4. After adding or renaming local rules, run **Oxc: Restart oxlint Server** from the Command Palette.
+   The running server can reload the configuration while still using the previous plugin.
+   If **Output → Oxc (Lint)** says a rule is missing from `local-rules`, check the
+   [registry](./oxlint-rules/index.js) and restart the server to load the new exports.
 
 ## utils
 

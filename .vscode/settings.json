@@ -1,8 +1,10 @@
 {
   "oxc.enable.oxlint": true,
-  "oxc.path.oxlint": "node_modules/oxlint/bin/oxlint",
   "oxc.configPath": ".oxlintrc.json",
   "oxc.lint.run": "onType",
+  "workbench.colorCustomizations": {
+    "editorWarning.background": "#ffcc0026"
+  },
   "[typescriptreact]": {
     "editor.renderValidationDecorations": "on"
   }
