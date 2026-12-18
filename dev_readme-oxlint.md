@@ -194,7 +194,7 @@ in the component. Each mounted instance keeps its own store.
 | [`local-rules/zustand-no-top-level-getstate-in-hook`](./oxlint-rules/zustand/zustand-no-top-level-getstate-in-hook.js) | warn | A hook reads a snapshot directly in its body. Use a subscription when a change should trigger a render. |
 | [`local-rules/zustand-read-in-handler`](./oxlint-rules/zustand/zustand-read-in-handler.js) | warn | A subscription is used only by handlers or effects, or the whole store appears in a dependency list. Check whether the handler can read the value when it runs. |
 | [`local-rules/zustand-no-value-in-callback-deps`](./oxlint-rules/zustand/zustand-no-value-in-callback-deps.js) | warn | A destructured store value appears only in a `useCallback` and its dependencies. Check whether the callback can read the latest value directly. |
-| [`local-rules/no-zustand-get-state-in-condition`](./oxlint-rules/no-zustand-get-state-in-condition.js) | warn | A direct `.getState()` call appears in an `if`, `else`, `switch` or ternary, including inside a branch. This check matches the method name and skips nested callbacks. |
+| [`local-rules/no-zustand-get-state-in-condition`](./oxlint-rules/zustand/no-zustand-get-state-in-condition.js) | warn | A direct `.getState()` call appears in an `if`, `else`, `switch` or ternary, including inside a branch. This check matches the method name and skips nested callbacks. |
 
 ### Updating state
 

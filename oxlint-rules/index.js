@@ -41,7 +41,7 @@ const rules = {
   ...require("./obvious/require-new-lines"),
   ...require("./feature-slice-design/check-importers"),
   ...require("./no-inline-on-click"),
-  ...require("./no-zustand-get-state-in-condition"),
+  ...require("./zustand/no-zustand-get-state-in-condition"),
   ...require("./zustand/zustand-creator-name-matches-store"),
   ...require("./zustand/zustand-destructure"),
   ...require("./zustand/zustand-extract-set-type"),
