@@ -45,7 +45,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / 1024 ** index).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[index]}`
 }
 
-export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
+function useSiteBackupTransfer(canAdminister: boolean) {
   const modal = useDbBackupModal()
   const router = useRouter()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -170,8 +170,28 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
   const detail = total ? `${formatBytes(Math.min(completed, total))} of ${formatBytes(total)}` : undefined
   const open = modal.isOpen && !modal.legacy && (canAdminister || busy || Boolean(job))
 
+  const handleClose = () => {
+    if (!busy) modal.onClose()
+  }
+
+  const checkProgress = () => run(async () => {
+    if (persisted.current) await waitForJob(persisted.current, setJob)
+  })
+
+  return {
+    open, inputRef, job, busy, error, status, label, completed, total, detail, progressed,
+    handleClose, selectArchive, checkProgress, prepare, download, reset, cancel, restore,
+  }
+}
+
+export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
+  const {
+    open, inputRef, job, busy, error, status, label, completed, total, detail, progressed,
+    handleClose, selectArchive, checkProgress, prepare, download, reset, cancel, restore,
+  } = useSiteBackupTransfer(canAdminister)
+
   return (
-    <Modal isOpen={open} onChange={() => { if (!busy) modal.onClose() }} title="Backup & Restore"
+    <Modal isOpen={open} onChange={handleClose} title="Backup & Restore"
       description="Back up or restore the complete database and all stored media." isShowCloseButton={!busy}>
       <div className="space-y-4">
         <input ref={inputRef} type="file" accept=".musicbackup" className="hidden" onChange={event => {
@@ -180,9 +200,7 @@ export function SiteBackupModal({ canAdminister }: { canAdminister: boolean }) {
           if (file) selectArchive(file)
         }} />
         {busy && <TransferProgress label={label} completed={completed} total={total} detail={detail} />}
-        {!busy && progressed && <Button className="w-full" onClick={() => run(async () => {
-          if (persisted.current) await waitForJob(persisted.current, setJob)
-        })}>Check backup progress</Button>}
+        {!busy && progressed && <Button className="w-full" onClick={checkProgress}>Check backup progress</Button>}
         {!busy && canAdminister && (!job || job.stage === "failed" || job.stage === "restored") && (
           <div className="space-y-3">
             <p className="text-sm text-neutral-300">The site enters maintenance while backup data is captured or a verified restore is applied.</p>

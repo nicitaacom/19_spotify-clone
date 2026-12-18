@@ -8,7 +8,7 @@ import { exportPlayableSongs, type SongExportProgress } from "./exportPlayableSo
 import { runTransfer, TransferProgress } from "./TransferProgress"
 import useDbBackupModal from "./useDbBackupModal"
 
-export function PlayableSongTransfer() {
+function usePlayableSongExport() {
   const { songExportOpen, setSongExportOpen, transferActive: active } = useDbBackupModal()
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<SongExportProgress | null>(null)
@@ -57,6 +57,11 @@ export function PlayableSongTransfer() {
     if (songExportOpen) setSongExportOpen(false)
   }
 
+  return { songExportOpen, active, busy, progress, status, error, startExport, cancelExport, close }
+}
+
+export function PlayableSongTransfer() {
+  const { songExportOpen, active, busy, progress, status, error, startExport, cancelExport, close } = usePlayableSongExport()
   const processed = progress ? progress.downloaded + progress.skipped : 0
   const total = progress?.total ?? null
 

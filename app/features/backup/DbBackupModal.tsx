@@ -10,19 +10,9 @@ import { runTransfer, transferWarning } from "./TransferProgress"
 
 type BackupMode = "tables" | "files"
 
-export function DbBackupModal() {
-  const modal = useDbBackupModal()
-  const backup = useDbBackup()
-  const [mode, setMode] = useState<BackupMode>("tables")
+function useBackupFileInputs(backup: ReturnType<typeof useDbBackup>) {
   const tablesInputRef = useRef<HTMLInputElement>(null)
   const filesInputRef = useRef<HTMLInputElement>(null)
-
-  const handleClose = () => {
-    if (backup.isBusy) return
-    backup.reset()
-    const backupModalState = useDbBackupModal.getState()
-    if (backupModalState.legacy === true) backupModalState.setLegacy(false)
-  }
 
   // Kick off the import, then clear the input so re-selecting the same file fires onChange again.
   const handleTablesFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -37,12 +27,33 @@ export function DbBackupModal() {
     e.target.value = ""
   }
 
+  return { tablesInputRef, filesInputRef, handleTablesFileChange, handleFilesFileChange }
+}
+
+function backupActivity(backup: ReturnType<typeof useDbBackup>) {
   const isExportingTables = backup.tablesExportPhase === "exporting"
   const isImportingTables = backup.tablesImportPhase === "importing"
   const isExportingFiles = backup.filesExportPhase === "exporting"
   const isImportingFiles = backup.filesImportPhase === "importing"
   const isBusy = isExportingTables || isImportingTables || isExportingFiles || isImportingFiles
+
+  return { isExportingTables, isImportingTables, isExportingFiles, isImportingFiles, isBusy }
+}
+
+export function DbBackupModal() {
+  const modal = useDbBackupModal()
+  const backup = useDbBackup()
+  const [mode, setMode] = useState<BackupMode>("tables")
+  const { tablesInputRef, filesInputRef, handleTablesFileChange, handleFilesFileChange } = useBackupFileInputs(backup)
+  const { isExportingTables, isImportingTables, isExportingFiles, isImportingFiles, isBusy } = backupActivity(backup)
   const showStallNotice = backup.isStalled
+
+  const handleClose = () => {
+    if (backup.isBusy) return
+    backup.reset()
+    const backupModalState = useDbBackupModal.getState()
+    if (backupModalState.legacy === true) backupModalState.setLegacy(false)
+  }
 
   return (
     <ModalContainer
