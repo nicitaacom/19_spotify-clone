@@ -52,6 +52,11 @@ from other tabs. Check for that risk before undoing an audio change too.
 Before every commit, including automatic commits, amendments, and rebases, read `commit-patterns.md`
 and follow its subject and description requirements.
 
+Reserve `fix:` for bugs that affect app users. Use `chore:` for internal cleanup that leaves
+app behavior unchanged. Start every Oxlint fix with `chore(fix): oxlint`, including warning
+cleanup in app files. Use `chore(fix): oxlint zustand warns` for the Zustand cleanup.
+For a new Oxlint rule, use `chore:`, for example `chore: oxlint add zustand filename rule`.
+
 Automatically commit completed task changes. Put separate, unrelated changes in separate commits.
 If a requested change updates the same work already committed, amend that commit or use a rebase to
 fold the change into it. Preserve unrelated work and commits.

@@ -9,12 +9,27 @@ Description: **required** — see the 🚨 TODO block below.
 
 | type    | when                                                         |
 | ------- | ------------------------------------------------------------ |
-| `fix`   | bug fix                                                      |
+| `fix`   | correct a bug that affects app users                         |
 | `upd`   | update existing behavior/code (not a new feature, not a fix) |
 | `style` | UI/CSS only change, no logic change                          |
 | `docs`  | documentation-only changes, regardless of file location      |
 | `feat`  | new feature                                                  |
 | `chore` | renames, cleanup, types, logs, imports, non-behavior changes |
+
+### Oxlint commits
+
+Reserve `fix:` for a bug that affects app users. Use `chore:` for internal cleanup
+that keeps the same behavior. Choose the subject by the purpose of the change,
+even when the only files edited are components, hooks or stores.
+
+| Change | Subject |
+| --- | --- |
+| Clear Zustand warnings | `chore(fix): oxlint zustand warns` |
+| Correct an existing rule | `chore(fix): oxlint wrong warning line` |
+| Add a new rule | `chore: oxlint add zustand filename rule` |
+
+Every Oxlint fix starts with `chore(fix): oxlint`. The `(fix)` tag marks a
+maintenance fix. For a new Oxlint rule, use plain `chore:` and name the rule.
 
 Use `docs:` for documentation-only changes to files such as `AGENTS.md`, `commit-patterns.md`,
 `README.md`, and `dev_readme-*.md`, whether they are in the repository root or another directory.
@@ -33,7 +48,6 @@ Use `chore:` for non-documentation maintenance, not documentation-only changes.
 - `-chore: night-run.sh`
 - `chore: getCached -> getRedis`
 - `chore: err -> error`
-- `chore: oxlint fix imports-order`
 
 ## 🚨 TODO — only what the AI has no way to do
 
@@ -150,7 +164,7 @@ Layer 1 comes back with `~/.claude/` — the hooks are also copied to
 2. Renames go `old -> new` (e.g. `chore: fetch -> refetch/select/get`).
 3. Don't prefix the message with a leading `-` (e.g. `-upd:`, `-chore:`) - this has slipped into history but is a typo, not a convention. Just use `type: message`.
 4. Don't invent new types - if none of the 6 fit, ask before adding one.
-5. No scopes (no `fix(dialer): ...`).
+5. Omit feature scopes. The `(fix)` tag in `chore(fix): oxlint` identifies the reason for the change.
 6. Every commit has a description. The `🚨 TODO` block only when a step is waiting that the AI has no
    way to do - see the section above. Never for something it could run itself.
 7. A kebab-case name followed by `:` in the body IS an Oxlint rule name, so that line starts with 🟣
