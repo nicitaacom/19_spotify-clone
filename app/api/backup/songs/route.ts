@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { commerceAdmin } from "@/libs/commerceAdmin"
 import { getOwnerIds } from "@/libs/getOwnerIds"
 import { getPlaylistSlug } from "@/libs/helpers"
-import { getSongAccess, getViewer } from "@/libs/playlistAccess"
+import { getSongAccess, getViewer, purchasedPlaylists } from "@/libs/playlistAccess"
 import { libraryUnavailableResponse, privateNoStore } from "@/libs/commerceHttp"
 import { signBackupDownloads } from "../backupData"
 
@@ -11,13 +11,12 @@ type ExportSong = { id: number; title: string | null; song_path: string | null }
 
 async function eligibleSongs(songs: ExportSong[], viewer: { id: string | null }) {
   const accessById = await getSongAccess(songs.map(song => String(song.id)), viewer)
-  const playable = songs.filter(song => {
+  return songs.filter(song => {
     const access = accessById.get(String(song.id))
-    return access?.can_play === true && (viewer.id !== null || access.login_restricted === false)
+    return access?.can_play === true && (
+      viewer.id !== null || (access.is_paid === false && access.login_restricted === false)
+    )
   })
-  const paidIds = playable.flatMap(song => accessById.get(String(song.id))?.is_paid === true ? [song.id] : [])
-  const purchased = await purchasedSongIds(viewer.id, paidIds)
-  return playable.filter(song => accessById.get(String(song.id))?.is_paid === false || purchased.has(song.id))
 }
 
 function exportName(song: ExportSong, prefix = String(song.id)) {
@@ -35,6 +34,7 @@ async function playlistFolders(songs: ExportSong[], viewer: { id: string | null 
   const folders = new Map<string, string>()
   if (!songs.length) return folders
   const songIds = songs.map(song => song.id)
+  let purchases: Set<string> | undefined
   for (let from = 0; ; from += 200) {
     const { data, error } = await commerceAdmin.from("19_playlist_songs")
       .select("playlist:19_playlists!inner(id,slug,visibility,user_id)")
@@ -42,7 +42,11 @@ async function playlistFolders(songs: ExportSong[], viewer: { id: string | null 
     if (error) throw error
     const rows = (data ?? []) as unknown as { playlist: { id: string; slug: string; visibility: string; user_id: string } }[]
     for (const { playlist } of rows) {
-      if (playlist.visibility !== "public" && playlist.user_id !== viewer.id) continue
+      if (playlist.visibility !== "public" && playlist.user_id !== viewer.id) {
+        if (playlist.visibility !== "unlisted" || viewer.id === null) continue
+        purchases ??= await purchasedPlaylists(viewer.id)
+        if (!purchases.has(playlist.id)) continue
+      }
       folders.set(playlist.id, playlistFolder(playlist.slug, playlist.id))
     }
     if (rows.length < 200) return folders
@@ -82,20 +86,6 @@ async function playlistExportNames(songs: ExportSong[], viewer: { id: string | n
     }
   }
   return namesBySong
-}
-
-async function purchasedSongIds(userId: string | null, songIds: number[]) {
-  if (!userId || !songIds.length) return new Set<number>()
-
-  const { data, error } = await commerceAdmin
-    .from("19_songs")
-    .select("id,memberships:19_playlist_songs!inner(playlist:19_playlists!inner(purchases:19_playlist_orders!inner()))")
-    .in("id", songIds)
-    .eq("memberships.playlist.purchases.user_id", userId)
-    .eq("memberships.playlist.purchases.status", "paid")
-    .limit(1, { referencedTable: "memberships" })
-  if (error) throw error
-  return new Set((data ?? []).map(song => song.id))
 }
 
 export async function GET(request: Request) {

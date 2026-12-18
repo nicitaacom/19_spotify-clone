@@ -239,68 +239,71 @@ test("admin backup export keeps other accounts out of table rows and file manife
   expect(files.map((file: { path: string }) => file.path)).toEqual(["own/song.mp3", "own/cover.png"])
 })
 
-function mockPurchasedSongIds(ids: number[]) {
-  const query = {
-    select: vi.fn().mockReturnThis(),
-    in: vi.fn().mockReturnThis(),
-    eq: vi.fn().mockReturnThis(),
-    limit: vi.fn().mockResolvedValue({ data: ids.map(id => ({ id })), error: null }),
-  }
-  fixture.from.mockReturnValue(query)
-  return query
-}
-
 const testExportRoles = test.each([
-  { user: null, viewer: null, paths: ["free.mp3"] },
-  { user: { id: "admin", is_anonymous: true }, viewer: null, paths: ["free.mp3"] },
-  { user: { id: "listener" }, viewer: "listener", paths: ["free.mp3", "login.m4a"] },
-  { user: { id: "buyer" }, viewer: "buyer", paths: ["free.mp3", "login.m4a", "purchased.mp3"] },
-  { user: { id: "admin" }, viewer: "admin", paths: ["free.mp3", "login.m4a", "private.mp3"] },
+  { user: null, viewer: null, ids: [1] },
+  { user: { id: "admin", is_anonymous: true }, viewer: null, ids: [1] },
+  { user: { id: "listener" }, viewer: "listener", ids: [1, 2, 6] },
+  { user: { id: "buyer" }, viewer: "buyer", ids: [1, 2, 3, 6] },
+  { user: { id: "admin" }, viewer: "admin", ids: [1, 2, 3, 4, 5, 6] },
 ])
-testExportRoles("song export signs only eligible files for $viewer", async ({ user, viewer, paths }) => {
+testExportRoles("song export lists and signs only eligible files for $viewer", async ({ user, viewer, ids }) => {
   fixture.user = user
-  const candidates = ["free.mp3", "login.m4a", "purchased.mp3", "private.mp3", "unverified.mp3", "other-paid.mp3"]
-  fixture.rpc.mockResolvedValueOnce({
-    data: candidates.map((path, index) => ({ id: index + 1, title: "Fixture", song_path: path })),
+  const candidates = ["free.mp3", "login.m4a", "purchased.mp3", "private.mp3", "other-paid.mp3", "shared.mp3"]
+    .map((song_path, index) => ({ id: index + 1, title: "Fixture", song_path }))
+  const access = [
+    { song_id: 1, can_play: true, is_paid: false, login_restricted: false },
+    { song_id: 2, can_play: viewer !== null, is_paid: false, login_restricted: true },
+    { song_id: 3, can_play: viewer === "buyer" || viewer === "admin", is_paid: true, login_restricted: true },
+    { song_id: 4, can_play: viewer === "admin", is_paid: false, login_restricted: false },
+    { song_id: 5, can_play: viewer === "admin", is_paid: true, login_restricted: false },
+    { song_id: 6, can_play: true, is_paid: true, login_restricted: false },
+  ]
+  const page = candidates.filter(song => access.some(flags => flags.song_id === song.id && flags.can_play))
+  const paths = ids.map(id => candidates[id - 1].song_path)
+  fixture.rpc.mockImplementation(async (name, args) => ({
+    data: name === "list_playable_song_files" ? page : access.filter(flags => args.p_song_ids.includes(flags.song_id)),
     error: null,
-  }).mockResolvedValueOnce({
-    data: [
-      { song_id: 1, can_play: true, is_paid: false, login_restricted: false },
-      { song_id: 2, can_play: true, is_paid: false, login_restricted: true },
-      { song_id: 3, can_play: true, is_paid: true, login_restricted: false },
-      { song_id: 4, can_play: viewer === "admin", is_paid: false, login_restricted: false },
-      { song_id: 6, can_play: true, is_paid: true, login_restricted: false },
-    ],
-    error: null,
+  }))
+  const query = {
+    select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValue({ data: [], error: null }),
+  }
+  fixture.from.mockImplementation(table => table === "19_playlist_songs" ? query : {
+    select: vi.fn().mockReturnThis(), in: vi.fn().mockResolvedValue({ data: candidates, error: null }),
   })
-  const purchases = mockPurchasedSongIds(viewer === "buyer" ? [3] : [])
-  fixture.signedDownloads.mockResolvedValueOnce({ data: paths.map(path => ({ path, signedUrl: `https://storage.example.test/${path}` })), error: null })
-  const response = await exportSongs(new Request("https://music.example.test/api/backup/songs"))
+  fixture.signedDownloads.mockImplementation(async (paths: string[]) => ({
+    data: paths.map(path => ({ path, signedUrl: `https://storage.example.test/${path}` })), error: null,
+  }))
+
+  const url = "https://music.example.test/api/backup/songs"
+  const inventory = await exportSongs(new Request(`${url}?inventory=1`))
+  const response = await exportSongs(new Request(url))
+  const signed = await signSongs(post("/api/backup/songs", { ids: candidates.map(song => song.id) }))
+
+  expect(inventory.headers.get("Cache-Control")).toBe("private, no-store")
   expect(response.headers.get("Cache-Control")).toBe("private, no-store")
+  expect(signed.headers.get("Cache-Control")).toBe("private, no-store")
   expect(fixture.rpc).toHaveBeenNthCalledWith(1, "list_playable_song_files", { p_after: 0, p_user_id: viewer, p_admin_ids: ["admin"] })
   expect(fixture.rpc).toHaveBeenNthCalledWith(2, "resolve_song_access", {
-    p_song_ids: [1, 2, 3, 4, 5, 6], p_user_id: viewer, p_admin_ids: ["admin"], p_playlist_id: null,
+    p_song_ids: page.map(song => song.id), p_user_id: viewer, p_admin_ids: ["admin"], p_playlist_id: null,
   })
-  if (viewer) {
-    expect(fixture.from).toHaveBeenCalledExactlyOnceWith("19_songs")
-    expect(purchases.in).toHaveBeenCalledExactlyOnceWith("id", [3, 6])
-    expect(purchases.eq).toHaveBeenNthCalledWith(1, "memberships.playlist.purchases.user_id", viewer)
-    expect(purchases.eq).toHaveBeenNthCalledWith(2, "memberships.playlist.purchases.status", "paid")
-  } else {
-    expect(fixture.from).not.toHaveBeenCalled()
-  }
-  expect(fixture.signedDownloads).toHaveBeenCalledExactlyOnceWith(paths, 900)
+  expect(fixture.rpc).toHaveBeenLastCalledWith("resolve_song_access", {
+    p_song_ids: candidates.map(song => song.id), p_user_id: viewer, p_admin_ids: ["admin"], p_playlist_id: null,
+  })
+  expect(fixture.from.mock.calls).toEqual([["19_playlist_songs"], ["19_songs"]])
+  expect(fixture.signedDownloads.mock.calls).toEqual([[paths, 900], [paths, 900]])
+  expect((await inventory.json()).files.map((file: { id: number }) => file.id)).toEqual(ids)
+  expect((await signed.json()).files.map((file: { id: number }) => file.id)).toEqual(ids)
   const body = await response.json()
   expect(body.files.map((file: { url: string }) => new URL(file.url).pathname.slice(1))).toEqual(paths)
   expect(body.skipped).toBe(0)
   expect(body.nextAfter).toBe(candidates.length)
 })
 
-test("song export continues past a page containing only unpurchased songs", async () => {
+test("song export continues past a page whose songs lost playback access", async () => {
   fixture.user = { id: "buyer" }
   fixture.rpc.mockResolvedValueOnce({ data: [{ id: 8, title: "Other playlist track", song_path: "paid.mp3" }], error: null })
-    .mockResolvedValueOnce({ data: [{ song_id: 8, can_play: true, is_paid: true }], error: null })
-  mockPurchasedSongIds([])
+    .mockResolvedValueOnce({ data: [{ song_id: 8, can_play: false, is_paid: true }], error: null })
 
   const response = await exportSongs(new Request("https://music.example.test/api/backup/songs?after=7"))
   expect(response.status).toBe(200)
@@ -344,6 +347,43 @@ test("guest inventory uses playlist track numbers and hides unlisted and private
   expect(query.order.mock.calls.slice(2, 5)).toEqual([["playlist_id"], ["position"], ["song_id"]])
   expect(query.range).toHaveBeenLastCalledWith(200, 399)
   expect(fixture.signedDownloads).not.toHaveBeenCalled()
+})
+
+test("a buyer's paid tracks keep their positions in a purchased unlisted playlist", async () => {
+  fixture.user = { id: "buyer" }
+  const purchased = { id: "purchased", slug: "purchased-mix", visibility: "unlisted", user_id: "admin" }
+  const refunded = { id: "refunded", slug: "refunded-mix", visibility: "unlisted", user_id: "admin" }
+  const privatePlaylist = { id: "private", slug: "private-mix", visibility: "private", user_id: "admin" }
+  fixture.rpc.mockResolvedValueOnce({ data: [
+    { id: 2, title: "First file", song_path: "first.mp3" },
+    { id: 3, title: "Second file", song_path: "second.mp3" },
+  ], error: null }).mockResolvedValueOnce({
+    data: [2, 3].map(song_id => ({ song_id, can_play: true, is_paid: true, login_restricted: true })), error: null,
+  })
+  const memberships = {
+    select: vi.fn().mockReturnThis(), in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValueOnce({
+      data: [purchased, refunded, privatePlaylist].map(playlist => ({ playlist })), error: null,
+    }).mockResolvedValueOnce({
+      data: [3, 1, 2].map(song_id => ({ playlist_id: purchased.id, song_id })), error: null,
+    }),
+  }
+  const orders = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+  }
+  orders.eq.mockReturnValueOnce(orders).mockResolvedValueOnce({
+    data: [{ playlist_id: purchased.id }, { playlist_id: privatePlaylist.id }], error: null,
+  })
+  fixture.from.mockImplementation(table => table === "19_playlist_orders" ? orders : memberships)
+
+  const response = await exportSongs(new Request("https://music.example.test/api/backup/songs?inventory=1"))
+  expect(await response.json()).toEqual({ nextAfter: 3, files: [
+    { id: 2, names: ["Songs/purchased-mix/03-first-file.mp3"] },
+    { id: 3, names: ["Songs/purchased-mix/01-second-file.mp3"] },
+  ] })
+  expect(orders.eq.mock.calls).toEqual([["user_id", "buyer"], ["status", "paid"]])
+  expect(memberships.in).toHaveBeenLastCalledWith("playlist_id", [purchased.id])
 })
 
 test("the signing endpoint rechecks access after the guest inventory was prepared", async () => {

@@ -19,12 +19,13 @@ can play it.
 **Download available songs** is available to everyone from the same page. It downloads one `.tar.gz`
 of eligible audio files grouped in playlist folders. Playlist filenames start with the track number
 shown on the playlist page, such as `01-entropy.mp3`. Sorting by name follows playlist order.
-Skipped tracks leave gaps in the numbering. Each eligible track with no visible playlist is
-under `Songs/Other Songs/`. Before signing file URLs for each batch, the server verifies playback access
-for the current viewer. A paid song is eligible when it belongs to at least one playlist with a paid
-order for that viewer, even if the song also belongs to other playlists. A verified sign-in is required
-for login-restricted songs. Chromium can write the archive directly to disk. Other supported browsers
-assemble the download in memory.
+Skipped tracks leave gaps in the numbering. Folders include public playlists, the viewer's own
+playlists, and unlisted playlists they purchased. Eligible tracks without a folder go under
+`Songs/Other Songs/`. The server checks playback access when listing tracks and again before signing
+file URLs. Admins can export all songs with audio files. Signed-in listeners can export songs they
+can play, including songs from purchased playlists. Guests can export free songs that require no
+sign-in. Chromium can write the archive directly to disk. Other supported browsers assemble the
+download in memory.
 
 The implementation and porting notes below record the earlier shared backup design.
 
