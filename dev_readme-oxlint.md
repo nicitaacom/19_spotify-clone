@@ -1,8 +1,8 @@
 # Oxlint
 
 Run `pnpm lint` from the repository root. [`.oxlintrc.json`](./.oxlintrc.json) selects
-**150 rules** across the project. Oxlint provides 66 of them, the local plugin
-provides 70 and the React Compiler plugin provides 14. A rule can report many
+**152 rules** across the project. Oxlint provides 66 of them, the local plugin
+provides 72 and the React Compiler plugin provides 14. A rule can report many
 warnings or none at all.
 
 - **Local rules** • [utils](#utils) · [obvious](#obvious) · [zustand](#zustand) · [components and hooks](#components-and-hooks) · [errors and responses](#errors-and-responses) · [environment](#environment) · [project structure](#project-structure)
@@ -79,6 +79,8 @@ and never need a rule entry in `.oxlintrc.json`.
 | [`functionBodyFingerprint.js`](./oxlint-rules/utils/functionBodyFingerprint.js) | Count nonblank lines in an exported function body. |
 | [`duplicateNameSignals.js`](./oxlint-rules/utils/duplicateNameSignals.js) | Compare names when identifying similar functions. |
 | [`importGraph.js`](./oxlint-rules/utils/importGraph.js) | Use the TypeScript parser to resolve named readers, aliases, namespace access and re-exports from the source index. |
+| [`findRepoRoot.js`](./oxlint-rules/utils/findRepoRoot.js) | Find the closest project with `package.json` or `.git` inside the lint workspace. |
+| [`envFiles.js`](./oxlint-rules/utils/envFiles.js) | Read example keys and locate declarations in the current `ProcessEnv` buffer or saved file. |
 | [`zustandStores.js`](./oxlint-rules/utils/zustandStores.js) | Resolve store factories, middleware, named creators, returned objects and TypeScript declarations in the current file. |
 | [`zustandFiles.js`](./oxlint-rules/utils/zustandFiles.js) | Identify imported store hooks and find other source files that use a store. |
 | [`messages.js`](./oxlint-rules/utils/messages.js) | Format suggestions and paths in rule messages. |
@@ -292,16 +294,21 @@ Both checks target TypeScript. The `.json()` check covers `components/`, `hooks/
 ## environment
 
 Use placeholders in [`.env.example`](./.env.example) and declare the corresponding
-keys in [`env.d.ts`](./env.d.ts). Only the names and declaration order matter here.
+keys in [`env.d.ts`](./env.d.ts). Run `pnpm exec oxlint --no-ignore=vcs env.d.ts`
+to check the declarations, example, [Dockerfile](./Dockerfile) and [Compose file](./docker-compose.yml).
 
 | Rule | Level | What it checks |
 | --- | --- | --- |
-| [`local-rules/envs-order`](./oxlint-rules/vars-order.js) | warn | The names or order in `ProcessEnv` differ from the example. Check which key is missing before changing either file. |
-| [`local-rules/no-defined-unused-envs`](./oxlint-rules/unused-declared-vars.js) | warn | A key listed in both files has no matching name in the scanned TypeScript files. Check external consumers before removing it. |
-| [`local-rules/no-undefined-used-envs`](./oxlint-rules/no-undeclared-envs.js) | warn | A `process.env.NAME` read lacks a `ProcessEnv` declaration. The rule skips `NODE_ENV`. |
+| [`local-rules/envs-order`](./oxlint-rules/envs/envs-order.js) | warn | Match the names and order in `ProcessEnv` to the example. Group related keys and leave two blank lines before the final group of settings with defaults. |
+| [`local-rules/no-unused-defined-envs`](./oxlint-rules/envs/no-unused-defined-envs.js) | warn | A declared name occurs nowhere in project sources. Check external consumers before removing it. |
+| [`local-rules/no-used-not-defined-envs`](./oxlint-rules/envs/no-used-not-defined-envs.js) | warn | A `process.env.NAME` read or Docker reference has no declaration. Node supplies `NODE_ENV`. Docker also accepts the host's optional `NEXT_PUBLIC_SITE_URL`. |
+| [`local-rules/no-process-env-non-null-assertion`](./oxlint-rules/envs/no-process-env-non-null-assertion.js) | warn | `process.env.MUSIC_TOKEN!` assumes the variable exists. Read `process.env.MUSIC_TOKEN` and handle missing values where needed. |
+| [`local-rules/docker-envs-sync`](./oxlint-rules/envs/docker-envs-sync.js) | warn | Check Dockerfile `ARG`, Compose `build.args` and Compose `environment` separately in example order. Build arguments take only `NEXT_PUBLIC_*` keys. Runtime takes all keys. |
 
-The first two rules report on `env.d.ts`. The last reports at the read in a `.ts`
-or `.tsx` file. Include `env.d.ts` when checking a declaration change.
+Oxlint reports source reads on the expression. The [Docker and Compose reader](./oxlint-rules/envs/compose-env-processor.js)
+collects names and line numbers when Oxlint checks `env.d.ts`. For example, putting
+`MUSIC_TOKEN` in Compose `environment` alone passes. Adding it to `build.args`
+also triggers a warning. Declaration fixes only edit `env.d.ts`.
 
 ## project structure
 
@@ -455,7 +462,7 @@ When an exception is intentional, limit it to the relevant rule and line. Explai
 the reason so the next person knows when the exception can go away.
 
 ```ts
-// oxlint-disable-next-line local-rules/no-defined-unused-envs -- The hosting service reads this key.
+// oxlint-disable-next-line local-rules/no-unused-defined-envs -- The hosting service reads this key.
 HOSTING_SERVICE_ID: string
 ```
 
@@ -481,7 +488,8 @@ export through [the registry](./oxlint-rules/index.js) to [the config](./.oxlint
 4. Use `RuleTester` from `oxlint/plugins-dev`. Follow [the call examples](./tests/noCallResultCall.test.mjs)
    for valid code, invalid code, JSX and TypeScript wrappers. For an automatic fix,
    check the resulting code and make sure a second pass leaves it alone.
-5. Run the test for the rule, lint an affected source file and compare the
+5. Run `node --test tests/localOxlintRules.test.mjs` to check registration and configuration.
+   Run the test for the rule, lint an affected source file and compare the
    [project counts](#count-warnings). Update the table in this guide.
 
 ```sh

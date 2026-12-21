@@ -130,10 +130,25 @@
     {
       "files": ["**/*.{ts,tsx,mts,cts}"],
       "rules": {
+        "local-rules/no-process-env-non-null-assertion": "warn",
         "no-var": "error",
         "prefer-const": "error",
         "prefer-rest-params": "error",
         "prefer-spread": "error"
+      }
+    },
+    {
+      "files": ["**/*.{ts,tsx,mts,cts}", "app/**/*.{js,jsx,mjs,cjs}", "libs/**/*.{js,jsx,mjs,cjs}"],
+      "rules": {
+        "local-rules/no-used-not-defined-envs": "warn"
+      }
+    },
+    {
+      "files": ["**/env.d.ts"],
+      "rules": {
+        "local-rules/docker-envs-sync": "warn",
+        "local-rules/envs-order": "warn",
+        "local-rules/no-unused-defined-envs": "warn"
       }
     },
     {
@@ -188,9 +203,6 @@
         "local-rules/check-importers": "warn",
         "local-rules/hook-naming-convention": "warn",
         "local-rules/no-tiny-hook-file": "warn",
-        "local-rules/envs-order": "warn",
-        "local-rules/no-defined-unused-envs": "warn",
-        "local-rules/no-undefined-used-envs": "warn",
         "local-rules/no-void-only-jsx-handler": "error",
         "local-rules/no-inline-on-click": "warn",
         "local-rules/no-zustand-get-state-in-condition": "warn",

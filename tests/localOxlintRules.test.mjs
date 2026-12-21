@@ -1,11 +1,49 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
 import { RuleTester } from "oxlint/plugins-dev"
 import plugin from "../oxlint-rules/index.js"
+
+const root = join(import.meta.dirname, "..")
+
+test("each local rule is registered once and every plugin rule is enabled", () => {
+  const load = createRequire(import.meta.url)
+  const config = load("../.oxlintrc.json")
+  const directory = join(root, "oxlint-rules")
+  const modules = globSync("**/*.js", { cwd: directory, exclude: ["utils/**", "**/.env.local", "**/.env.local.*"] })
+  const registered = new Set()
+
+  for (const file of modules) {
+    for (const [id, rule] of Object.entries(load(join(directory, file)))) {
+      if (typeof rule.create !== "function") continue
+      assert.equal(plugin.rules[id], rule, file)
+      assert.ok(!registered.has(id), id)
+      registered.add(id)
+    }
+  }
+
+  assert.deepEqual(registered, new Set(Object.keys(plugin.rules)))
+
+  const enabled = new Set()
+
+  for (const { rules } of [config, ...config.overrides]) {
+    for (const [id, value] of Object.entries(rules)) {
+      const level = Array.isArray(value) ? value[0] : value
+      if (["warn", "error", 1, 2].includes(level)) enabled.add(id)
+    }
+  }
+
+  const plugins = config.jsPlugins.map(file => load(join(root, file)))
+  assert.ok(plugins.includes(plugin))
+
+  for (const { meta, rules } of plugins) {
+    for (const id of Object.keys(rules)) assert.ok(enabled.has(meta.name + "/" + id), id)
+  }
+})
 
 function lint(rule, code, errors, { cwd, ...options } = {}) {
   const tester = new RuleTester({ cwd })
@@ -145,20 +183,167 @@ test("Zustand store definitions belong in useName.ts files, including private fa
   lint(rule, 'import { create } from "zustand"; function render(create) { return create(data) }', [], { filename: "Songs.tsx" })
 })
 
-test("the project config loads the local plugin and warns on derived hook arguments", t => {
+function lintProject(t) {
   const cwd = mkdtempSync(join(tmpdir(), "oxlint-config-"))
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   writeFileSync(join(cwd, "package.json"), "{}")
+  return cwd
+}
+
+function projectDiagnostics(cwd, ...files) {
+  const output = execFileSync(process.execPath, [
+    join(root, "node_modules/oxlint/bin/oxlint"), "-c", join(root, ".oxlintrc.json"), "-f", "json", ...files,
+  ], { cwd, encoding: "utf8" })
+  return JSON.parse(output).diagnostics
+}
+
+test("the project config loads the local plugin and warns on derived hook arguments", t => {
+  const cwd = lintProject(t)
 
   writeFileSync(join(cwd, "Example.tsx"),
     'import { usePlaylist } from "@/hooks/usePlaylist"; export function Example({ path }) { const slug = path.trim(); usePlaylist(slug); return <div /> }',
   )
 
-  const root = join(import.meta.dirname, "..")
-  const output = execFileSync(process.execPath, [
-    join(root, "node_modules/oxlint/bin/oxlint"), "-c", join(root, ".oxlintrc.json"), "-f", "json", "Example.tsx",
-  ], { cwd, encoding: "utf8" })
-  assert.ok(JSON.parse(output).diagnostics.some(d => d.code === "local-rules(no-pointless-prop)" && d.severity === "warning"))
+  const findings = projectDiagnostics(cwd, "Example.tsx")
+  assert.ok(findings.some(d => d.code === "local-rules(no-pointless-prop)" && d.severity === "warning"))
+})
+
+test("the project config reports each environment rule once and accepts runtime-only keys", t => {
+  const cwd = lintProject(t)
+  const declarations = "interface ProcessEnv {\n  NEXT_PUBLIC_MUSIC_URL: string\n  MUSIC_TOKEN: string\n}\n"
+  const source = "console.log(process.env.NEXT_PUBLIC_MUSIC_URL, process.env.MUSIC_TOKEN, process.env.NODE_ENV)"
+  const runtimeUrl = "      - NEXT_PUBLIC_MUSIC_URL=${NEXT_PUBLIC_MUSIC_URL}"
+
+  const compose = [
+    "services:",
+    "  web:",
+    "    build:",
+    "      args:",
+    "        - NEXT_PUBLIC_MUSIC_URL=${NEXT_PUBLIC_MUSIC_URL}",
+    "    environment:",
+    runtimeUrl,
+    "      - MUSIC_TOKEN=${MUSIC_TOKEN:-}",
+  ]
+
+  writeFileSync(join(cwd, ".env.example"), "NEXT_PUBLIC_MUSIC_URL=\nMUSIC_TOKEN=\n")
+  writeFileSync(join(cwd, "env.d.ts"), declarations)
+  writeFileSync(join(cwd, "music.ts"), source)
+  writeFileSync(join(cwd, "Dockerfile"), "ARG NEXT_PUBLIC_MUSIC_URL\nENV NEXT_PUBLIC_MUSIC_URL=$NEXT_PUBLIC_MUSIC_URL")
+  writeFileSync(join(cwd, "docker-compose.yml"), compose.join("\n"))
+  assert.deepEqual(projectDiagnostics(cwd, "env.d.ts", "music.ts"), [])
+
+  writeFileSync(join(cwd, "env.d.ts"), declarations.replace("}", "  UNUSED_KEY: string\n}"))
+  writeFileSync(join(cwd, "checkKeys.ts"), "export const keys = ['UNUSED_KEY']")
+  writeFileSync(join(cwd, "example.test.mjs"), "console.log('UNUSED_KEY')")
+  writeFileSync(join(cwd, "music.ts"), source.replace("MUSIC_TOKEN", "MUSIC_TOKEN!") + "\nconsole.log(process.env.UNKNOWN_KEY)")
+  writeFileSync(join(cwd, "docker-compose.yml"), compose.filter(line => line !== runtimeUrl).join("\n"))
+
+  const findings = projectDiagnostics(cwd, "env.d.ts", "music.ts")
+  assert.ok(findings.every(d => d.severity === "warning"))
+
+  assert.deepEqual(findings.map(d => d.code).sort(), [
+    "local-rules(docker-envs-sync)",
+    "local-rules(envs-order)",
+    "local-rules(no-process-env-non-null-assertion)",
+    "local-rules(no-unused-defined-envs)",
+    "local-rules(no-used-not-defined-envs)",
+  ])
+
+  assert.match(findings.find(d => d.code === "local-rules(docker-envs-sync)").message, /environment.*NEXT_PUBLIC_MUSIC_URL/)
+})
+
+test("Docker references include their file and line even with Compose defaults", t => {
+  const cwd = lintProject(t)
+  const file = { cwd, filename: join(cwd, "env.d.ts") }
+  const declarations = "interface ProcessEnv {\n  TOKEN: string\n}"
+  writeFileSync(join(cwd, "Dockerfile"), "# ARG COMMENT\nARG MISSING\nENV PORT=3000\nENV NAME=$TYPO")
+  writeFileSync(join(cwd, "docker-compose.yml"), "environment:\n  # - IGNORED=${IGNORED}\n  - TOKEN=${BAD_TOKEN:-}\n  - EXTRA=${EXTRA}")
+
+  lint("no-used-not-defined-envs", declarations, [
+    { message: /Dockerfile line 2 uses "MISSING"/ },
+    { message: /Dockerfile line 4 uses "TYPO"/ },
+    { message: /docker-compose.yml line 3 uses "BAD_TOKEN"/ },
+    { message: /docker-compose.yml line 4 uses "EXTRA"/ },
+  ], file)
+})
+
+test("Docker build arguments exclude server keys and runtime order follows the example", t => {
+  const cwd = lintProject(t)
+  const file = { cwd, filename: join(cwd, "env.d.ts") }
+  const declarations = "interface ProcessEnv {\n  NEXT_PUBLIC_MUSIC_URL: string\n  TOKEN: string\n}"
+  writeFileSync(join(cwd, ".env.example"), "NEXT_PUBLIC_MUSIC_URL=\nTOKEN=\n")
+  writeFileSync(join(cwd, "Dockerfile"), "ARG TOKEN")
+  writeFileSync(join(cwd, "docker-compose.yml"), "build:\n  args:\n    NEXT_PUBLIC_MUSIC_URL:\n    TOKEN:\nenvironment:\n  TOKEN:\n  NEXT_PUBLIC_MUSIC_URL:")
+
+  lint("docker-envs-sync", declarations, [
+    {
+      line: 2,
+      message: /Dockerfile ARG is missing "NEXT_PUBLIC_MUSIC_URL"/,
+    },
+    {
+      line: 2,
+      message: /environment should list "NEXT_PUBLIC_MUSIC_URL" before "TOKEN"/,
+    },
+    {
+      line: 3,
+      message: /Dockerfile line 1 passes "TOKEN"/,
+    },
+    {
+      line: 3,
+      message: /docker-compose.yml line 4 passes "TOKEN"/,
+    },
+  ], file)
+})
+
+test("example spacing and group checks leave the example untouched", t => {
+  const cwd = lintProject(t)
+  const file = { cwd, filename: join(cwd, "env.d.ts") }
+  const declarations = "interface ProcessEnv {\n  TOKEN: string\n  LIMIT: string\n  STRIPE_KEY: string\n}"
+  const example = "TOKEN=\nLIMIT=10\nSTRIPE_KEY=\n"
+  writeFileSync(join(cwd, ".env.example"), example)
+
+  lint("envs-order", declarations, [
+    { message: /two blank lines.*LIMIT/ },
+    { message: /move "STRIPE_KEY".*above "LIMIT"/ },
+  ], file)
+
+  assert.equal(readFileSync(join(cwd, ".env.example"), "utf8"), example)
+})
+
+test("declaration fixes add and reorder keys without editing .env.example", t => {
+  const cwd = lintProject(t)
+  const example = "FIRST=\nSECOND=\n"
+  const filename = join(cwd, "env.d.ts")
+  const output = "interface ProcessEnv {\n  FIRST: string\n  SECOND: string\n}"
+  writeFileSync(join(cwd, ".env.example"), example)
+  const tester = new RuleTester({ cwd })
+
+  tester.run("envs-order", plugin.rules["envs-order"], {
+    valid: [{ filename, code: output }],
+    invalid: [
+      {
+        filename,
+        code: "interface ProcessEnv {\n  FIRST: string\n}",
+        errors: [{ messageId: "missingDeclaration" }],
+        output,
+      },
+      {
+        filename,
+        code: "interface ProcessEnv {\n  SECOND: string\n  FIRST: string\n}",
+        errors: [{ messageId: "wrongOrder" }],
+        output,
+      },
+    ],
+  })
+
+  assert.equal(readFileSync(join(cwd, ".env.example"), "utf8"), example)
+})
+
+test("non-null assertions only warn on environment lookups", () => {
+  const file = { filename: "music.ts" }
+  const rule = "no-process-env-non-null-assertion"
+  lint(rule, "const url = process.env.MUSIC_URL ?? other.env.MUSIC_URL!", [], file)
+  lint(rule, "const url = process.env['MUSIC_URL']!", [{ messageId: "noNonNullAssertion" }], file)
 })
 
 test("the Store suffix follows persistence on the actual Zustand initializer", () => {

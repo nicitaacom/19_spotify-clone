@@ -2,11 +2,11 @@
 
 const rules = {
   ...require("./inline-hook-dependencies"),
-  // file name differs from the rule id ("envs-order") on purpose - see the header of vars-order.js
-  ...require("./vars-order"),
-  // same here - the rule id is "no-defined-unused-envs", see the header of unused-declared-vars.js
-  ...require("./unused-declared-vars"),
-  ...require("./no-undeclared-envs"),
+  ...require("./envs/docker-envs-sync"),
+  ...require("./envs/envs-order"),
+  ...require("./envs/no-process-env-non-null-assertion"),
+  ...require("./envs/no-unused-defined-envs"),
+  ...require("./envs/no-used-not-defined-envs"),
   ...require("./no-fn-call-in-condition"),
   ...require("./no-complex-nested-conditions"),
   ...require("./no-component-factory"),
