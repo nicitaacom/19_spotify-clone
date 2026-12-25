@@ -134,7 +134,8 @@ export async function exportPlayableSongs(onProgress: (progress: SongExportProgr
   try {
     target = await openArchiveFile(fileName, "Compressed song archive", ".tar.gz", "application/gzip")
   } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") return null
+    // the browser's own words go back with it, so the screen can show why no archive was made
+    if (error instanceof DOMException && error.name === "AbortError") return { pickerError: `${error.name}: ${error.message}` }
     throw error
   }
 

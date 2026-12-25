@@ -8,6 +8,8 @@ import { exportPlayableSongs, type SongExportProgress } from "./exportPlayableSo
 import { runTransfer, TransferProgress } from "./TransferProgress"
 import useDbBackupModal from "./useDbBackupModal"
 
+const canceledBecause = (why: string) => new DOMException(`Export canceled: ${why}`, "AbortError")
+
 function usePlayableSongExport() {
   const { songExportOpen, setSongExportOpen, transferActive: active } = useDbBackupModal()
   const [busy, setBusy] = useState(false)
@@ -19,7 +21,7 @@ function usePlayableSongExport() {
   const startExport = () => runTransfer(async () => {
     const controller = new AbortController()
     exportController.current = controller
-    const cancelOnPageExit = () => controller.abort()
+    const cancelOnPageExit = () => controller.abort(canceledBecause("this page was closed or reloaded before the archive was finished."))
     window.addEventListener("pagehide", cancelOnPageExit, { once: true })
     setBusy(true)
     setError("")
@@ -29,8 +31,8 @@ function usePlayableSongExport() {
     try {
       const result = await exportPlayableSongs(setProgress, controller.signal)
 
-      if (!result) {
-        setStatus("Export canceled.")
+      if ("pickerError" in result) {
+        setStatus(`No archive was made: the “Save as” window was closed, or your browser refused the file. Browser message: ${result.pickerError}`)
         return
       }
 
@@ -39,7 +41,7 @@ function usePlayableSongExport() {
       const downloadHint = savedToFile ? "" : " Check your browser’s downloads for the archive."
       setStatus(`${message} with ${downloaded} ${downloaded === 1 ? "song" : "songs"}.${downloadHint}${skipped ? ` ${skipped} unavailable ${skipped === 1 ? "file was" : "files were"} skipped.` : ""}`)
     } catch (error) {
-      if (controller.signal.aborted) setStatus("Export canceled.")
+      if (controller.signal.aborted) setStatus((controller.signal.reason as DOMException).message)
       else setError(errorText(error))
     } finally {
       window.removeEventListener("pagehide", cancelOnPageExit)
@@ -48,7 +50,7 @@ function usePlayableSongExport() {
     }
   })
 
-  const cancelExport = () => exportController.current?.abort()
+  const cancelExport = () => exportController.current?.abort(canceledBecause("you pressed Cancel export."))
 
   const close = () => {
     if (busy) return
