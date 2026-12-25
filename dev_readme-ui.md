@@ -37,6 +37,7 @@ Kept intentionally subtle — avoid neon-everywhere syndrome:
 - The playlist card that started the current queue uses `animate-playing-glow border-neon/25` while that queue is playing. The border moves from neon/15 to neon/35 over 2.4s, with a fainter shadow than `pulse-glow`. The glow stops while playback is paused.
 - Play button appears on `group-hover` via opacity transition
 - Action buttons (like, add to playlist) top-right with `bg-black/60` glass background
+- A cover goes through `components/CoverImage.tsx`, with `sizes` naming the box width. It asks for a 16/9 wider copy, since most covers are 16:9 and a square box crops them
 
 ### Modals
 
