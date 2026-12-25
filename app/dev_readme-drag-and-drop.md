@@ -58,6 +58,8 @@ const { isDragging } = useDocumentDrag()
 return <FullScreenDropOverlay isDragging={isDragging} onFile={loadFile} />
 ```
 
+Every audio editor renders the overlay in both of its states, before the first file and while a file is open, so a new drop replaces the open file. The overlay is a portal into `document.body`: inside the page it would be under the bottom player bar.
+
 For a bounded drop zone, keep the existing `FileDropZone` enter/leave counter and reset it on drop. A decorative hint should use `pointer-events-none` so mounting it does not create extra target-boundary transitions.
 
 When wrapping an existing drop handler, call that handler as well as your cleanup. JSX event props replace one another; they do not merge. Losing the handler that calls `preventDefault()` allows browser navigation.

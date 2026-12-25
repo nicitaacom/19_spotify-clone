@@ -1,5 +1,6 @@
 "use client"
 
+import { createPortal } from "react-dom"
 import { FiUploadCloud } from "react-icons/fi"
 import { toast } from "react-hot-toast"
 
@@ -23,7 +24,8 @@ export default function FullScreenDropOverlay({ isDragging, onFile }: FullScreen
     }
   }
 
-  return (
+  // in document.body: inside the page it is under the player bar, and a drop on the bar did nothing
+  return createPortal(
     <div
       className="fixed inset-0 z-[9999] pointer-events-auto"
       onDragOver={(e) => e.preventDefault()}
@@ -35,6 +37,7 @@ export default function FullScreenDropOverlay({ isDragging, onFile }: FullScreen
           <p className="text-lg">Drop your audio file anywhere</p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

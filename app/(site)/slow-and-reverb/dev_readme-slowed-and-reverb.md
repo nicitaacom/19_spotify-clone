@@ -42,14 +42,15 @@ see §1.3.
 | Download button + "Output length"                                | [components/DownloadButton.tsx](./components/DownloadButton.tsx)                                                                             |
 | **Right panel** — filename pill, waveform, presets               | [components/SlowReverbEditor.tsx](./components/SlowReverbEditor.tsx)                                                                         |
 | The canvas waveform + play button + time row                     | [components/Waveform.tsx](./components/Waveform.tsx)                                                                                         |
-| Empty state (before upload): dropzone + 4-step guide             | [components/FileDropZone.tsx](./components/FileDropZone.tsx), [components/FullScreenDropOverlay.tsx](./components/FullScreenDropOverlay.tsx) |
+| Empty state (before upload): dropzone + 4-step guide             | [components/FileDropZone.tsx](./components/FileDropZone.tsx)                                                                                 |
+| Full-screen drop layer (before upload and with a track open)     | [components/FullScreenDropOverlay.tsx](./components/FullScreenDropOverlay.tsx)                                                               |
 
 ### UI logic / engine files (no visible DOM of their own)
 
 | Concern                                                    | File                                                           |
 | ---------------------------------------------------------- | -------------------------------------------------------------- |
 | The audio engine (state, playback, seek, params, download) | [hooks/useSlowReverbEngine.ts](./hooks/useSlowReverbEngine.ts) |
-| Full-window drag detection for the empty state             | [hooks/useDocumentDrag.ts](./hooks/useDocumentDrag.ts)         |
+| Full-window drag detection                                 | [hooks/useDocumentDrag.ts](./hooks/useDocumentDrag.ts)         |
 | The Web Audio graph builder (live **and** offline)         | [lib/buildEffectsGraph.ts](./lib/buildEffectsGraph.ts)         |
 | Granular pitch shifter (transpose independent of speed)    | [lib/pitchShifter.ts](./lib/pitchShifter.ts)                   |
 | Generated reverb impulse response (2.5 s noise decay)      | [lib/impulseResponse.ts](./lib/impulseResponse.ts)             |
