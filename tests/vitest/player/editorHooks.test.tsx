@@ -2,8 +2,29 @@ import { cleanup, renderHook } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest"
 import { useSpacebarPlayback } from "@/hooks/useSpacebarPlayback"
 import { useWarnBeforeUnload } from "@/hooks/useWarnBeforeUnload"
+import usePlayer from "@/store/usePlayer"
 
 afterEach(() => cleanup())
+
+test("F10 and space play the page's file unless the player bar is playing", () => {
+  const toggle = vi.fn()
+  const playerBar = vi.fn()
+  const { unmount } = renderHook(() => useSpacebarPlayback(true, toggle))
+  window.addEventListener("keydown", playerBar)
+
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "F10", key: "F10", bubbles: true, cancelable: true }))
+  expect(toggle).toHaveBeenCalledTimes(1)
+  expect(playerBar).not.toHaveBeenCalled()
+
+  usePlayer.setState({ isPlaying: true })
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "F10", key: "F10", bubbles: true, cancelable: true }))
+  expect(toggle).toHaveBeenCalledTimes(1)
+  expect(playerBar).toHaveBeenCalledTimes(1)
+
+  usePlayer.setState({ isPlaying: false })
+  window.removeEventListener("keydown", playerBar)
+  unmount()
+})
 
 test("space toggles playback only when enabled and focus is outside text inputs", () => {
   const toggle = vi.fn()

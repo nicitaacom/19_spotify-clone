@@ -184,7 +184,7 @@ function usePlayerMediaSession({
 
   // Register mediaSession handlers once. Next and previous read from refs so they use the current functions.
   // Play and pause call requestPlaybackCommand, the same path as the Play button.
-  // Player.tsx only handles Space, Escape and F8, so those keys do not run these actions as well.
+  // Player.tsx only handles Space, F10, Escape and F8, so those keys do not run these actions as well.
   useEffect(() => {
     if (!("mediaSession" in navigator)) return
 

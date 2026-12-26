@@ -14,6 +14,7 @@ import SpeakerRing from "./SpeakerRing"
 import MixerRow from "./MixerRow"
 import DownloadButton from "./DownloadButton"
 import { useExclusivePlaybackSource } from "@/app/providers/PlaybackSyncProvider"
+import { useSpacebarPlayback } from "@/hooks/useSpacebarPlayback"
 
 const HeadphonesHint = () => (
   <div className="flex items-center justify-center gap-2 text-neutral-500 text-xs">
@@ -53,6 +54,7 @@ const EightDEditor = () => {
   const { isDragging } = useDocumentDrag()
 
   const isEmpty = !buffer || !fileName
+  useSpacebarPlayback(!isEmpty, togglePlay)
 
   if (isEmpty) {
     return (

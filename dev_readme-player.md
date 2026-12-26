@@ -206,7 +206,7 @@ PUSHER_SECRET=''
 
 | Key | Action |
 |-----|--------|
-| `Space` | Toggle play/pause |
+| `Space` or `F10` | Toggle play/pause |
 | `Escape` | Seek to 0 (restart) |
 | `0` | Seek to 0:00 |
 | `F8` | Stop (pause + seek to 0) |
@@ -214,6 +214,8 @@ PUSHER_SECRET=''
 | `ArrowLeft` | Seek back 5 seconds |
 | `Shift` + `ArrowRight` | Next song |
 | `Shift` + `ArrowLeft` | Previous song |
+
+On `Slow & Reverb`, `8D Generator` and `Compress File` with a file open, `Space` and `F10` play or pause that file (`hooks/useSpacebarPlayback.ts`). While a song is playing in the player bar, they pause that song.
 
 Tap either arrow to seek 5 seconds. Holding an arrow previews the destination in 5-second steps while audio keeps playing. Repeated key presses move the preview at most once every 150 ms. Releasing the arrow seeks once to the previewed position. Howler pauses and restarts the HTML5 stream on each seek, so applying every key repeat directly can break playback into short fragments.
 

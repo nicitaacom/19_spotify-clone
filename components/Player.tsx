@@ -45,7 +45,7 @@ function usePlayerKeyboard(requestSeek: (value: number) => void, togglePlayback:
         return
       }
 
-      if (e.code === "Space") {
+      if (e.code === "Space" || e.code === "F10") {
         e.preventDefault()
         togglePlayback()
         return
