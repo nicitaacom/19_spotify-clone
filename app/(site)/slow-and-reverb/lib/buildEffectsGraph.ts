@@ -13,15 +13,12 @@ export function semitonesToRatio(semitones: number): number {
   return Math.pow(2, semitones / 12)
 }
 
+/** The effects between `source` and the speakers. Speed is set on the source by its owner. */
 export function buildEffectsGraph(
   ctx: BaseAudioContext,
-  buffer: AudioBuffer,
+  source: AudioNode,
   params: EffectsParams,
 ) {
-  const source = ctx.createBufferSource()
-  source.buffer = buffer
-  source.playbackRate.value = params.speed
-
   const shifter = createPitchShifter(ctx)
   const ratio = params.pitchEnabled ? semitonesToRatio(params.pitchSemitones) : 1
   shifter.setRatio(ratio, 0)
@@ -72,5 +69,5 @@ export function buildEffectsGraph(
   dryGain.connect(ctx.destination)
   wetGain.connect(ctx.destination)
 
-  return { source, lowshelf, wetGain, dryGain, pitchShifter: shifter, kickAnalyser }
+  return { lowshelf, wetGain, pitchShifter: shifter, kickAnalyser }
 }

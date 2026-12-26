@@ -51,6 +51,8 @@ see §1.3.
 | ---------------------------------------------------------- | -------------------------------------------------------------- |
 | The audio engine (state, playback, seek, params, download) | [hooks/useSlowReverbEngine.ts](./hooks/useSlowReverbEngine.ts) |
 | Full-window drag detection                                 | [hooks/useDocumentDrag.ts](./hooks/useDocumentDrag.ts)         |
+| Plays the file through one `<audio>` element, seeks it     | [lib/filePlayer.ts](./lib/filePlayer.ts)                       |
+| Where every MP3 frame starts (for an exact seek)           | [lib/mp3Frames.ts](./lib/mp3Frames.ts)                         |
 | The Web Audio graph builder (live **and** offline)         | [lib/buildEffectsGraph.ts](./lib/buildEffectsGraph.ts)         |
 | Granular pitch shifter (transpose independent of speed)    | [lib/pitchShifter.ts](./lib/pitchShifter.ts)                   |
 | Generated reverb impulse response (2.5 s noise decay)      | [lib/impulseResponse.ts](./lib/impulseResponse.ts)             |
@@ -76,7 +78,8 @@ export interface PresetValues {
 export interface SlowReverbEngine {
   loadFile(file: File): Promise<void>
   fileName: string | null
-  buffer: AudioBuffer | null
+  buffer: AudioBuffer | null // the unpacked song, for the wave and Download
+  isUnpacking: boolean // the song already plays, `buffer` is still on its way
   duration: number // ORIGINAL track seconds
   isPlaying: boolean
   getPosition(): number // live playhead seconds (not React state)
@@ -140,17 +143,17 @@ User's local file (File object — never leaves the browser)
 useSlowReverbEngine.ts  ── all state lives here ──────────────────────────────┐
    │                                                                          │
    ├─ React useState  (drives re-renders → the UI you see)                    │
-   │     fileName, buffer, duration, isPlaying, speed, reverb, bass,          │
-   │     pitchSemitones, pitchEnabled, isRendering, albumArtUrl               │
+   │     fileName, buffer, isUnpacking, duration, isPlaying, speed, reverb,   │
+   │     bass, pitchSemitones, pitchEnabled, isRendering, albumArtUrl         │
    │                                                                          │
    ├─ React useRef    (hot values read at 60fps WITHOUT re-rendering)         │
-   │     ctxRef (AudioContext), sourceRef (AudioBufferSourceNode),            │
-   │     lowshelfRef, wetGainRef, dryGainRef, pitchShifterRef, analyserRef,   │
-   │     generationRef, pausedOffsetSecRef, startCtxTimeRef, *Ref mirrors     │
+   │     ctxRef (AudioContext), playerRef (FilePlayer: one <audio>),          │
+   │     lowshelfRef, wetGainRef, pitchShifterRef, kickAnalyserRef,           │
+   │     openGenerationRef, *Ref mirrors                                      │
    │                                                                          │
-   └─ Web Audio graph  (the actual sound, in AudioContext memory)            │
-         buildEffectsGraph() wires:                                           │
-            AudioBufferSourceNode → pitchShifter → lowshelf(bass)             │
+   └─ Web Audio graph  (the actual sound, built once per opened file)        │
+         buildEffectsGraph() connects:                                        │
+            MediaElementAudioSourceNode → pitchShifter → lowshelf(bass)       │
                 → dry ─────────────┐                                          │
                 → convolver(reverb) → wet ─┴→ destination (speakers)          │
             source → lowpass×2(120Hz) → kickAnalyser (tap, getKickLevel)      │
@@ -164,7 +167,7 @@ SlowReverbEditor.tsx  (destructures the engine, lays out the two panels)
    ├─ Waveform        ← buffer, duration, isPlaying, getPosition, onSeek, onTogglePlay
    ├─ EffectSliderRow ← speed/reverb/bass  + set*
    ├─ PitchToggleRow  ← pitchSemitones, pitchEnabled + set*
-   └─ DownloadButton  ← download, isRendering
+   └─ DownloadButton  ← download, isRendering, isUnpacking
 
 Download path (separate, transient — no persisted state):
    download() → renderOffline(OfflineAudioContext, same graph)
@@ -185,6 +188,8 @@ all data is in-memory React state and Web Audio nodes (see §1.3). The equivalen
 - **React state:** React DevTools → the `SlowReverbEditor` hook (`useSlowReverbEngine`).
 - **The audio graph:** Chrome DevTools → the **Web Audio** panel (`chrome://media-internals`
   / the Web Audio tab) shows the live node graph and the `AudioContext`.
+- **The playing file:** the `<audio>` element in `playerRef.current.element` (it is not on the page);
+  its `currentTime` counts from where its current source begins.
 - **The decoded audio:** it's the `AudioBuffer` held in `bufferRef` — inspectable
   by logging `buffer.duration`, `buffer.numberOfChannels`, `buffer.sampleRate`.
 
@@ -197,14 +202,15 @@ Supabase/Redis screenshot. Today it intentionally has none.
 
 | Term                      | Meaning here                                                                                                                                                                                              |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Speed**                 | `AudioBufferSourceNode.playbackRate`. Changes tempo **and** natural pitch together (the classic "slowed" sound). Range 0.5–1.5.                                                                           |
+| **Speed**                 | `HTMLMediaElement.playbackRate` with `preservesPitch = false`, so tempo **and** natural pitch change together (the classic "slowed" sound). Range 0.5–1.5.                                                |
 | **Pitch** (semitones)     | An **independent** transposition on top of speed, done by the granular shifter. `-12..+12` st; `2^(st/12)` = ratio. FL-Studio mental model: "play C5 content as C4" = `-12`. `0` = disabled (dry bypass). |
 | **Reverb**                | Wet/dry mix (0–100%) into a `ConvolverNode` fed by a generated 2.5 s decaying-noise impulse response.                                                                                                     |
 | **Bass boost**            | `BiquadFilterNode` `lowshelf` at 200 Hz; `gain = bass/100 * 12` dB.                                                                                                                                       |
 | **Preset**                | A `PresetValues` bundle applied to all four controls at once. Six of them (see §3).                                                                                                                       |
-| **Position / playhead**   | Seconds into the **original** track. Because sources are one-shot, it's computed from an anchor, not read from a node.                                                                                    |
-| **Anchor**                | `{ startCtxTimeRef, startOffsetSecRef }`. `position = startOffset + (ctx.currentTime - startCtxTime) * speed`.                                                                                            |
-| **Generation**            | `generationRef` counter. A one-shot source's `onended` compares its captured generation to the current one to tell a **natural end** from a **manual stop**.                                              |
+| **Position / playhead**   | Seconds into the **original** track: where the element's current source begins + `element.currentTime`.                                                                                                   |
+| **Frame list**            | The byte where each MP3 frame (a slice of 24-36 ms) starts, read from the 4-byte frame headers. `lib/mp3Frames.ts`.                                                                                       |
+| **Unpacking**             | `decodeAudioData`: the whole file turned into samples in memory. Only the wave and Download wait for it.                                                                                                  |
+| **Open generation**       | `openGenerationRef` counter. Work that an older file still has running is thrown away when a newer one is dropped.                                                                                        |
 | **Kick reactivity**       | A passive tap `source → lowpass×2(120 Hz) → kickAnalyser` (pre-effects, so hats/claps/vocals are filtered out before measurement). `getKickLevel()` takes the tap's time-domain RMS and `lib/kickDetector.ts` flags an onset when it spikes above the track's own recent average (energy-relative → song-independent). The background scales/blurs on those onsets = kicks/808s. |
 | **IR (impulse response)** | The reverb "room". Synthesized noise with exponential decay — no asset file.                                                                                                                              |
 | **Offline render**        | `OfflineAudioContext` re-runs the _same_ graph faster-than-realtime to produce the downloadable buffer.                                                                                                   |
@@ -213,69 +219,56 @@ Supabase/Redis screenshot. Today it intentionally has none.
 
 ## 3. How it works — ASCII walkthroughs
 
-### 3.1 The signal graph (live and offline are identical)
+### 3.1 The signal graph (the same effects live and in the export)
 
 ```
-                                   ┌────────────► dryGain ─────────┐
-AudioBufferSource ─► pitchShifter ─► lowshelf ─┤                    ├─► destination
-  │ (playbackRate=speed) (ratio)    (bass dB)  └─► convolver ─► wetGain ┘
-  │                                                 (IR)     (reverb%)
-  └─► lowpass×2 (120 Hz) ─► kickAnalyser   (passive tap only; getKickLevel)
+                                             ┌────────────► dryGain ─────────┐
+<audio> (live)     ─► pitchShifter ─► lowshelf ─┤                              ├─► destination
+AudioBufferSource      (ratio)        (bass dB) └─► convolver ─► wetGain ──────┘
+  (export)             │                              (IR)       (reverb%)
+  speed = playbackRate └─ the source also goes ─► lowpass×2 (120 Hz) ─► kickAnalyser (getKickLevel)
 ```
 
-- `buildEffectsGraph(ctx, buffer, params)` builds this for **both** the live
+- `buildEffectsGraph(ctx, source, params)` builds this for **both** the live
   `AudioContext` and the export `OfflineAudioContext`, so what you hear == what
-  you download.
-- Live param tweaks use `AudioParam.setTargetAtTime(v, now, 0.03)` — no graph
-  rebuild, no zipper noise. Speed change re-anchors first, then ramps.
+  you download. Only the source differs.
+- The live graph is built once per opened file. A slider moves an `AudioParam` with
+  `setTargetAtTime(v, now, 0.03)`; speed sets `element.playbackRate`.
 
-### 3.2 Play / pause / resume (one-shot source lifecycle)
-
-`AudioBufferSourceNode` can't be paused — it's start-once, stop-once. So resume =
-"stop, then start a new node at the saved offset".
+### 3.2 Opening a file: playable first, unpacked after
 
 ```
-PLAY  (from paused offset O):
-   ctx.resume()
-   ++generation
-   playFromOffset(O):
-      stopCurrent()                 // detaches old onended, stops old node
-      build new graph
-      startOffset = O ; startCtxTime = now
-      source.onended = () => { if (gen stale) return; /* natural end */ pos=0 }
-      source.start(0, O)
-
-PAUSE:
-   O = getPosition()                // anchor math, frozen
-   pausedOffset = O
-   stopCurrent()                    // ← nulls onended BEFORE stop (critical)
-   isPlaying = false
-
-SEEK(t):
-   pausedOffset = t
-   if playing → playFromOffset(t)   // audio jumps immediately
-   Waveform also repaints itself right away (paused clicks move the playhead)
+loadFile(file)
+   read the ID3 tag (cover art, title) and the MP3 frame headers   // ~0.1 s for 60 minutes
+   openFilePlayer(file, frames)     // <audio> from an object URL, preservesPitch = false
+   buildEffectsGraph(ctx, ctx.createMediaElementSource(element), params)
+   setFileName(file.name)           // the editor shows, Play and the sliders work
+   unpack(file)                     // decodeAudioData, ~6 s for 60 minutes
+      └─ setBuffer(decoded)         // the flat line becomes the wave, Download wakes up
 ```
 
-> **Critical rule** (learned the hard way, cf. `dev_readme-player.md`):
-> `source.stop()` fires `onended` **asynchronously**. If `onended` still points
-> at the natural-end handler, a _manual_ stop (pause/seek) will run the
-> end-of-track path and reset the position to 0 → "it restarts from scratch".
-> The fix: **null `source.onended` inside `stopCurrent()` before calling
-> `stop()`.** Natural end is the only path left that runs the reset. See
-> `stopCurrent` in [hooks/useSlowReverbEngine.ts](./hooks/useSlowReverbEngine.ts).
+A drop while an older file is still opening wins (`openGenerationRef`).
 
-### 3.3 Position math (why there's no "currentTime" node)
+### 3.3 Play, pause, seek and position
 
 ```
-while playing:
-   position = startOffsetSec + (ctx.currentTime - startCtxTimeSec) * speed
-while paused:
-   position = pausedOffsetSec
+PLAY     ctx.resume(), element.play()          // onplay sets isPlaying
+PAUSE    element.pause() -> onpause: ctx.suspend(), so the reverb tail stops too
+END      onended: seek(0); the context stays on, so the reverb tail rings out
+SEEK(t)  MP3:    element.src = file from the frame at t ; startSec = that frame's time
+         others: element.currentTime = t
+position = startSec + element.currentTime      // never more than the duration
 ```
 
-`getPosition()` returns a number on demand (read by the waveform's rAF loop and
-by pause), so the parent never re-renders at 60 fps.
+- An MP3 is never sought with `element.currentTime`: the element guesses the byte from the
+  bit rate. On a changing bit rate file that was measured up to 3.7 s off, and up to 140 s off
+  without the `Xing` length header. The frame list (`lib/mp3Frames.ts`) lands exactly.
+- A piece of an MP3 guesses its own length wrong too, so `duration` comes from the frame list.
+- `isPlaying` follows the element's own `play` / `pause` events, so a keyboard media key keeps
+  the button right.
+
+`getPosition()` returns a number on demand (read by the waveform's rAF loop), so the parent
+never re-renders at 60 fps.
 
 ### 3.4 The six presets (`SlowReverbEditor.tsx`)
 
@@ -343,9 +336,9 @@ in the rendered file when reverb > 0).
       [AlbumArt.tsx](./components/AlbumArt.tsx) if it over/under-reacts.
 - [ ] **Album art fallback.** Tracks with no embedded `APIC` frame → no
       background (just the pitch-dim color). Consider a default gradient.
-- [ ] **Large-file guard.** `decodeAudioData` loads the whole file into memory.
+- [ ] **Large-file guard.** `decodeAudioData` puts the whole file into memory.
       Very long/hi-res files could spike RAM; no size cap today. A 60-minute MP3 takes about 1.4 GB
-      unpacked; an `Opening "<name>"…` message shows until it is ready (`loadFile`).
+      unpacked. Playback does not wait for it (see "Opening a file"), the wave and Download do.
 - [ ] **Reduced-motion.** `@media (prefers-reduced-motion)` already kills the CSS
       ken-burns; confirm the JS bass pulse should also be gated (currently it
       isn't).
@@ -357,10 +350,11 @@ in the rendered file when reverb > 0).
 | …use Redis / Supabase / any backend            | The file never needs to leave the browser; adding a store would add upload latency, storage cost, and privacy risk for zero benefit. Everything is Web Audio in memory.                    |
 | …put state in a zustand store                  | State is page-local and dies with the page. A global store would risk colliding with the app's real player (`usePlayer`) and the bottom `<Player />`. Plain `useState`/`useRef` is enough. |
 | …touch the global `usePlayer` / bottom player  | This tool must not hijack or conflict with normal playback. It owns its own isolated `AudioContext`.                                                                                       |
-| …use `use-sound`/Howler (like the main player) | Howler's `html5` streaming can't run a Web Audio effects graph (filters/convolver/pitch). We need raw `AudioBufferSourceNode` + nodes.                                                     |
-| …use wavesurfer.js                             | We already decode to an `AudioBuffer` for effects; a ~100-line canvas peak renderer integrates better than fighting wavesurfer's own playback model.                                       |
+| …use `use-sound`/Howler (like the main player) | Howler's `html5` mode does not give its `<audio>` to a Web Audio effects graph. We connect our own element with `createMediaElementSource`.                                                |
+| …use wavesurfer.js                             | A ~100-line canvas peak renderer integrates better than fighting wavesurfer's own playback model.                                                                                          |
+| …unpack the file before playing                | A 60-minute MP3 took 5.7 s to unpack, and the `<audio>` element plays it after 23 ms (measured 26.12.2026).                                                                                |
+| …use the element's own seek on an MP3          | It lands seconds or minutes off on a changing bit rate (see "Play, pause, seek and position").                                                                                             |
 | …offer WAV download                            | Kept the UI to one button: a single 320 kbps MP3. WAV added a dropdown and huge files for little gain.                                                                                     |
-| …pause the source node                         | Web Audio one-shot sources genuinely can't pause/resume. The stop-and-restart-at-offset pattern (§3.2) is the correct, standard approach.                                                  |
 | …drive the playhead from React state at 60fps  | Would re-render the whole editor every frame. Instead `getPosition()` is read imperatively inside the waveform's rAF loop.                                                                 |
 | …bundle a reverb IR audio file                 | The IR is synthesized (noise + exponential decay) at runtime — no asset to ship or fetch.                                                                                                  |
 | …use `next/image` for the background           | The cover is a runtime `blob:` object URL the Next image optimizer can't process; a plain `<img>` with `object-cover` is simpler and correct.                                              |

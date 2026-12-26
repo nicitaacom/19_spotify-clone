@@ -91,7 +91,7 @@ Fix, measured too: list the byte where each MP3 frame starts (79 ms for 60 minut
 `<audio>` the file from that byte (`file.slice(offset)`). Off by 0.3 s at most, the measurement's own noise.
 A piece guesses its own length wrong, so the length comes from the list. The idea holds, Task 2 includes the fix.
 
-### ☐ Task 2 — `upd: slow reverb plays before unpacking`
+### 👀 Task 2 — `upd: slow reverb plays before unpacking`
 
 - New `lib/mp3Frames.ts` (where each frame starts) and `lib/filePlayer.ts` (the `<audio>` element, seek by frame).
 - `useSlowReverbEngine.ts` `loadFile`: `const audio = new Audio(URL.createObjectURL(file))` ->

@@ -10,7 +10,10 @@ export async function renderOffline(
 
   const offlineCtx = new OfflineAudioContext(2, length, buffer.sampleRate)
 
-  const { source } = buildEffectsGraph(offlineCtx, buffer, params)
+  const source = offlineCtx.createBufferSource()
+  source.buffer = buffer
+  source.playbackRate.value = params.speed
+  buildEffectsGraph(offlineCtx, source, params)
   source.start(0)
 
   const rendered = await offlineCtx.startRendering()

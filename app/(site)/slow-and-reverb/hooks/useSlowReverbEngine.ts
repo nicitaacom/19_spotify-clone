@@ -3,13 +3,16 @@
 import { useState, useRef, useCallback, useEffect } from "react"
 import { toast } from "react-hot-toast"
 import { errorText } from "@/libs/errorText"
-import { closeEditorAudioContext, releaseEditorAudioGraph } from "@/libs/releaseEditorAudio"
+import { closeEditorAudioContext } from "@/libs/releaseEditorAudio"
 
+import { id3AudioStart } from "../../compress-file/lib/mp3Info"
 import { buildEffectsGraph, EffectsParams, semitonesToRatio } from "../lib/buildEffectsGraph"
 import { renderOffline } from "../lib/renderOffline"
 import { encodeMp3 } from "../lib/encodeMp3"
 import { extractId3Metadata, Id3Metadata } from "../lib/id3AlbumArt"
 import { createKickDetector, KickDetector } from "../lib/kickDetector"
+import { FilePlayer, openFilePlayer } from "../lib/filePlayer"
+import { indexMp3Frames } from "../lib/mp3Frames"
 
 interface PresetValues {
   speed: number
@@ -21,7 +24,8 @@ interface PresetValues {
 export interface SlowReverbEngine {
   loadFile(file: File): Promise<void>
   fileName: string | null
-  buffer: AudioBuffer | null
+  buffer: AudioBuffer | null // the unpacked song, for the wave and Download
+  isUnpacking: boolean // the song already plays, `buffer` is still on its way
   duration: number
   isPlaying: boolean
   getPosition(): number
@@ -46,9 +50,15 @@ export interface SlowReverbEngine {
   getKickLevel(): number
 }
 
+const showPlayError = (error: unknown) => {
+  console.error("Playback failed", error)
+  toast.error(`Playback failed. ${errorText(error)}`)
+}
+
 export function useSlowReverbEngine(): SlowReverbEngine {
   const [fileName, setFileName] = useState<string | null>(null)
   const [buffer, setBuffer] = useState<AudioBuffer | null>(null)
+  const [isUnpacking, setIsUnpacking] = useState(false)
   const [duration, setDuration] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [speed, setSpeedState] = useState(1)
@@ -61,19 +71,16 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
   // Audio engine refs
   const ctxRef = useRef<AudioContext | null>(null)
-  const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const playerRef = useRef<FilePlayer | null>(null)
   const lowshelfRef = useRef<BiquadFilterNode | null>(null)
   const wetGainRef = useRef<GainNode | null>(null)
-  const dryGainRef = useRef<GainNode | null>(null)
   const pitchShifterRef = useRef<ReturnType<typeof import("../lib/pitchShifter").createPitchShifter> | null>(null)
   const kickAnalyserRef = useRef<AnalyserNode | null>(null)
   const kickTimeDataRef = useRef<Float32Array | null>(null)
   const kickDetectorRef = useRef<KickDetector | null>(null)
 
-  const generationRef = useRef(0)
-  const pausedOffsetSecRef = useRef(0)
-  const startCtxTimeRef = useRef(0)
-  const startOffsetSecRef = useRef(0)
+  // the latest drop wins: whatever an older one still has running is thrown away
+  const openGenerationRef = useRef(0)
 
   const speedRef = useRef(1)
   const reverbRef = useRef(0)
@@ -94,28 +101,22 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   useEffect(() => { bufferRef.current = buffer }, [buffer])
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
 
-  const stopCurrent = useCallback(() => {
-    const ps = pitchShifterRef.current
-    releaseEditorAudioGraph(sourceRef.current, lowshelfRef.current, wetGainRef.current, dryGainRef.current, ps?.input, ps?.output, kickAnalyserRef.current)
-    sourceRef.current = null
+  // closing the context drops the whole effects graph with it
+  const releaseSong = useCallback(() => {
+    playerRef.current?.release()
+    playerRef.current = null
+    if (ctxRef.current) closeEditorAudioContext(ctxRef.current)
+    ctxRef.current = null
     lowshelfRef.current = null
     wetGainRef.current = null
-    dryGainRef.current = null
     pitchShifterRef.current = null
     kickAnalyserRef.current = null
     kickTimeDataRef.current = null
     kickDetectorRef.current = null
+    isPlayingRef.current = false
   }, [])
 
-  const getPosition = useCallback((): number => {
-    const ctx = ctxRef.current
-    const buf = bufferRef.current
-    if (!ctx || !buf) return pausedOffsetSecRef.current
-    if (!isPlayingRef.current) return pausedOffsetSecRef.current
-    const elapsed = (ctx.currentTime - startCtxTimeRef.current) * speedRef.current
-    const pos = startOffsetSecRef.current + elapsed
-    return Math.max(0, Math.min(pos, buf.duration))
-  }, [])
+  const getPosition = useCallback((): number => playerRef.current?.position() ?? 0, [])
 
   // Kick onset strength (0..1) for the reactive background. Time-domain RMS of a 120 Hz
   // lowpassed tap, compared to the track's OWN recent average (see lib/kickDetector.ts) —
@@ -133,56 +134,21 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     return detector.update(rms, performance.now())
   }, [])
 
-  const playFromOffset = useCallback((offsetSec: number) => {
-    const ctx = ctxRef.current
-    const buf = bufferRef.current
-    if (!ctx || !buf) return
-
-    stopCurrent()
-
-    const params: EffectsParams = {
-      speed: speedRef.current,
-      reverb: reverbRef.current,
-      bass: bassRef.current,
-      pitchSemitones: pitchSemitonesRef.current,
-      pitchEnabled: pitchEnabledRef.current,
-    }
-
-    const graph = buildEffectsGraph(ctx, buf, params)
-    sourceRef.current = graph.source
-    lowshelfRef.current = graph.lowshelf
-    wetGainRef.current = graph.wetGain
-    dryGainRef.current = graph.dryGain
-    pitchShifterRef.current = graph.pitchShifter
-    kickAnalyserRef.current = graph.kickAnalyser
-    // Reused time-domain buffer for RMS reads. Fresh detector per play/seek → fresh history
-    // (a ~200 ms warm-up after each seek is accepted; kickDetector returns 0 during it).
-    kickTimeDataRef.current = new Float32Array(graph.kickAnalyser.fftSize)
-    kickDetectorRef.current = createKickDetector()
-
-    const now = ctx.currentTime
-    startCtxTimeRef.current = now
-    startOffsetSecRef.current = Math.max(0, Math.min(offsetSec, buf.duration))
-
-    const gen = ++generationRef.current
-
-    graph.source.onended = () => {
-      if (generationRef.current !== gen) return
-      isPlayingRef.current = false
-      setIsPlaying(false)
-      pausedOffsetSecRef.current = 0
-      sourceRef.current = null
-    }
-
+  // the song already plays; the wave and Download need it unpacked, which takes a while on a long one
+  const unpack = useCallback(async (file: File, sampleRate: number, generation: number) => {
     try {
-      graph.source.start(0, startOffsetSecRef.current)
-      isPlayingRef.current = true
-      setIsPlaying(true)
-    } catch (err) {
-      console.error("Playback start failed", err)
-      toast.error(`Playback failed. ${errorText(err)}`)
+      const decoded = await new OfflineAudioContext(2, 1, sampleRate).decodeAudioData(await file.arrayBuffer())
+      if (generation !== openGenerationRef.current) return
+      bufferRef.current = decoded
+      setBuffer(decoded)
+    } catch (error) {
+      if (generation !== openGenerationRef.current) return
+      console.error("Decode failed", error)
+      toast.error(`Could not decode "${file.name}", so the wave and Download are off. ${errorText(error)}`)
+    } finally {
+      if (generation === openGenerationRef.current) setIsUnpacking(false)
     }
-  }, [stopCurrent])
+  }, [])
 
   const loadFile = useCallback(async (file: File) => {
     if (!file.type.startsWith("audio/")) {
@@ -190,39 +156,17 @@ export function useSlowReverbEngine(): SlowReverbEngine {
       return
     }
 
-    // a long file is unpacked whole before anything on screen changes, so show that it was taken
-    const opening = toast.loading(`Opening "${file.name}"… a long file takes a while`)
+    const generation = ++openGenerationRef.current
 
     try {
-      if (ctxRef.current) {
-        stopCurrent()
-        await closeEditorAudioContext(ctxRef.current)
-        ctxRef.current = null
-      }
+      // Only the ID3 tag (art + title/artist/album) and the frame headers are read here, so a long
+      // song is ready at once. The tag is kept so download() can put it into the exported MP3.
+      const tagEnd = id3AudioStart(new Uint8Array(await file.slice(0, 10).arrayBuffer()))
+      const metadata = extractId3Metadata(await file.slice(0, tagEnd).arrayBuffer())
+      const player = await openFilePlayer(file, await indexMp3Frames(file))
+      if (generation !== openGenerationRef.current) return player.release()
 
-      const arrayBuffer = await file.arrayBuffer()
-
-      // Extract ID3 metadata (art + title/artist/album) BEFORE decode (decode detaches
-      // the buffer). Kept so download() can re-embed it into the exported MP3.
-      const metadata = extractId3Metadata(arrayBuffer.slice(0))
-      metadataRef.current = metadata
-
-      let newArtUrl: string | null = null
-
-      if (metadata.artData) {
-        if (albumArtUrlRef.current) {
-          URL.revokeObjectURL(albumArtUrlRef.current)
-        }
-
-        const artBlob = new Blob([metadata.artData], { type: metadata.artMime })
-        newArtUrl = URL.createObjectURL(artBlob)
-        albumArtUrlRef.current = newArtUrl
-      } else {
-        if (albumArtUrlRef.current) {
-          URL.revokeObjectURL(albumArtUrlRef.current)
-          albumArtUrlRef.current = null
-        }
-      }
+      releaseSong()
 
       const AudioCtx =
         (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ||
@@ -232,90 +176,102 @@ export function useSlowReverbEngine(): SlowReverbEngine {
       const ctx = new AudioCtx()
       ctxRef.current = ctx
 
-      const decoded = await ctx.decodeAudioData(arrayBuffer)
-
-      stopCurrent()
-      pausedOffsetSecRef.current = 0
-      startOffsetSecRef.current = 0
-      startCtxTimeRef.current = 0
-      generationRef.current = 0
-      isPlayingRef.current = false
-      setIsPlaying(false)
-
-      bufferRef.current = decoded
-      setBuffer(decoded)
-      setDuration(decoded.duration)
-      setFileName(file.name)
-      setAlbumArtUrl(newArtUrl)
-    } catch (err) {
-      console.error("Decode failed", err)
-      toast.error(`Could not decode "${file.name}". ${errorText(err)}`)
-      // cleanup art on error
-      if (albumArtUrlRef.current) {
-        URL.revokeObjectURL(albumArtUrlRef.current)
-        albumArtUrlRef.current = null
+      const params: EffectsParams = {
+        speed: speedRef.current,
+        reverb: reverbRef.current,
+        bass: bassRef.current,
+        pitchSemitones: pitchSemitonesRef.current,
+        pitchEnabled: pitchEnabledRef.current,
       }
 
-      setAlbumArtUrl(null)
-    } finally {
-      toast.dismiss(opening)
+      const graph = buildEffectsGraph(ctx, ctx.createMediaElementSource(player.element), params)
+      lowshelfRef.current = graph.lowshelf
+      wetGainRef.current = graph.wetGain
+      pitchShifterRef.current = graph.pitchShifter
+      kickAnalyserRef.current = graph.kickAnalyser
+      // Reused time-domain buffer for RMS reads.
+      kickTimeDataRef.current = new Float32Array(graph.kickAnalyser.fftSize)
+      player.setSpeed(speedRef.current)
+      playerRef.current = player
+
+      player.element.onplay = () => {
+        // a media key starts the element without togglePlay(), and a suspended context is silent
+        ctx.resume().catch(() => {})
+        // fresh history per play: a ~200 ms warm-up, during which kickDetector returns 0
+        kickDetectorRef.current = createKickDetector()
+        isPlayingRef.current = true
+        setIsPlaying(true)
+      }
+
+      player.element.onpause = () => {
+        // the end of the song gets here too: there the context stays on, so the reverb rings out
+        if (!player.element.paused || player.element.ended) return
+        ctx.suspend().catch(() => {})
+        isPlayingRef.current = false
+        setIsPlaying(false)
+      }
+
+      player.element.onended = () => {
+        isPlayingRef.current = false
+        setIsPlaying(false)
+        player.seek(0).catch(showPlayError)
+      }
+
+      player.element.ondurationchange = () => setDuration(player.duration())
+      player.element.onerror = () => showPlayError(`MediaError code ${player.element.error?.code}: ${player.element.error?.message}`)
+
+      if (albumArtUrlRef.current) URL.revokeObjectURL(albumArtUrlRef.current)
+      albumArtUrlRef.current = metadata.artData
+        ? URL.createObjectURL(new Blob([metadata.artData], { type: metadata.artMime }))
+        : null
+
+      metadataRef.current = metadata
+      bufferRef.current = null
+      setBuffer(null)
+      setIsUnpacking(true)
+      setIsPlaying(false)
+      setDuration(player.duration())
+      setFileName(file.name)
+      setAlbumArtUrl(albumArtUrlRef.current)
+      unpack(file, ctx.sampleRate, generation)
+    } catch (error) {
+      if (generation !== openGenerationRef.current) return
+      console.error("Open failed", error)
+      toast.error(`Could not open "${file.name}". ${errorText(error)}`)
     }
-  }, [stopCurrent])
+  }, [releaseSong, unpack])
 
   const pause = useCallback(() => {
-    if (!isPlayingRef.current) return
-
-    pausedOffsetSecRef.current = getPosition()
-    stopCurrent()
-    isPlayingRef.current = false
-    setIsPlaying(false)
-  }, [getPosition, stopCurrent])
+    playerRef.current?.element.pause()
+  }, [])
 
   const togglePlay = useCallback(() => {
-    const ctx = ctxRef.current
-    const buf = bufferRef.current
-    if (!ctx || !buf) return
+    const player = playerRef.current
+    if (!player) return
 
-    if (isPlayingRef.current) {
-      pause()
+    if (!player.element.paused) {
+      player.element.pause()
       return
     }
 
-    ctx.resume().catch(() => {})
-    const offset = pausedOffsetSecRef.current
-    generationRef.current += 1 // bump to ensure pitch/speed survive resume (round 4 fix)
-    playFromOffset(offset)
-  }, [pause, playFromOffset])
+    ctxRef.current?.resume().catch(() => {})
+    player.play().catch(showPlayError)
+  }, [])
 
   const seek = useCallback((seconds: number) => {
-    const buf = bufferRef.current
-    if (!buf) return
-    const clamped = Math.max(0, Math.min(seconds, buf.duration))
-    pausedOffsetSecRef.current = clamped
-
-    if (isPlayingRef.current) {
-      const ctx = ctxRef.current
-      if (ctx) ctx.resume().catch(() => {})
-      playFromOffset(clamped)
-    }
-  }, [playFromOffset])
+    // a jump starts a fresh kick history
+    kickDetectorRef.current = createKickDetector()
+    playerRef.current?.seek(seconds).catch(showPlayError)
+  }, [])
 
   const setSpeed = useCallback((v: number) => {
     let clamped = Math.max(0.5, Math.min(1.5, v))
     clamped = Math.round(clamped * 20) / 20
     setSpeedState(clamped)
     speedRef.current = clamped
-
     // Transposition is independent of speed, so the shifter is untouched here.
-    const ctx = ctxRef.current
-
-    if (isPlayingRef.current && sourceRef.current && ctx) {
-      const pos = getPosition()
-      startOffsetSecRef.current = pos
-      startCtxTimeRef.current = ctx.currentTime
-      sourceRef.current.playbackRate.setTargetAtTime(clamped, ctx.currentTime, 0.03)
-    }
-  }, [getPosition])
+    playerRef.current?.setSpeed(clamped)
+  }, [])
 
   const setReverb = useCallback((v: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(v)))
@@ -323,10 +279,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     reverbRef.current = clamped
 
     const ctx = ctxRef.current
-
-    if (isPlayingRef.current && wetGainRef.current && ctx) {
-      wetGainRef.current.gain.setTargetAtTime(clamped / 100, ctx.currentTime, 0.03)
-    }
+    if (wetGainRef.current && ctx) wetGainRef.current.gain.setTargetAtTime(clamped / 100, ctx.currentTime, 0.03)
   }, [])
 
   const setBass = useCallback((v: number) => {
@@ -335,10 +288,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     bassRef.current = clamped
 
     const ctx = ctxRef.current
-
-    if (isPlayingRef.current && lowshelfRef.current && ctx) {
-      lowshelfRef.current.gain.setTargetAtTime((clamped / 100) * 12, ctx.currentTime, 0.03)
-    }
+    if (lowshelfRef.current && ctx) lowshelfRef.current.gain.setTargetAtTime((clamped / 100) * 12, ctx.currentTime, 0.03)
   }, [])
 
   const setPitchSemitones = useCallback((v: number) => {
@@ -348,7 +298,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
     const ctx = ctxRef.current
 
-    if (isPlayingRef.current && pitchShifterRef.current && ctx && pitchEnabledRef.current) {
+    if (pitchShifterRef.current && ctx && pitchEnabledRef.current) {
       pitchShifterRef.current.setRatio(semitonesToRatio(clamped), ctx.currentTime)
     }
   }, [])
@@ -359,7 +309,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
     const ctx = ctxRef.current
 
-    if (isPlayingRef.current && pitchShifterRef.current && ctx) {
+    if (pitchShifterRef.current && ctx) {
       const ratio = enabled ? semitonesToRatio(pitchSemitonesRef.current) : 1
       pitchShifterRef.current.setRatio(ratio, ctx.currentTime)
     }
@@ -383,12 +333,8 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   )
 
   const clear = useCallback(() => {
-    stopCurrent()
-
-    if (ctxRef.current) {
-      ctxRef.current.close().catch(() => {})
-      ctxRef.current = null
-    }
+    openGenerationRef.current += 1
+    releaseSong()
 
     if (albumArtUrlRef.current) {
       URL.revokeObjectURL(albumArtUrlRef.current)
@@ -398,13 +344,12 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     metadataRef.current = null
     bufferRef.current = null
     setBuffer(null)
+    setIsUnpacking(false)
     setFileName(null)
     setDuration(0)
     setAlbumArtUrl(null)
-    pausedOffsetSecRef.current = 0
-    isPlayingRef.current = false
     setIsPlaying(false)
-  }, [stopCurrent])
+  }, [releaseSong])
 
   const download = async (): Promise<void> => {
     const buf = bufferRef.current
@@ -456,22 +401,20 @@ export function useSlowReverbEngine(): SlowReverbEngine {
 
   useEffect(() => {
     return () => {
-      stopCurrent()
-
-      if (ctxRef.current) {
-        ctxRef.current.close().catch(() => {})
-      }
+      openGenerationRef.current += 1
+      releaseSong()
 
       if (albumArtUrlRef.current) {
         URL.revokeObjectURL(albumArtUrlRef.current)
       }
     }
-  }, [stopCurrent])
+  }, [releaseSong])
 
   return {
     loadFile,
     fileName,
     buffer,
+    isUnpacking,
     duration,
     isPlaying,
     getPosition,

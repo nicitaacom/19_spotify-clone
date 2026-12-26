@@ -91,6 +91,7 @@ const SlowReverbEditor = () => {
     loadFile,
     fileName,
     buffer,
+    isUnpacking,
     duration,
     isPlaying,
     getPosition,
@@ -127,7 +128,7 @@ const SlowReverbEditor = () => {
   // Spacebar toggles play/pause (unless typing in an input). Prevents the default page
   // scroll and works no matter which control has focus, so pressing the play button and
   // then Space doesn't get swallowed by the button's own click handling.
-  useSpacebarPlayback(Boolean(buffer), togglePlay)
+  useSpacebarPlayback(Boolean(fileName), togglePlay)
 
   const presetBtn = (active: boolean) =>
     twMerge(
@@ -144,9 +145,8 @@ const SlowReverbEditor = () => {
     pitchSemitones === p.pitchSt &&
     pitchEnabled === (p.pitchSt !== 0)
 
-  const isEmpty = !buffer || !fileName
-
-  if (isEmpty) {
+  // the song counts as open once it can play, before it is unpacked
+  if (!fileName) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col items-center">
         <FileDropZone onFile={loadFile} />
@@ -296,6 +296,7 @@ const SlowReverbEditor = () => {
               onDownload={download}
               isRendering={isRendering}
               disabled={!buffer}
+              isPreparing={isUnpacking}
             />
             <p className="text-neutral-500 text-xs">
               Output length: {formatTime(duration / Math.max(0.1, speed))}

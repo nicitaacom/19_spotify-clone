@@ -63,13 +63,12 @@ function useWaveformCanvas({
     return peaks
   }, [])
 
-  // Recompute peaks when buffer or canvasWidth changes
+  // Recompute peaks when buffer or canvasWidth changes. A flat line stands in until the song is unpacked,
+  // so the playhead shows and a click already jumps.
   useEffect(() => {
-    if (buffer) {
-      peaksRef.current = computePeaks(buffer, canvasWidth)
-    } else {
-      peaksRef.current = []
-    }
+    peaksRef.current = buffer
+      ? computePeaks(buffer, canvasWidth)
+      : new Array<Peak>(Math.max(40, Math.floor(canvasWidth / 3))).fill({ min: 0, max: 0 })
   }, [buffer, canvasWidth, computePeaks])
 
   // Responsive canvas size — observe the *inner* unpadded container
@@ -185,7 +184,7 @@ function useWaveformCanvas({
         rafRef.current = null
       }
     }
-  }, [isPlaying, draw])
+  }, [isPlaying, draw, buffer]) // buffer: repaint a paused song once its wave is ready
 
   // Seek handlers — on the inner wrapper (avoids padding issues)
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -222,12 +221,8 @@ function useWaveformCanvas({
 }
 
 const Waveform = (props: WaveformProps) => {
-  const { buffer, duration, isPlaying, onTogglePlay } = props
+  const { duration, isPlaying, onTogglePlay } = props
   const { canvasRef, containerRef, innerRef, currentTime, handlePointerDown } = useWaveformCanvas(props)
-
-  if (!buffer) {
-    return null
-  }
 
   const playIconClass = twMerge(
     "flex items-center justify-center w-12 h-12 rounded-full bg-neon text-black shadow-neon-sm hover:bg-neon-strong transition",

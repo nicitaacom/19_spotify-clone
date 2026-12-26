@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import SlowReverbEditor from '@/app/(site)/slow-and-reverb/components/SlowReverbEditor'
 
-const engine = vi.hoisted(() => ({ loadFile: vi.fn(), fileName: 'first.mp3', buffer: {} }))
+const engine = vi.hoisted(() => ({ loadFile: vi.fn(), fileName: 'first.mp3' as string | null, buffer: {} as object | null, isUnpacking: false }))
 
 vi.mock('@/app/(site)/slow-and-reverb/hooks/useSlowReverbEngine', () => ({
   useSlowReverbEngine: () => ({ ...engine, duration: 10, speed: 1, reverb: 0, bass: 0, pitchSemitones: 0, pitchEnabled: false }),
@@ -20,7 +20,7 @@ vi.mock('@/hooks/useSpacebarPlayback', () => ({ useSpacebarPlayback: () => {} })
 afterEach(() => {
   cleanup()
   engine.loadFile.mockClear()
-  engine.buffer = {}
+  Object.assign(engine, { fileName: 'first.mp3', buffer: {}, isUnpacking: false })
 })
 
 const second = new File(['audio'], 'second.mp3', { type: 'audio/mpeg' })
@@ -44,9 +44,18 @@ test('a second song can be dropped while the first one is open', () => {
 })
 
 test('a drop on the empty state box opens the song once', () => {
-  engine.buffer = null as unknown as object
+  Object.assign(engine, { fileName: null, buffer: null })
   render(<SlowReverbEditor />)
 
   act(() => { fireEvent.drop(screen.getByText('🎵 Drop an MP3 here or click to browse'), { dataTransfer }) })
   expect(engine.loadFile).toHaveBeenCalledExactlyOnceWith(second)
+})
+
+test('a song is shown before it is unpacked, with download waiting', () => {
+  Object.assign(engine, { buffer: null, isUnpacking: true })
+  render(<SlowReverbEditor />)
+
+  expect(screen.getByText('first.mp3')).toBeTruthy()
+  const download = screen.getByRole('button', { name: 'Preparing download…' }) as HTMLButtonElement
+  expect(download.disabled).toBe(true)
 })
