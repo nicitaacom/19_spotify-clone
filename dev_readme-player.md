@@ -226,17 +226,41 @@ Song rows (`MediaItem`, `SongItem`) are not focusable on purpose, so Space pause
 
 On mobile, the repeat button beside Play toggles the same `repeatMode` as the desktop advance control. Its pressed state indicates that the current song will repeat.
 
+## Play and pause from another tab
+
+| Key | Who can use it |
+|-----|--------|
+| `⏯` (many laptops have it on an F key) | everyone, nothing to install: `usePlayerMediaSession` in `components/PlayerContent.tsx` |
+| `F10` | only a browser that has the extension in `extension/` |
+
+A web page gets `F10` only while its own tab is in front, in every browser. `⏯` goes to the browser through the computer itself, so it also works from another tab.
+
+Checked on Linux on 26.12.2026, song playing and another tab in front:
+
+| Browser | `⏯` | `F10` with the extension |
+|-----|--------|--------|
+| Chrome | pauses and plays | not checked |
+| Brave, Chromium, Opera, Firefox | pauses and plays | pauses and plays |
+| Edge, Safari, Windows, Mac | not checked | not checked |
+
 ## F10 from another tab
 
-A web page gets keys only while its own tab is in front. The browser extension in `extension/` covers the other tabs.
-
-Install it once, in the browser that plays the music:
+Add the extension once, in the browser that plays the music:
 
 ```text
+Chrome, Edge, Brave, Opera, Chromium:
 chrome://extensions  ->  Developer mode: on  ->  Load unpacked  ->  pick the extension/ folder
+
+Firefox, until Firefox is closed:
+about:debugging  ->  This Firefox  ->  Load Temporary Add-on  ->  pick extension/manifest.json
+
 then press F5 on the music.jokik.fi tab and on the tabs that were already open
 ```
 
+For other people it has to be in the store of each browser. Safari also needs a Mac with Xcode to build it.
+
+- `extension/manifest.json` names `background.js` twice: Chrome reads `service_worker`, Firefox and Safari read `scripts`.
+- `f10-play-pause@music.jokik.fi` in `extension/manifest.json` is the extension's ID for Firefox, it is no email address.
 - `extension/key.js` runs in every tab. On `F10` it sends `play-pause`.
 - `extension/background.js` finds the music.jokik.fi tab that makes sound, else the one used last, and passes it on.
 - In that tab `extension/key.js` fires a `Space` keydown, so the site's own shortcut plays or pauses.
