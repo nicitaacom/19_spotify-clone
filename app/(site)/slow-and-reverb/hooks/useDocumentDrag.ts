@@ -68,17 +68,11 @@ export function useDocumentDrag(onFiles?: (files: File[]) => void) {
       // Cancel navigation before a child input or modal can stop the event bubbling.
       event.preventDefault()
       const files = Array.from(event.dataTransfer?.files ?? [])
+      reset()
 
       if (onFilesRef.current && files.length) {
-        reset()
         event.stopPropagation()
         onFilesRef.current(files)
-      } else if (!onFilesRef.current) {
-        // Keep the scoped overlay mounted until its own drop handler has run.
-        window.clearTimeout(idleTimer)
-        idleTimer = window.setTimeout(reset, 0)
-      } else {
-        reset()
       }
     }
 

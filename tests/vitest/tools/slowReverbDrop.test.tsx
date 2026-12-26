@@ -20,6 +20,7 @@ vi.mock('@/hooks/useSpacebarPlayback', () => ({ useSpacebarPlayback: () => {} })
 afterEach(() => {
   cleanup()
   engine.loadFile.mockClear()
+  engine.buffer = {}
 })
 
 const second = new File(['audio'], 'second.mp3', { type: 'audio/mpeg' })
@@ -34,6 +35,18 @@ test('a second song can be dropped while the first one is open', () => {
   // outside the page tree, so the player bar stays under it
   expect(view.container.contains(hint)).toBe(false)
 
-  act(() => { fireEvent.drop(hint, { dataTransfer }) })
+  // a real release: the mouse-move comes first and hides the hint, then the drop lands on the page
+  act(() => { fireEvent.pointerMove(window) })
+  expect(screen.queryByText('Drop your audio file anywhere')).toBeNull()
+
+  act(() => { fireEvent.drop(screen.getByText('first.mp3'), { dataTransfer }) })
+  expect(engine.loadFile).toHaveBeenCalledExactlyOnceWith(second)
+})
+
+test('a drop on the empty state box opens the song once', () => {
+  engine.buffer = null as unknown as object
+  render(<SlowReverbEditor />)
+
+  act(() => { fireEvent.drop(screen.getByText('🎵 Drop an MP3 here or click to browse'), { dataTransfer }) })
   expect(engine.loadFile).toHaveBeenCalledExactlyOnceWith(second)
 })

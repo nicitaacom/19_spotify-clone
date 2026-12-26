@@ -115,15 +115,14 @@ test("file drops cancel navigation, deliver the actual files once, and clear the
   assert.equal(state.pendingTimers(), 0)
 })
 
-test("a hook without a file callback still prevents file navigation and allows scoped drop handlers", t => {
+test("a hook without a file callback prevents file navigation and clears the overlay", t => {
   const state = mount(t)
   const song = new File(["audio"], "recording.mp3")
   state.drag("dragenter")
   const event = state.drag("drop", { dataTransfer: state.fileTransfer([song]) })
   assert.equal(event.defaultPrevented, true)
-  assert.equal(state.isDragging(), true, "the scoped drop target must stay mounted while drop propagates")
-  state.expire()
   assert.equal(state.isDragging(), false)
+  assert.equal(state.pendingTimers(), 0)
 })
 
 for (const event of ["dragend", "blur", "focus", "pointerdown", "pointermove", "pagehide"]) {

@@ -1,18 +1,16 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useRef } from "react"
 import { FiUploadCloud } from "react-icons/fi"
 import { toast } from "react-hot-toast"
-import { twMerge } from "tailwind-merge"
 
 interface FileDropZoneProps {
   onFile: (file: File) => void
   hint?: string
 }
 
+// Click to browse. A dropped file is taken by FullScreenDropOverlay, wherever on the page it lands.
 const FileDropZone = ({ onFile, hint = "MP3 recommended • pitch + reverb + bass in browser" }: FileDropZoneProps) => {
-  const [isDragOver, setIsDragOver] = useState(false)
-  const dragCounter = useRef(0)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const handleClick = () => {
@@ -29,44 +27,10 @@ const FileDropZone = ({ onFile, hint = "MP3 recommended • pitch + reverb + bas
     }
   }
 
-  const onDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    dragCounter.current++
-    setIsDragOver(true)
-  }
-
-  const onDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    dragCounter.current--
-
-    if (dragCounter.current === 0) {
-      setIsDragOver(false)
-    }
-  }
-
-  const onDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-  }
-
-  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    dragCounter.current = 0
-    setIsDragOver(false)
-    const file = e.dataTransfer.files?.[0]
-    handleFile(file)
-  }
-
   return (
     <div
       onClick={handleClick}
-      onDragEnter={onDragEnter}
-      onDragLeave={onDragLeave}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      className={twMerge(
-        "rounded-xl border-2 border-dashed border-white/10 bg-elevated/50 p-12 text-center cursor-pointer transition",
-        isDragOver && "border-neon/50 bg-elevated",
-      )}>
+      className="rounded-xl border-2 border-dashed border-white/10 bg-elevated/50 p-12 text-center cursor-pointer transition">
       <input
         ref={inputRef}
         type="file"
