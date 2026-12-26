@@ -174,6 +174,8 @@ export function useCompressFileEngine(store: ReturnType<typeof createCompressFil
 
     const generation = ++openGenerationRef.current
     let nextArtUrl: string | null = null
+    // a long file takes a while and nothing on screen changes until it is ready, so show that it was taken
+    const opening = toast.loading(`Opening "${file.name}"… a long file takes a while`)
 
     try {
       if (ctxRef.current) {
@@ -301,6 +303,8 @@ export function useCompressFileEngine(store: ReturnType<typeof createCompressFil
       if (openGenerationRef.current !== generation) return
       console.error(`Could not open "${file.name}"`, error)
       toast.error(`Could not open "${file.name}" (${file.type || "no MIME type"}, ${file.size} bytes). ${describeError(error)}`)
+    } finally {
+      toast.dismiss(opening)
     }
   }, [setAlbumArtUrl, setBuffer, setChoices, setDuration, setEncodedReady, setFileName, setIsPlaying, setKbpsIndexState, setPreviewUrl, setSourceBps, setSourceBytes, stopCurrent])
 

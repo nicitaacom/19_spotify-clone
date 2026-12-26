@@ -211,6 +211,9 @@ export function use8dEngine(): EightDEngine {
       return
     }
 
+    // a long file is unpacked whole before anything on screen changes, so show that it was taken
+    const opening = toast.loading(`Opening "${file.name}"… a long file takes a while`)
+
     try {
       if (ctxRef.current) {
         stopCurrent()
@@ -270,6 +273,8 @@ export function use8dEngine(): EightDEngine {
       }
 
       setAlbumArtUrl(null)
+    } finally {
+      toast.dismiss(opening)
     }
   }, [stopCurrent])
 

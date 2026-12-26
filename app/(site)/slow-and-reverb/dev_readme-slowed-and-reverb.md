@@ -344,7 +344,8 @@ in the rendered file when reverb > 0).
 - [ ] **Album art fallback.** Tracks with no embedded `APIC` frame → no
       background (just the pitch-dim color). Consider a default gradient.
 - [ ] **Large-file guard.** `decodeAudioData` loads the whole file into memory.
-      Very long/hi-res files could spike RAM; no size cap today.
+      Very long/hi-res files could spike RAM; no size cap today. A 60-minute MP3 takes about 1.4 GB
+      unpacked; an `Opening "<name>"…` message shows until it is ready (`loadFile`).
 - [ ] **Reduced-motion.** `@media (prefers-reduced-motion)` already kills the CSS
       ken-burns; confirm the JS bass pulse should also be gated (currently it
       isn't).
