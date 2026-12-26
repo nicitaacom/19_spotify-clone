@@ -10,7 +10,7 @@ This plan makes the song playable straight from the file. The wave drawing arriv
 
 > **🔥 Priority:** P2 — my guess: it does not move outreach<br/>
 > **📅 created_at:** 26.12.2026<br/>
-> **🚦 Status:** ☐ TODO — waits for your approval<br/>
+> **🚦 Status:** 🟠 PENDING — approved 26.12.2026 ("code it"), Task 1 done<br/>
 > **🤖 Recommended model:** Opus · high effort · think hard<br/>
 > **🔛 Depends on:** nothing (the `Opening "<name>"…` message is in commit `bb88405`)<br/>
 > **📄 Related docs:** [dev_readme-slowed-and-reverb](<../app/(site)/slow-and-reverb/dev_readme-slowed-and-reverb.md>)<br/>
@@ -75,16 +75,25 @@ MediaElementSourceNode -> pitch shifter -> bass -> dry + reverb -> speakers
 
 ## 6. Tasks — 1 commit each
 
-### ☐ Task 1 — check the idea before any change
+### ✅️ Task 1 — check the idea before any change
 
-- Make `new Audio(URL.createObjectURL(file))`, set `audio.preservesPitch = false`, `audio.playbackRate = 0.8`,
-  route it with `ctx.createMediaElementSource(audio)`.
-- Compare with today's sound at 0.8x, and time from drop to sound on the 60-minute MP3.
-- Seek in the middle of the file: an MP3 with a changing bit rate may land a few seconds off.
-- Result goes into this plan. A bad result stops the plan here and you decide.
+Measured on 26.12.2026 in a muted headless Chrome: your 60-minute MP3 and 10-minute rising test tones.
+
+| Question | Result |
+| --- | --- |
+| Time to sound, your 60-minute MP3 | 23 ms with `<audio>`, 5.7 s to unpack the same file |
+| Pitch at 0.6x / 0.8x / 1.25x | the same as today (600.6 / 799.8 / 1249.5 Hz from a 1000 Hz tone) |
+| Seek, constant bit rate MP3 | exact |
+| Seek, changing bit rate MP3 (yours) | sound up to 3.7 s away from the shown time |
+| Same, without the `Xing` length header | up to 140 s away, length shown 419 s in place of 600 s |
+
+Fix, measured too: list the byte where each MP3 frame starts (79 ms for 60 minutes), then on every click give
+`<audio>` the file from that byte (`file.slice(offset)`). Off by 0.3 s at most, the measurement's own noise.
+A piece guesses its own length wrong, so the length comes from the list. The idea holds, Task 2 includes the fix.
 
 ### ☐ Task 2 — `upd: slow reverb plays before unpacking`
 
+- New `lib/mp3Frames.ts` (where each frame starts) and `lib/filePlayer.ts` (the `<audio>` element, seek by frame).
 - `useSlowReverbEngine.ts` `loadFile`: `const audio = new Audio(URL.createObjectURL(file))` ->
   `audio.preservesPitch = false` -> `ctx.createMediaElementSource(audio)` -> on `loadedmetadata`:
   `setDuration(audio.duration)`, `setFileName(file.name)`.
