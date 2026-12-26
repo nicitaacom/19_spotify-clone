@@ -225,3 +225,20 @@ Shortcuts are ignored when focus is on an `INPUT`, `TEXTAREA`, or `contentEditab
 Song rows (`MediaItem`, `SongItem`) are not focusable on purpose, so Space pauses the current song instead of starting the clicked row.
 
 On mobile, the repeat button beside Play toggles the same `repeatMode` as the desktop advance control. Its pressed state indicates that the current song will repeat.
+
+## F10 from another tab
+
+A web page gets keys only while its own tab is in front. The browser extension in `extension/` covers the other tabs.
+
+Install it once, in the browser that plays the music:
+
+```text
+chrome://extensions  ->  Developer mode: on  ->  Load unpacked  ->  pick the extension/ folder
+then press F5 on the music.jokik.fi tab and on the tabs that were already open
+```
+
+- `extension/key.js` runs in every tab. On `F10` it sends `play-pause`.
+- `extension/background.js` finds the music.jokik.fi tab that makes sound, else the one used last, and passes it on.
+- In that tab `extension/key.js` fires a `Space` keydown, so the site's own shortcut plays or pauses.
+- `F10` then belongs to the music on every website, also on one that uses `F10` for something else.
+- It works between the tabs of 1 browser. `F10` pressed in VS Code or on the New Tab page does not reach it.
