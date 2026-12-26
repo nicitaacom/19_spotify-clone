@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useSearchParams } from "next/navigation"
 
 import MusicRecommendation from "@/components/MusicRecommendation"
-import { errorText, httpErrorMessage } from "@/libs/errorText"
+import { errorText, httpErrorMessage, readJsonBody } from "@/libs/errorText"
 
 const HIDDEN_KEY = "music-recommendation-hidden"
 const hiddenListeners = new Set<() => void>()
@@ -42,9 +42,24 @@ function dismissRecommendation() {
   hiddenListeners.forEach(listener => listener())
 }
 
+type SongStream = { url: string; expiresAt: number }
+
+// /play signs an address for 1 hour and the pill can stay on a host page all day. Storage answers an expired address
+// with HTTP 400 and JSON, which the browser reports as NotSupportedError "no supported source was found".
+const RENEW_MIN_LEFT_MS = 10 * 60 * 1000
+
+// null = the song is deleted or locked
+async function requestSongStream(id: string, signal: AbortSignal): Promise<SongStream | null> {
+  const response = await fetch(`/api/songs/${id}/play`, { signal, cache: "no-store" })
+  if (response.status === 404 || response.status === 403) return null
+  const body = await readJsonBody<{ url?: string; expires_at?: number }>(response, `Play song ${id}`)
+  if (!body.url) throw new Error(`Play song ${id} returned no audio address.`)
+  return { url: body.url, expiresAt: body.expires_at ?? 0 }
+}
+
 function useEmbedSong(
   requestedSongId: string, searchParams: ReturnType<typeof useSearchParams>,
-  streamUrlRef: React.RefObject<string>, missingRef: React.RefObject<boolean>,
+  streamRef: React.RefObject<SongStream | null>, missingRef: React.RefObject<boolean>, markMissing: () => void,
   setSongId: React.Dispatch<React.SetStateAction<string>>, setTrack: React.Dispatch<React.SetStateAction<string>>,
   setTrackHref: React.Dispatch<React.SetStateAction<string>>, setPlayError: React.Dispatch<React.SetStateAction<string>>,
 ) {
@@ -60,44 +75,18 @@ function useEmbedSong(
       setTrackHref(href)
     }
 
-    const markMissing = () => {
-      missingRef.current = true
-      setTrack("Song not found")
-      setTrackHref("")
-      setPlayError("")
-    }
-
     const fail = (error: unknown) => {
       if (missingRef.current) return
       setPlayError(errorText(error))
     }
 
     const rememberStream = (id: string) => {
-      streamUrlRef.current = ""
+      streamRef.current = null
 
-      fetch(`/api/songs/${id}/play`, { signal: controller.signal, cache: "no-store" })
-        .then(async response => {
-          const bodyText = await response.text()
-
-          if (!response.ok) {
-            if (response.status === 404 || response.status === 403) {
-              markMissing()
-              return
-            }
-
-            throw new Error(httpErrorMessage({
-              action: `Play song ${id}`,
-              status: response.status,
-              statusText: response.statusText,
-              url: response.url,
-              bodyText,
-              contentType: response.headers.get("content-type") ?? "",
-            }))
-          }
-
-          const body = JSON.parse(bodyText) as { url?: string }
-          if (!body.url) throw new Error(`Play song ${id} returned no audio address.`)
-          streamUrlRef.current = body.url
+      requestSongStream(id, controller.signal)
+        .then(stream => {
+          if (stream) streamRef.current = stream
+          else markMissing()
         })
         .catch(error => {
           if (error instanceof Error && error.name === "AbortError") return
@@ -185,7 +174,7 @@ function useEmbedSong(
       })
 
     return () => controller.abort()
-  }, [requestedSongId, tags, streamUrlRef, missingRef, setSongId, setTrack, setTrackHref, setPlayError])
+  }, [requestedSongId, tags, streamRef, missingRef, markMissing, setSongId, setTrack, setTrackHref, setPlayError])
 }
 
 function useEmbedControls() {
@@ -199,9 +188,17 @@ function useEmbedControls() {
   const [leaving, setLeaving] = useState(false)
   const [playError, setPlayError] = useState("")
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const streamUrlRef = useRef("")
+  const streamRef = useRef<SongStream | null>(null)
+  const startRef = useRef<AbortController | null>(null)
   const missingRef = useRef(false)
   const persistCloseRef = useRef(false)
+
+  const markMissing = useCallback(() => {
+    missingRef.current = true
+    setTrack("Song not found")
+    setTrackHref("")
+    setPlayError("")
+  }, [])
 
   // the host page sees only the iframe's box, never what is drawn inside - emptied, that box still covers the host's
   // corner and takes every click there, so the host removes it on this message.
@@ -210,40 +207,93 @@ function useEmbedControls() {
     if (hidden && window.parent !== window) window.parent.postMessage({ type: "musicRecommendationHidden" }, "*")
   }, [hidden])
 
-  useEmbedSong(requestedSongId, searchParams, streamUrlRef, missingRef, setSongId, setTrack, setTrackHref, setPlayError)
+  useEmbedSong(requestedSongId, searchParams, streamRef, missingRef, markMissing, setSongId, setTrack, setTrackHref, setPlayError)
 
-  const togglePlay = () => {
+  // aborting the start keeps a song from playing after a pause or a close that came while its address was on the way
+  const stopPlay = () => {
+    startRef.current?.abort()
+    startRef.current = null
+    audioRef.current?.pause()
+    setIsPlaying(false)
+  }
+
+  const startPlay = async (audio: HTMLAudioElement, signal: AbortSignal) => {
+    const isRenewed = !streamRef.current || streamRef.current.expiresAt - Date.now() < RENEW_MIN_LEFT_MS
+
+    if (isRenewed) {
+      const stream = await requestSongStream(songId, signal)
+      if (signal.aborted) return
+
+      if (!stream) {
+        markMissing()
+        setIsPlaying(false)
+        return
+      }
+
+      streamRef.current = stream
+    }
+
+    if (streamRef.current && (isRenewed || !audio.src)) {
+      const position = audio.ended ? 0 : audio.currentTime
+      audio.src = streamRef.current.url
+      if (position) audio.currentTime = position
+    }
+
+    await audio.play()
+  }
+
+  const playSong = async (audio: HTMLAudioElement) => {
+    const start = new AbortController()
+    startRef.current = start
+    setPlayError("")
+    setIsPlaying(true)
+
+    try {
+      await startPlay(audio, start.signal)
+    } catch (error) {
+      if (start.signal.aborted) return
+      // the next click asks /play for a new address
+      if (error instanceof Error && error.name === "NotSupportedError") streamRef.current = null
+      setIsPlaying(false)
+      setPlayError(errorText(error))
+    } finally {
+      if (startRef.current === start) startRef.current = null
+    }
+  }
+
+  // a 2 hour song outlives its 1 hour address - an expired one gets renewed and the song goes on from the same second
+  const handleAudioError = (audio: HTMLAudioElement) => {
+    if (startRef.current || audio.paused) return
+
+    if (streamRef.current && streamRef.current.expiresAt <= Date.now()) {
+      void playSong(audio)
+      return
+    }
+
+    streamRef.current = null
+    audio.pause()
+    setIsPlaying(false)
+    setPlayError(`Song ${songId} stopped. ${audio.error?.message || "The audio did not arrive."} code ${audio.error?.code ?? 0}.`)
+  }
+
+  const togglePlay = async () => {
     if (missingRef.current) return
     if (!/^\d+$/.test(songId)) return
     const audio = audioRef.current ?? new Audio()
     audioRef.current = audio
     audio.onended = () => setIsPlaying(false)
+    audio.onerror = () => handleAudioError(audio)
 
-    if (audio.src && !audio.paused) {
-      audio.pause()
-      setIsPlaying(false)
+    if (startRef.current || (audio.src && !audio.paused)) {
+      stopPlay()
       return
     }
 
-    const streamUrl = streamUrlRef.current
-
-    if (!streamUrl) {
-      setPlayError(`Play song ${songId} has no audio address yet.`)
-      return
-    }
-
-    if (!audio.src) audio.src = streamUrl
-    setPlayError("")
-    setIsPlaying(true)
-    void audio.play().catch(error => {
-      setIsPlaying(false)
-      setPlayError(errorText(error))
-    })
+    await playSong(audio)
   }
 
   const handleClose = () => {
-    if (audioRef.current) audioRef.current.pause()
-    setIsPlaying(false)
+    stopPlay()
     persistCloseRef.current = false
     setLeaving(true)
     window.setTimeout(() => dismissRecommendation(), 500)
