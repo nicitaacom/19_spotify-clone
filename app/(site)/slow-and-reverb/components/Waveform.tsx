@@ -8,7 +8,7 @@ import { formatTime } from "../lib/format"
 import ProBadge from "./ProBadge"
 
 interface WaveformProps {
-  buffer: AudioBuffer | null
+  buffer: AudioBuffer | Float32Array | null // the unpacked song, or only its outline (lib/mp3Peaks.ts)
   duration: number
   isPlaying: boolean
   getPosition: () => number
@@ -39,17 +39,17 @@ function useWaveformCanvas({
   const [canvasWidth, setCanvasWidth] = useState(600)
 
   // Compute peaks based on actual width (dynamic bucket count)
-  const computePeaks = useCallback((audioBuffer: AudioBuffer, width: number): Peak[] => {
-    const channel = audioBuffer.getChannelData(0)
+  const computePeaks = useCallback((source: AudioBuffer | Float32Array, width: number): Peak[] => {
+    const channel = source instanceof Float32Array ? source : source.getChannelData(0)
     const numBuckets = Math.max(40, Math.floor(width / 3)) // ~3px per bar (bar + gap)
-    const bucketSize = Math.max(1, Math.floor(channel.length / numBuckets))
     const peaks: Peak[] = []
 
     for (let i = 0; i < numBuckets; i++) {
       let min = 1
       let max = -1
-      const start = i * bucketSize
-      const end = Math.min(start + bucketSize, channel.length)
+      // shared out by position, so an outline's last values are drawn too
+      const start = Math.floor((i * channel.length) / numBuckets)
+      const end = Math.min(channel.length, Math.max(start + 1, Math.floor(((i + 1) * channel.length) / numBuckets)))
 
       for (let j = start; j < end; j++) {
         const v = channel[j]
@@ -63,7 +63,7 @@ function useWaveformCanvas({
     return peaks
   }, [])
 
-  // Recompute peaks when buffer or canvasWidth changes. A flat line stands in until the song is unpacked,
+  // Recompute peaks when buffer or canvasWidth changes. A flat line stands in until the wave is ready,
   // so the playhead shows and a click already jumps.
   useEffect(() => {
     peaksRef.current = buffer

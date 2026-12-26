@@ -13,6 +13,7 @@ import { extractId3Metadata, Id3Metadata } from "../lib/id3AlbumArt"
 import { createKickDetector, KickDetector } from "../lib/kickDetector"
 import { FilePlayer, openFilePlayer } from "../lib/filePlayer"
 import { indexMp3Frames } from "../lib/mp3Frames"
+import { readMp3Peaks } from "../lib/mp3Peaks"
 
 interface PresetValues {
   speed: number
@@ -24,8 +25,7 @@ interface PresetValues {
 export interface SlowReverbEngine {
   loadFile(file: File): Promise<void>
   fileName: string | null
-  buffer: AudioBuffer | null // the unpacked song, for the wave and Download
-  isUnpacking: boolean // the song already plays, `buffer` is still on its way
+  wave: AudioBuffer | Float32Array | null // what the wave is drawn from, null while it is being read
   duration: number
   isPlaying: boolean
   getPosition(): number
@@ -55,10 +55,13 @@ const showPlayError = (error: unknown) => {
   toast.error(`Playback failed. ${errorText(error)}`)
 }
 
+// the whole song as samples in memory: about 1.4 GB for 60 minutes, so only when nothing smaller will do
+const unpack = async (file: File, sampleRate: number) =>
+  new OfflineAudioContext(2, 1, sampleRate).decodeAudioData(await file.arrayBuffer())
+
 export function useSlowReverbEngine(): SlowReverbEngine {
   const [fileName, setFileName] = useState<string | null>(null)
-  const [buffer, setBuffer] = useState<AudioBuffer | null>(null)
-  const [isUnpacking, setIsUnpacking] = useState(false)
+  const [wave, setWave] = useState<AudioBuffer | Float32Array | null>(null)
   const [duration, setDuration] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [speed, setSpeedState] = useState(1)
@@ -88,7 +91,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   const pitchSemitonesRef = useRef(0)
   const pitchEnabledRef = useRef(false)
   const isPlayingRef = useRef(false)
-  const bufferRef = useRef<AudioBuffer | null>(null)
+  const fileRef = useRef<File | null>(null)
   const albumArtUrlRef = useRef<string | null>(null)
   const metadataRef = useRef<Id3Metadata | null>(null)
 
@@ -98,7 +101,6 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   useEffect(() => { bassRef.current = bass }, [bass])
   useEffect(() => { pitchSemitonesRef.current = pitchSemitones }, [pitchSemitones])
   useEffect(() => { pitchEnabledRef.current = pitchEnabled }, [pitchEnabled])
-  useEffect(() => { bufferRef.current = buffer }, [buffer])
   useEffect(() => { isPlayingRef.current = isPlaying }, [isPlaying])
 
   // closing the context drops the whole effects graph with it
@@ -134,19 +136,17 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     return detector.update(rms, performance.now())
   }, [])
 
-  // the song already plays; the wave and Download need it unpacked, which takes a while on a long one
-  const unpack = useCallback(async (file: File, sampleRate: number, generation: number) => {
+  // the song already plays while its wave is read: an MP3 in pieces, any other format unpacked whole
+  const readWave = useCallback(async (file: File, isMp3: boolean, sampleRate: number, generation: number) => {
+    const isStale = () => generation !== openGenerationRef.current
+
     try {
-      const decoded = await new OfflineAudioContext(2, 1, sampleRate).decodeAudioData(await file.arrayBuffer())
-      if (generation !== openGenerationRef.current) return
-      bufferRef.current = decoded
-      setBuffer(decoded)
+      const read = isMp3 ? await readMp3Peaks(file, isStale) : await unpack(file, sampleRate)
+      if (!isStale()) setWave(read)
     } catch (error) {
-      if (generation !== openGenerationRef.current) return
-      console.error("Decode failed", error)
-      toast.error(`Could not decode "${file.name}", so the wave and Download are off. ${errorText(error)}`)
-    } finally {
-      if (generation === openGenerationRef.current) setIsUnpacking(false)
+      if (isStale()) return
+      console.error("Wave failed", error)
+      toast.error(`Could not draw the wave of "${file.name}". ${errorText(error)}`)
     }
   }, [])
 
@@ -163,7 +163,8 @@ export function useSlowReverbEngine(): SlowReverbEngine {
       // song is ready at once. The tag is kept so download() can put it into the exported MP3.
       const tagEnd = id3AudioStart(new Uint8Array(await file.slice(0, 10).arrayBuffer()))
       const metadata = extractId3Metadata(await file.slice(0, tagEnd).arrayBuffer())
-      const player = await openFilePlayer(file, await indexMp3Frames(file))
+      const frames = await indexMp3Frames(file)
+      const player = await openFilePlayer(file, frames)
       if (generation !== openGenerationRef.current) return player.release()
 
       releaseSong()
@@ -226,20 +227,19 @@ export function useSlowReverbEngine(): SlowReverbEngine {
         : null
 
       metadataRef.current = metadata
-      bufferRef.current = null
-      setBuffer(null)
-      setIsUnpacking(true)
+      fileRef.current = file
+      setWave(null)
       setIsPlaying(false)
       setDuration(player.duration())
       setFileName(file.name)
       setAlbumArtUrl(albumArtUrlRef.current)
-      unpack(file, ctx.sampleRate, generation)
+      readWave(file, Boolean(frames), ctx.sampleRate, generation)
     } catch (error) {
       if (generation !== openGenerationRef.current) return
       console.error("Open failed", error)
       toast.error(`Could not open "${file.name}". ${errorText(error)}`)
     }
-  }, [releaseSong, unpack])
+  }, [releaseSong, readWave])
 
   const pause = useCallback(() => {
     playerRef.current?.element.pause()
@@ -342,9 +342,8 @@ export function useSlowReverbEngine(): SlowReverbEngine {
     }
 
     metadataRef.current = null
-    bufferRef.current = null
-    setBuffer(null)
-    setIsUnpacking(false)
+    fileRef.current = null
+    setWave(null)
     setFileName(null)
     setDuration(0)
     setAlbumArtUrl(null)
@@ -352,34 +351,42 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   }, [releaseSong])
 
   const download = async (): Promise<void> => {
-    const buf = bufferRef.current
-    if (isRendering || !buf) return
+    const file = fileRef.current
+    const ctx = ctxRef.current
+    if (isRendering || !file || !ctx) return
 
     setIsRendering(true)
+    // read before the first await: a drop during the unpacking must not change this export
     const base = (fileName || "track").replace(/\.[^/.]+$/, "")
     const speedVal = speedRef.current
     const rev = reverbRef.current
+    const boost = bassRef.current
     const semitones = pitchSemitonesRef.current
     const enabled = pitchEnabledRef.current
+    const metadata = metadataRef.current ?? undefined
 
     const pitchLabel =
       enabled && semitones !== 0 ? ` pitch ${semitones > 0 ? "+" : ""}${semitones}st` : ""
     const fileBase = `${base} (slowed ${speedVal}x, reverb ${rev}%${pitchLabel})`
 
     try {
+      toast.loading("Unpacking…", { id: "export" })
+      // a wave that is already the unpacked song (not an MP3) is used as it is
+      const song = wave instanceof AudioBuffer ? wave : await unpack(file, ctx.sampleRate)
+
       toast.loading("Rendering…", { id: "export" })
 
-      const rendered = await renderOffline(buf, {
+      const rendered = await renderOffline(song, {
         speed: speedVal,
         reverb: rev,
-        bass: bassRef.current,
+        bass: boost,
         pitchSemitones: semitones,
         pitchEnabled: enabled,
       })
 
       const blob = await encodeMp3(rendered, (pct) => {
         toast.loading(`Encoding… ${pct}%`, { id: "export" })
-      }, metadataRef.current ?? undefined)
+      }, metadata)
 
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
@@ -413,8 +420,7 @@ export function useSlowReverbEngine(): SlowReverbEngine {
   return {
     loadFile,
     fileName,
-    buffer,
-    isUnpacking,
+    wave,
     duration,
     isPlaying,
     getPosition,

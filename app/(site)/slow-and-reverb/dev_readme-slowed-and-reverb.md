@@ -53,6 +53,7 @@ see §1.3.
 | Full-window drag detection                                 | [hooks/useDocumentDrag.ts](./hooks/useDocumentDrag.ts)         |
 | Plays the file through one `<audio>` element, seeks it     | [lib/filePlayer.ts](./lib/filePlayer.ts)                       |
 | Where every MP3 frame starts (for an exact seek)           | [lib/mp3Frames.ts](./lib/mp3Frames.ts)                         |
+| The outline of an MP3 for the wave, unpacked in pieces     | [lib/mp3Peaks.ts](./lib/mp3Peaks.ts)                           |
 | The Web Audio graph builder (live **and** offline)         | [lib/buildEffectsGraph.ts](./lib/buildEffectsGraph.ts)         |
 | Granular pitch shifter (transpose independent of speed)    | [lib/pitchShifter.ts](./lib/pitchShifter.ts)                   |
 | Generated reverb impulse response (2.5 s noise decay)      | [lib/impulseResponse.ts](./lib/impulseResponse.ts)             |
@@ -78,8 +79,7 @@ export interface PresetValues {
 export interface SlowReverbEngine {
   loadFile(file: File): Promise<void>
   fileName: string | null
-  buffer: AudioBuffer | null // the unpacked song, for the wave and Download
-  isUnpacking: boolean // the song already plays, `buffer` is still on its way
+  wave: AudioBuffer | Float32Array | null // what the wave is drawn from, null while it is being read
   duration: number // ORIGINAL track seconds
   isPlaying: boolean
   getPosition(): number // live playhead seconds (not React state)
@@ -143,13 +143,13 @@ User's local file (File object — never leaves the browser)
 useSlowReverbEngine.ts  ── all state lives here ──────────────────────────────┐
    │                                                                          │
    ├─ React useState  (drives re-renders → the UI you see)                    │
-   │     fileName, buffer, isUnpacking, duration, isPlaying, speed, reverb,   │
-   │     bass, pitchSemitones, pitchEnabled, isRendering, albumArtUrl         │
+   │     fileName, wave, duration, isPlaying, speed, reverb, bass,            │
+   │     pitchSemitones, pitchEnabled, isRendering, albumArtUrl               │
    │                                                                          │
    ├─ React useRef    (hot values read at 60fps WITHOUT re-rendering)         │
    │     ctxRef (AudioContext), playerRef (FilePlayer: one <audio>),          │
    │     lowshelfRef, wetGainRef, pitchShifterRef, kickAnalyserRef,           │
-   │     openGenerationRef, *Ref mirrors                                      │
+   │     openGenerationRef, fileRef (for Download), *Ref mirrors              │
    │                                                                          │
    └─ Web Audio graph  (the actual sound, built once per opened file)        │
          buildEffectsGraph() connects:                                        │
@@ -164,13 +164,13 @@ useSlowReverbEngine.ts  ── all state lives here ─────────�
 SlowReverbEditor.tsx  (destructures the engine, lays out the two panels)
    │
    ├─ AlbumArt        ← albumArtUrl, pitchEnabled, pitchSemitones, isPlaying, getKickLevel
-   ├─ Waveform        ← buffer, duration, isPlaying, getPosition, onSeek, onTogglePlay
+   ├─ Waveform        ← wave, duration, isPlaying, getPosition, onSeek, onTogglePlay
    ├─ EffectSliderRow ← speed/reverb/bass  + set*
    ├─ PitchToggleRow  ← pitchSemitones, pitchEnabled + set*
-   └─ DownloadButton  ← download, isRendering, isUnpacking
+   └─ DownloadButton  ← download, isRendering
 
 Download path (separate, transient — no persisted state):
-   download() → renderOffline(OfflineAudioContext, same graph)
+   download() → unpack(file) → renderOffline(OfflineAudioContext, same graph)
              → encodeMp3(320 kbps, chunked) → Blob → <a download> → revoke
 ```
 
@@ -190,8 +190,8 @@ all data is in-memory React state and Web Audio nodes (see §1.3). The equivalen
   / the Web Audio tab) shows the live node graph and the `AudioContext`.
 - **The playing file:** the `<audio>` element in `playerRef.current.element` (it is not on the page);
   its `currentTime` counts from where its current source begins.
-- **The decoded audio:** it's the `AudioBuffer` held in `bufferRef` — inspectable
-  by logging `buffer.duration`, `buffer.numberOfChannels`, `buffer.sampleRate`.
+- **The wave:** the `wave` state: a `Float32Array` of low/high pairs for an MP3, the unpacked
+  `AudioBuffer` for other formats.
 
 If this feature ever needed persistence, this is the section that would grow a
 Supabase/Redis screenshot. Today it intentionally has none.
@@ -209,7 +209,8 @@ Supabase/Redis screenshot. Today it intentionally has none.
 | **Preset**                | A `PresetValues` bundle applied to all four controls at once. Six of them (see §3).                                                                                                                       |
 | **Position / playhead**   | Seconds into the **original** track: where the element's current source begins + `element.currentTime`.                                                                                                   |
 | **Frame list**            | The byte where each MP3 frame (a slice of 24-36 ms) starts, read from the 4-byte frame headers. `lib/mp3Frames.ts`.                                                                                       |
-| **Unpacking**             | `decodeAudioData`: the whole file turned into samples in memory. Only the wave and Download wait for it.                                                                                                  |
+| **Unpacking**             | `decodeAudioData`: the whole file turned into samples in memory. Only Download waits for it (and the wave of a file that is not an MP3).                                                                  |
+| **Wave outline**          | A low and a high value per 1152 samples of an MP3, enough to draw the wave. `lib/mp3Peaks.ts`.                                                                                                            |
 | **Open generation**       | `openGenerationRef` counter. Work that an older file still has running is thrown away when a newer one is dropped.                                                                                        |
 | **Kick reactivity**       | A passive tap `source → lowpass×2(120 Hz) → kickAnalyser` (pre-effects, so hats/claps/vocals are filtered out before measurement). `getKickLevel()` takes the tap's time-domain RMS and `lib/kickDetector.ts` flags an onset when it spikes above the track's own recent average (energy-relative → song-independent). The background scales/blurs on those onsets = kicks/808s. |
 | **IR (impulse response)** | The reverb "room". Synthesized noise with exponential decay — no asset file.                                                                                                                              |
@@ -235,7 +236,7 @@ AudioBufferSource      (ratio)        (bass dB) └─► convolver ─► wetGa
 - The live graph is built once per opened file. A slider moves an `AudioParam` with
   `setTargetAtTime(v, now, 0.03)`; speed sets `element.playbackRate`.
 
-### 3.2 Opening a file: playable first, unpacked after
+### 3.2 Opening a file: playable first, the wave after
 
 ```
 loadFile(file)
@@ -243,11 +244,13 @@ loadFile(file)
    openFilePlayer(file, frames)     // <audio> from an object URL, preservesPitch = false
    buildEffectsGraph(ctx, ctx.createMediaElementSource(element), params)
    setFileName(file.name)           // the editor shows, Play and the sliders work
-   unpack(file)                     // decodeAudioData, ~6 s for 60 minutes
-      └─ setBuffer(decoded)         // the flat line becomes the wave, Download wakes up
+   readWave(file)                   // ~9 s for 60 minutes, while the song can already play
+      ├─ MP3:    readMp3Peaks(file)  // 64 KB at a time, keeps the outline only
+      └─ others: unpack(file)        // decodeAudioData of the whole file
+      setWave(read)                  // the flat line becomes the wave
 ```
 
-A drop while an older file is still opening wins (`openGenerationRef`).
+A drop while an older file is still opening or being read wins (`openGenerationRef`).
 
 ### 3.3 Play, pause, seek and position
 
@@ -313,7 +316,8 @@ JS pulse on the wrapper. See [components/AlbumArt.tsx](./components/AlbumArt.tsx
 ```
 download():
    params = current live values
-   rendered = renderOffline(buffer, params)   // OfflineAudioContext, faster-than-RT
+   song = unpack(file)                        // only now, ~6 s for 60 minutes
+   rendered = renderOffline(song, params)     // OfflineAudioContext, faster-than-RT
    blob     = encodeMp3(rendered, 320 kbps)   // chunked with setTimeout(0) yields
    <a download="Track (slowed …).mp3"> click → URL.revokeObjectURL
 ```
@@ -338,7 +342,7 @@ in the rendered file when reverb > 0).
       background (just the pitch-dim color). Consider a default gradient.
 - [ ] **Large-file guard.** `decodeAudioData` puts the whole file into memory.
       Very long/hi-res files could spike RAM; no size cap today. A 60-minute MP3 takes about 1.4 GB
-      unpacked. Playback does not wait for it (see "Opening a file"), the wave and Download do.
+      unpacked. Only Download does that for an MP3; playback and the wave do not (see "Opening a file").
 - [ ] **Reduced-motion.** `@media (prefers-reduced-motion)` already kills the CSS
       ken-burns; confirm the JS bass pulse should also be gated (currently it
       isn't).

@@ -10,7 +10,7 @@ This plan makes the song playable straight from the file. The wave drawing arriv
 
 > **🔥 Priority:** P2 — my guess: it does not move outreach<br/>
 > **📅 created_at:** 26.12.2026<br/>
-> **🚦 Status:** 🟠 PENDING — approved 26.12.2026 ("code it"), Task 1 done<br/>
+> **🚦 Status:** 👀 In review — tasks 1-3 coded on 26.12.2026, Task 4 waits for your test<br/>
 > **🤖 Recommended model:** Opus · high effort · think hard<br/>
 > **🔛 Depends on:** nothing (the `Opening "<name>"…` message is in commit `bb88405`)<br/>
 > **📄 Related docs:** [dev_readme-slowed-and-reverb](<../app/(site)/slow-and-reverb/dev_readme-slowed-and-reverb.md>)<br/>
@@ -105,12 +105,13 @@ A piece guesses its own length wrong, so the length comes from the list. The ide
 - `SlowReverbEditor.tsx`: the empty state depends on `fileName` alone.
 - `DownloadButton.tsx`: disabled with `Preparing download…` until the unpack ends.
 
-### ☐ Task 3 — `upd: draw the wave without unpacking`
+### 👀 Task 3 — `upd: draw the wave without unpacking`
 
-- New `lib/mp3Peaks.ts`: read the MP3 in pieces (as `transcodeMp3.ts` does), keep only the peaks.
-- `Waveform.tsx` takes `peaks` instead of `buffer`.
-- `download()` unpacks on click: `ctx.decodeAudioData(await file.arrayBuffer())` -> `renderOffline(…)`.
-- m4a, wav and flac keep the Task 2 way.
+- New `lib/mp3Peaks.ts`: read the MP3 in 64 KB pieces, keep a low and a high per 1152 samples.
+- `Waveform.tsx` also takes that outline (`Float32Array`); `8D Generator` and `Compress File` pass it the
+  unpacked song as before.
+- `download()` unpacks on click: `unpack(file, ctx.sampleRate)` -> `renderOffline(…)`.
+- m4a, wav and flac: the wave still comes from the whole unpacked file.
 
 ### ☐ Task 4 — `upd: 8d generator plays before unpacking`
 

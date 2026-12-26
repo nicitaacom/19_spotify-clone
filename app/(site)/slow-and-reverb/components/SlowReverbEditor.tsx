@@ -90,8 +90,7 @@ const SlowReverbEditor = () => {
   const {
     loadFile,
     fileName,
-    buffer,
-    isUnpacking,
+    wave,
     duration,
     isPlaying,
     getPosition,
@@ -145,7 +144,7 @@ const SlowReverbEditor = () => {
     pitchSemitones === p.pitchSt &&
     pitchEnabled === (p.pitchSt !== 0)
 
-  // the song counts as open once it can play, before it is unpacked
+  // the song counts as open once it can play, before its wave is drawn
   if (!fileName) {
     return (
       <div className="max-w-2xl mx-auto px-6 py-8 flex flex-col items-center">
@@ -214,7 +213,7 @@ const SlowReverbEditor = () => {
 
           {/* waveform */}
           <Waveform
-            buffer={buffer}
+            buffer={wave}
             duration={duration}
             isPlaying={isPlaying}
             getPosition={getPosition}
@@ -292,12 +291,7 @@ const SlowReverbEditor = () => {
 
           {/* download */}
           <div className="flex flex-col items-center gap-1 pt-2">
-            <DownloadButton
-              onDownload={download}
-              isRendering={isRendering}
-              disabled={!buffer}
-              isPreparing={isUnpacking}
-            />
+            <DownloadButton onDownload={download} isRendering={isRendering} />
             <p className="text-neutral-500 text-xs">
               Output length: {formatTime(duration / Math.max(0.1, speed))}
             </p>
