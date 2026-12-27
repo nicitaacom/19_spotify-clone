@@ -113,6 +113,18 @@ On `pagehide`, the site pauses its player and cancels pending song access reques
 
 ---
 
+### Bug: Space, F10 and the Play button could silently do nothing
+
+**Symptom:** Pressing Space or F10, or clicking the round Play/Pause button, sometimes did not start or stop the song. No error appeared - the button just stayed in its old state.
+
+**Root cause:** The command effect in `PlayerContent.tsx` claims each `playbackCommandId` once, then (for a pause) defers the actual pause to a `queueMicrotask` and cancels it if the effect's cleanup runs first. That cleanup also fires on an ordinary re-render whenever any of the effect's other dependencies (`pausePlayback`, `playSound`, `refreshAudioForRecovery`, `seekCurrentSound`, `setSavedPosition`) got a new identity for unrelated reasons - a `handledPlaybackCommandId` the effect had already claimed, so nothing retried the command.
+
+**Fix:** Those five callbacks are read through refs updated on every render, so the effect's dependency array is only `[activeId, playbackCommand, playbackCommandId, song.id, sound]` - the exact set of things that mean a command actually changed. A same-instance re-render with the same `playbackCommandId` no longer re-runs the effect, so its cleanup has no further chance to cancel the queued pause. The effect still legitimately cancels when a newer command, a different song, or a swapped `sound` (a remount) supersedes it.
+
+**Rule going forward:** an effect that defers work via `queueMicrotask`/`setTimeout` and cancels it on cleanup must only list dependencies that should legitimately restart that work. Route every other value the callback needs through a ref kept current on each render, otherwise an unrelated dependency change silently drops the deferred action.
+
+Checked: `tests/vitest/player/playerCommandRace.test.tsx` reproduces the drop (an unstable callback identity on each render) and asserts Space pause/play still land. `pnpm test:vitest`, `pnpm type-check`, and oxlint on `components/PlayerContent.tsx` pass.
+
 ### Replaced audio
 
 `invalidateSongPlayUrl(songId)` clears cached signed URLs after an upload replaces a song. Mounted `useSongPlayUrl` instances request the new address, which remounts the active Howl through its existing URL key. This prevents the player and preloader from reusing an address for the removed audio file.
