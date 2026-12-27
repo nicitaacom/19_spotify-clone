@@ -869,6 +869,24 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
     song, soundRef, seekCurrentSound, postNowPlayingRef, isPlayingRef, onPlayNext, onPlayPrevious,
   })
 
+  // Read through refs below so a re-render that only gives one of these a new identity (e.g. `onRefreshUrl`)
+  // does not re-run the effect - that re-run's cleanup used to cancel the queued pause/play for the same command,
+  // and nothing retried it since claimPlaybackCommand had already marked the command handled. Space/F10/the Play
+  // button then looked like they did nothing.
+  const pausePlaybackRef = useRef(pausePlayback)
+  const playSoundRef = useRef(playSound)
+  const refreshAudioForRecoveryRef = useRef(refreshAudioForRecovery)
+  const seekCurrentSoundRef = useRef(seekCurrentSound)
+  const setSavedPositionRef = useRef(setSavedPosition)
+
+  useEffect(() => {
+    pausePlaybackRef.current = pausePlayback
+    playSoundRef.current = playSound
+    refreshAudioForRecoveryRef.current = refreshAudioForRecovery
+    seekCurrentSoundRef.current = seekCurrentSound
+    setSavedPositionRef.current = setSavedPosition
+  })
+
   useEffect(() => {
     const savedPosition = usePlayer.getState().savedPosition
     if (activeId !== song.id || !sound || playbackCommandId === 0) return
@@ -881,7 +899,7 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
       queueMicrotask(() => {
         const state = usePlayer.getState()
         if (cancelled || state.activeId !== song.id || state.playbackCommandId !== playbackCommandId) return
-        pausePlayback()
+        pausePlaybackRef.current()
       })
 
       return () => { cancelled = true }
@@ -890,9 +908,9 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
     if (playbackCommand !== "play") return
 
     if (loadFailedRef.current) {
-      const position = seekCurrentSound()
-      if (typeof position === "number" && position > 0) setSavedPosition(position)
-      refreshAudioForRecovery()
+      const position = seekCurrentSoundRef.current()
+      if (typeof position === "number" && position > 0) setSavedPositionRef.current(position)
+      refreshAudioForRecoveryRef.current()
       return
     }
 
@@ -902,8 +920,8 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
       const restorePosition = () => {
         const state = usePlayer.getState()
         if (state.activeId !== song.id || state.playbackCommand !== "play" || state.playbackCommandId !== playbackCommandId) return
-        seekCurrentSound(savedPosition)
-        setSavedPosition(0)
+        seekCurrentSoundRef.current(savedPosition)
+        setSavedPositionRef.current(0)
       }
 
       if (sound.playing()) restorePosition()
@@ -913,20 +931,9 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
       }
     }
 
-    playSound()
+    playSoundRef.current()
     return removeRestoreListener
-  }, [
-    activeId,
-    pausePlayback,
-    playSound,
-    playbackCommand,
-    playbackCommandId,
-    refreshAudioForRecovery,
-    seekCurrentSound,
-    setSavedPosition,
-    song.id,
-    sound,
-  ])
+  }, [activeId, playbackCommand, playbackCommandId, song.id, sound])
 
   useEffect(() => {
     if (activeId !== song.id || !sound || seekId === 0 || seekValue === undefined) return
