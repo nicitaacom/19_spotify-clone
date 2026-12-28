@@ -4,13 +4,20 @@ import PlayerContent from "@/components/PlayerContent"
 import usePlayer from "@/hooks/usePlayer"
 import type { Song } from "@/types"
 
+type SoundListeners = {
+  onplay: (id: number) => void
+  onpause: () => void
+  onend: () => void
+  onloaderror: (id: number, error: unknown) => void
+}
+
 const engine = vi.hoisted(() => ({
   sounds: new Map<string, unknown>(),
-  listeners: new Map<string, { onplay: (id: number) => void; onpause: () => void; onloaderror: (id: number, error: unknown) => void }>(),
+  listeners: new Map<string, SoundListeners>(),
 }))
 
 vi.mock("use-sound", () => ({
-  default: (url: string, listeners: { onplay: (id: number) => void; onpause: () => void; onloaderror: (id: number, error: unknown) => void }) => {
+  default: (url: string, listeners: SoundListeners) => {
     engine.listeners.set(url, listeners)
     return [() => {}, { sound: engine.sounds.get(url) }]
   },
@@ -27,12 +34,22 @@ const song = { id: "1", title: "Test song", author: "Artist", user_id: "owner", 
 
 function createSound(url: string) {
   let playing = false
+  let positionSec = 20
 
   const sound = {
     play: vi.fn(),
     playing: () => playing,
     pause: vi.fn(() => { playing = false }),
-    seek: () => 20,
+    duration: () => 180,
+    // the same as Howler: seek() and seek(id) read the position, seek(position, id) sets it
+    seek: vi.fn((...args: number[]) => {
+      if (args.length === 2) positionSec = args[0]
+      return positionSec
+    }),
+    onend: () => {
+      positionSec = 179.95
+      engine.listeners.get(url)?.onend()
+    },
     once: vi.fn(),
     off: vi.fn(),
     unload: vi.fn(),
@@ -164,6 +181,35 @@ test("pause and resume use the same audio instance", async () => {
   act(sound.onpause)
   fireEvent.click(screen.getByRole("button", { name: "Play" }))
   expect(sound.play).toHaveBeenCalledTimes(2)
+  expect(sound.seek).not.toHaveBeenCalledWith(0, 1)
   act(sound.onplay)
   expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy()
+})
+
+test("Play after the song ended starts it from 0", async () => {
+  const sound = createSound("ended.mp3")
+  usePlayer.getState().startPlayback(song.id, [song])
+  render(renderPlayer("ended.mp3"))
+  act(sound.onplay)
+
+  await act(async () => { sound.onend() })
+  expect(usePlayer.getState().isPlaying).toBe(false)
+
+  fireEvent.click(screen.getByRole("button", { name: "Play" }))
+  expect(sound.seek).toHaveBeenCalledWith(0, 1)
+  expect(sound.play).toHaveBeenCalledTimes(2)
+  act(sound.onplay)
+  expect(usePlayer.getState().isPlaying).toBe(true)
+})
+
+test("a new url after the song ended leaves no end position to come back to", async () => {
+  const ended = createSound("ended.mp3")
+  createSound("refreshed.mp3")
+  usePlayer.getState().startPlayback(song.id, [song])
+  const view = render(renderPlayer("ended.mp3"))
+  act(ended.onplay)
+
+  await act(async () => { ended.onend() })
+  await act(async () => { view.rerender(renderPlayer("refreshed.mp3")) })
+  expect(usePlayer.getState().savedPosition).toBe(0)
 })

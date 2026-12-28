@@ -70,6 +70,16 @@ On `pagehide`, the site pauses its player and cancels pending song access reques
 
 ---
 
+### Bug: Play after the song ended pauses again
+
+**Symptom:** The last song of the queue ended. Each click on Play started it at 185.05 of 185.10 s and it paused 0.1 s later.
+
+**Root cause:** `handleEndRef` pauses the Howl, and a paused Howl keeps its position: the last 0.45 s of the song. The next `.play()` went on from there and ended at once.
+
+**Fix:** `playSound` checks the position with `trackFinished`. In the last 0.45 s it runs `seekCurrentSound(0)` first, so the song starts from 0. A song paused in the middle keeps its position. The cleanup effect leaves `savedPosition` as it is for an ended song, so a refreshed audio URL starts from 0 too.
+
+---
+
 ### Bug: Duplicate playback and next track failing to start
 
 **Symptoms:** A new track appeared in the player but did not start, or playback started twice.

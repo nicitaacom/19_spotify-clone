@@ -318,12 +318,16 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
     if (!wantsPlayback) return
     if (!currentSound || currentSound.playing() || playRequestPendingRef.current) return
 
-    if (endHandledRef.current) sameSongReplayRef.current = true
+    // an ended song leaves the Howl in its last 0.45 s - a play from there ends again at once, so it starts from 0
+    const position = seekCurrentSound()
+    const isAtSongEnd = typeof position === "number" && position > 0 && trackFinished(currentSound.duration(), position, false)
+    if (isAtSongEnd) seekCurrentSound(0)
+    if (endHandledRef.current || isAtSongEnd) sameSongReplayRef.current = true
     playRequestPendingRef.current = true
 
     if (activeSoundIdRef.current === null) currentSound.play()
     else currentSound.play(activeSoundIdRef.current)
-  }, [])
+  }, [seekCurrentSound])
 
   const clearRecoveryTimer = useCallback(() => {
     if (recoveryTimerRef.current === null) return
@@ -847,7 +851,8 @@ function useTrackPlayback({ song, songUrl, expiresAt, onRefreshUrl }: PlayerCont
       const state = usePlayer.getState()
 
       if (state.activeId === song.id) {
-        if (typeof pos === "number" && pos > 0) setSavedPosition(pos)
+        // an ended song has no position to come back to - its next play starts from 0
+        if (typeof pos === "number" && pos > 0 && !trackFinished(sound.duration(), pos, false)) setSavedPosition(pos)
         const handledPlay = state.playbackCommand === "play" && state.playbackCommandId === state.handledPlaybackCommandId
 
         if (handledPlay && !resumeOnRecoveryRef.current) state.markPlaybackPaused()
