@@ -12,6 +12,7 @@ import Player from "@/components/Player"
 import { getIsOwner } from "@/libs/getIsOwner"
 import { PlaybackSyncProvider } from "./providers/PlaybackSyncProvider"
 import OfflineProvider from "./providers/OfflineProvider"
+import IframeFocusProvider from "./providers/IframeFocusProvider"
 import { UTMTracker } from "./features/UTM/UTMTracker"
 import { LayoutPreferenceProvider } from "./providers/LayoutPreferenceProvider"
 import { LAYOUT_COOKIE, readLayoutPreset } from "@/libs/layoutPreference"
@@ -58,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ) : null}
         <ToasterProvider />
         <OfflineProvider />
+        <IframeFocusProvider />
         <UTMTracker />
         <OwnerProvider isOwner={isOwner}>
         <UserProvider>
